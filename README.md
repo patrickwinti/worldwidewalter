@@ -4,31 +4,52 @@ Worldwide Walter is a game that requires players to make witty and convincing re
 objective of fooling the other players into selecting their response as the one coming from the Sphinx. The role of the
 Sphinx is assigned to one of the players and changes throughout the game.
 
+Play it at [worldwidewalter.ch](https://worldwidewalter.ch).
+
 ## Development
+
+Spring Boot backend and Angular frontend in one Maven build, packaged as a single jar. Needs **JDK 25**; Maven downloads
+its own Node for the frontend.
 
 ### Links
 
-* Latest version of the game: [Worldwide Walter](http://wwww.worldwidewalter.ch)
-* Swagger: http://localhost:8080/swagger-ui.html
-* All decisions made up during team meetings can be found in the [guidelines](docs/decisions/guidelines.md)
+* Swagger UI (local): http://localhost:8080/swagger-ui.html
+* Coding rules (branches, tests, Javadoc): [guidelines](docs/decisions/guidelines.md)
 * Generic testing list: [Testing checklist](GameDevelopmentTestingChecklist.md)
 * All diagrams: [UML diagrams](docs/diagrams)
 
-The development will be done in two week iterations. Developers will need two reviewers to pass a PR, and no code can be
-merged without having proper testing implemented.
+### Run locally
 
-### To deploy the web app
+**Dev servers** (for working on the code): backend on 8080 with the `dev` profile (short round timers, no HTTPS
+redirect), frontend with hot reload on 4200.
 
-**For IntellJ**
+```bash
+cd backend && mvn spring-boot:run -Dspring-boot.run.profiles=dev
+cd frontend && npm start
+```
 
-1. Select `clean install` configuration
-2. Select either `run fat jar` or `run World Wide Walter` configurations
-3. Open in browser [Worldwide Walter](http://localhost:8080)
+Then open http://localhost:4200. A game needs at least three players, so use several browser windows.
 
-**Without IntellJ**
+**Packaged jar** (what actually ships):
 
-1. Run maven target `clean install -f pom.xml`
-2. Run in your terminal in the project directiory `java -jar backend/target/backend-{VERSIOn}-SNAPSHOT.jar`
+```bash
+mvn clean install
+java -jar backend/target/backend-*.jar --spring.profiles.active=dev
+```
+
+Then open http://localhost:8080.
+
+**IntelliJ:** the shared run configurations (`clean install`, `run fat jar`, `run WorldWideWalter`,
+`run local angular app`, `test headless`) do the same.
+
+### Release and deploy
+
+```bash
+./build-image.sh worldwidewalter:1.0.3 --push                   # build and push to ghcr.io/patrickwinti/worldwidewalter
+DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.3   # build for the server, push, deploy
+```
+
+All game state is in memory, so a deploy ends every running game.
 
 ### API contract
 
@@ -56,9 +77,3 @@ cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest
 
 `OpenApiSpecTest` fails the build if that bundle is out of date, or if the running application
 serves a different set of operations than the contract declares.
-
-## Project Management
-
-* JIRA: https://worldwidewalter.atlassian.net/jira/software/projects/WWW/boards/1
-* Estimation guidelines for JIRA story points can be found
-  here: [JIRA story points guidelines](docs/decisions/jira_estimation.md)

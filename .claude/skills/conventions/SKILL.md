@@ -80,6 +80,5 @@ never touches a repository, a model never reaches out to a service.
   the team treats the diagrams as living documentation.
 - New domain terms go into [the glossary](../../../docs/decisions/Glossary.md).
 - Small branches, small PRs, one feature per branch; `main` always runs.
-- Two reviewers per PR: first a less experienced one, then an experienced one.
 - **Never stage, commit or push unless explicitly asked**, and never rewrite
   published history.

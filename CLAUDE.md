@@ -72,7 +72,12 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
+DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.3   # build for the server's CPU, push, deploy
 ```
+
+`deploy.sh` copies `deploy/compose.yaml` to the Hetzner server and restarts the container
+there (`--no-build` redeploys an existing tag, e.g. for a rollback). Every deploy ends the
+games in progress, since all state is in memory. See the `release` skill.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
 (`build-image.sh` does this for you).
@@ -283,8 +288,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   `GameIntegrationTest` exercises full game flows; `OpenApiSpecTest` guards the API contract.
 - **Frontend:** Jasmine + Karma; `npm run test-headless` for CI-style runs (needs Chrome, and
   regenerates `@api` first).
-- Team conventions (see `docs/decisions/guidelines.md`): two reviewers per PR, all public methods
-  need Javadoc (except getters/setters).
+- Merge requirements (see `docs/decisions/guidelines.md`): all public methods unit tested and
+  documented with Javadoc (except getters/setters); small PRs, one feature per branch.
 
 ## Skills
 

@@ -1,0 +1,14 @@
+# Production compose file for the Hetzner server. deploy.sh copies it to $DEPLOY_DIR on the
+# server and writes the image version to the .env file next to it, so a plain
+# `docker compose up -d` on the server keeps running the version that was deployed last.
+#
+# Port 8080 is bound to localhost only: the reverse proxy (Caddy/nginx, see
+# docs/tls-www-setup.md) terminates TLS and forwards to it.
+
+services:
+  app:
+    container_name: worldwidewalter
+    image: ghcr.io/patrickwinti/worldwidewalter:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"

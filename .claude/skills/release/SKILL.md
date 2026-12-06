@@ -34,6 +34,30 @@ HTTP the container answers `301 → https://…`. That is correct behind the TLS
 (see [tls-www-setup.md](../../../docs/tls-www-setup.md)) but confusing locally —
 add `--spring.profiles.active=dev`, or expect the redirect.
 
+An Apple Silicon Mac builds an arm64 image by default. Set
+`DOCKER_PLATFORM=linux/amd64` to build for an x86 server (`deploy.sh` does this
+automatically).
+
+## Deploy to the Hetzner server
+
+[deploy.sh](../../../deploy.sh) asks the server for its CPU architecture, builds and
+pushes the image for it, copies [deploy/compose.yaml](../../../deploy/compose.yaml)
+to the server, pins the version in the server's `.env`, pulls and restarts the
+container, and waits until the app answers.
+
+```bash
+DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.3             # build, push, deploy
+DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.2 --no-build  # rollback to an existing tag
+```
+
+`DEPLOY_DIR` defaults to `/opt/worldwidewalter`. One-time server setup: Docker with
+the compose plugin, and `docker login ghcr.io` with a `read:packages` token unless the
+package is public. Port 8080 is bound to localhost only; the reverse proxy from
+[tls-www-setup.md](../../../docs/tls-www-setup.md) forwards to it.
+
+**Every deploy ends all running games** — state is in memory only. Deploy when
+nobody is playing, and confirm with the user before running it: it is outward-facing.
+
 ## Version bump
 
 The version (currently `1.0.2`) is repeated in three places and they must stay in

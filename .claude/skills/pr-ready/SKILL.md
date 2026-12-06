@@ -41,7 +41,7 @@ app and opens a tab per player. Unit tests do not catch a round that never advan
 From [the PR template](../../../docs/pull_request_template.md) and
 [guidelines.md](../../../docs/decisions/guidelines.md):
 
-- [ ] All acceptance criteria of the Jira story are met
+- [ ] Everything the change set out to do is done
 - [ ] Tests added for every public method the branch introduces
 - [ ] Javadoc on all public methods (getters/setters excepted)
 - [ ] `docs/diagrams/*.plantuml` updated if the structure changed
@@ -49,18 +49,17 @@ From [the PR template](../../../docs/pull_request_template.md) and
 - [ ] If the API changed: `api/openapi.yaml` updated and the `openapi.json` bundle regenerated
 - [ ] Branch is small enough to review — if not, say so in the description
 
-## 4. Self-review before the humans
+## 4. Self-review
 
-Two reviewers have to sign this off (one less experienced, one experienced), so
-spend the effort here rather than in review round two:
+Spend the effort here rather than in a second review round:
 
 - Does the change fit the layering (`Controller → Service → Repository → Model`)
   and the frontend rules in the `conventions` skill?
-- Is anything in the diff unrelated to the story? Split it out.
+- Is anything in the diff unrelated to the change? Split it out.
 - Would `grill-me` find a question about this change you cannot answer? Run it.
 
 ## 5. Only then
 
 Staging, committing and pushing happen **only when the user explicitly asks**
-(the "Create PR" flow counts as asking). Write the PR description from the story
-and the diff, and keep the template checklist in it.
+(the "Create PR" flow counts as asking). Write the PR description from the diff,
+and keep the template checklist in it.

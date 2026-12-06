@@ -19,9 +19,9 @@ Resolve the location dynamically each time — do not hardcode paths.
 
 ## Creating a worktree
 
-1. Ask the user how to name the branch and the worktree folder. These are
-   typically named after a Jira story (e.g. `PROJ-123` or
-   `PROJ-123-short-description`). Wait for their answer before continuing.
+1. Ask the user how to name the branch and the worktree folder, typically a short
+   description of the change (e.g. `leave-game-button`). Wait for their answer
+   before continuing.
 
 2. Find the **primary** checkout, even when you are already inside a worktree.
    `--git-common-dir` always points at the primary checkout's `.git`:

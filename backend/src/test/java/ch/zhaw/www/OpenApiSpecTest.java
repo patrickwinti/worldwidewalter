@@ -1,7 +1,11 @@
 package ch.zhaw.www;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,24 +17,30 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Keeps the committed {@code openapi.json} (repo root) in sync with the live API.
+ * Guards the two things that the compiler cannot check about the API contract.
  *
- * <p>The frontend generates its DTOs and HTTP services from that file
- * (see {@code frontend/openapi-generator-config.json}), so it is the single source of truth
- * for the API contract. This test regenerates the document from the running application and
- * compares it against the committed copy:
+ * <p>{@code api/openapi.yaml} and the files it references are the single source of truth: the
+ * backend generates {@code ch.zhaw.www.dto} and {@code ch.zhaw.www.api} from them, and the
+ * frontend generates its models and HTTP services from them. Because the controllers implement
+ * the generated interfaces, a controller that no longer matches the contract fails to compile.
+ * What is left to check here is:
  * <ul>
- *   <li>normal run &mdash; fails if the committed file is stale or missing;</li>
- *   <li>run with {@code -Dopenapi.generate=true} &mdash; (re)writes the committed file and passes.</li>
+ *   <li>{@code openapi.json} at the repo root &mdash; the single-file bundle of that tree,
+ *       committed for Swagger UI and other tools &mdash; is still up to date;</li>
+ *   <li>the application actually serves the operations the contract declares, and no others.</li>
  * </ul>
  *
- * <p>Regenerate with:
+ * <p>Regenerate the bundle with:
  * <pre>cd backend &amp;&amp; mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest</pre>
  */
 @SpringBootTest
@@ -42,13 +52,20 @@ class OpenApiSpecTest {
     private static final String API_DOCS_PATH = "/api-docs";
     private static final String SPEC_FILE_NAME = "openapi.json";
     private static final String GENERATE_PROPERTY = "openapi.generate";
+    /** Where the openapi-generator-maven-plugin resolves api/openapi.yaml into one file. */
+    private static final String BUNDLE_PATH = "target/openapi-bundle/" + SPEC_FILE_NAME;
 
     @Autowired
     private MockMvc mvc;
 
     @Test
-    void committedOpenApiSpecIsUpToDate() throws Exception {
-        String generated = normalise(fetchSpec());
+    void committedOpenApiBundleIsUpToDate() throws Exception {
+        Path bundle = Path.of(BUNDLE_PATH).toAbsolutePath();
+        assertTrue(Files.exists(bundle),
+                "The bundle " + bundle + " is missing. It is produced during generate-sources, so run"
+                        + " the test through Maven rather than on its own.");
+
+        String generated = normalise(Files.readString(bundle, StandardCharsets.UTF_8));
         Path specFile = repoRoot().resolve(SPEC_FILE_NAME);
 
         if (Boolean.getBoolean(GENERATE_PROPERTY)) {
@@ -60,9 +77,37 @@ class OpenApiSpecTest {
                 ? Files.readString(specFile, StandardCharsets.UTF_8)
                 : "";
         assertEquals(generated, committed,
-                "The committed " + specFile + " is out of date. Regenerate it with:\n"
+                "The committed " + specFile + " no longer matches api/openapi.yaml. Regenerate it with:\n"
                         + "  cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest\n"
-                        + "and commit the result so the frontend picks up the new contract.");
+                        + "and commit the result.");
+    }
+
+    /**
+     * The contract is only worth anything if the application serves it. Signatures and payload
+     * types are already pinned by the generated interfaces the controllers implement; this
+     * catches an endpoint that exists on only one of the two sides.
+     */
+    @Test
+    void applicationServesExactlyTheContractsOperations() throws Exception {
+        ObjectMapper mapper = new ObjectMapper();
+        var contract = operations(mapper.readTree(Files.readString(
+                Path.of(BUNDLE_PATH).toAbsolutePath(), StandardCharsets.UTF_8)));
+        var served = operations(mapper.readTree(fetchSpec()));
+
+        assertEquals(contract, served,
+                "The operations the application serves have drifted from api/openapi.yaml.");
+    }
+
+    /** "POST /api/games" for every operation of an OpenAPI document, sorted. */
+    private static TreeSet<String> operations(JsonNode document) {
+        TreeSet<String> operations = new TreeSet<>();
+        JsonNode paths = document.path("paths");
+        for (Iterator<Map.Entry<String, JsonNode>> it = paths.fields(); it.hasNext(); ) {
+            Map.Entry<String, JsonNode> path = it.next();
+            path.getValue().fieldNames().forEachRemaining(method ->
+                    operations.add(method.toUpperCase() + " " + path.getKey()));
+        }
+        return operations;
     }
 
     private String fetchSpec() throws Exception {
@@ -74,16 +119,36 @@ class OpenApiSpecTest {
     }
 
     /**
-     * Re-serialises the document with recursively sorted keys and a trailing newline so the
-     * committed file has a stable, diff-friendly representation independent of springdoc's
-     * internal ordering.
+     * Re-serialises the bundle with recursively sorted keys and a trailing newline so the
+     * committed file has a stable, diff-friendly representation, and restores OpenAPI 3.1
+     * nullability, which the bundler writes in the 3.0 spelling the document's own version no
+     * longer allows.
      */
     private static String normalise(String json) throws Exception {
         ObjectMapper mapper = new ObjectMapper()
                 .enable(MapperFeature.SORT_PROPERTIES_ALPHABETICALLY)
-                .configure(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
-        Object tree = mapper.readValue(json, Object.class);
-        return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(tree) + "\n";
+                .configure(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS, true);
+        JsonNode tree = mapper.readTree(json);
+        rewriteNullable(tree);
+        Object sorted = mapper.treeToValue(tree, Object.class);
+        return mapper.writerWithDefaultPrettyPrinter().writeValueAsString(sorted) + "\n";
+    }
+
+    /** {@code {"type": "string", "nullable": true}} to {@code {"type": ["string", "null"]}}. */
+    private static void rewriteNullable(JsonNode node) {
+        if (node instanceof ArrayNode array) {
+            array.forEach(OpenApiSpecTest::rewriteNullable);
+            return;
+        }
+        if (!(node instanceof ObjectNode object)) {
+            return;
+        }
+        object.forEach(OpenApiSpecTest::rewriteNullable);
+        if (object.path("nullable").asBoolean() && object.path("type").isTextual()) {
+            String type = object.path("type").asText();
+            object.putArray("type").add(type).add("null");
+            object.remove("nullable");
+        }
     }
 
     private static Path repoRoot() {

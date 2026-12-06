@@ -1,0 +1,16 @@
+post:
+  tags: [game-controller]
+  operationId: endGame
+  summary: Host ends the game; the final ranking stays available
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '204':
+      description: Game ended
+    '403':
+      $ref: '../components/responses/NotHost.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

@@ -1,0 +1,30 @@
+title: RoundStatusDto
+description: >-
+  What the current round is waiting for, so clients can say who is still missing instead of
+  showing an unexplained spinner. Also pushed on the /topic/games/{gameId}/round WebSocket topic.
+type: object
+properties:
+  phase:
+    type: string
+    description: Phase the round is currently in, from a waiting player's point of view.
+    enum:
+      - WAITING_FOR_PLAYERS
+      - PROPOSITIONS
+      - SELECTIONS
+      - FINISHED
+  expected:
+    type: integer
+    format: int32
+    description: Number of players the round waits for in this phase.
+  completed:
+    type: integer
+    format: int32
+    description: Number of players that already did their part in this phase.
+  waitingFor:
+    type: array
+    description: Names of the present players the round is still waiting for.
+    items:
+      type: string
+  gameEnded:
+    type: boolean
+    description: Whether the host ended the game.

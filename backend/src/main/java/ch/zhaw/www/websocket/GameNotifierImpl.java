@@ -1,7 +1,7 @@
 package ch.zhaw.www.websocket;
 
-import ch.zhaw.www.dto.LobbyDto;
-import ch.zhaw.www.dto.RoundStatusDto;
+import ch.zhaw.www.mapper.LobbyMapper;
+import ch.zhaw.www.mapper.RoundStatusMapper;
 import ch.zhaw.www.model.Game;
 import ch.zhaw.www.service.GameNotifier;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -27,13 +27,13 @@ public class GameNotifierImpl implements GameNotifier {
     public void notifyLobbyChanged(Game game) {
         messagingTemplate.convertAndSend(
                 String.format(LOBBY_TOPIC_TEMPLATE, game.getId()),
-                LobbyDto.from(game));
+                LobbyMapper.toDto(game));
     }
 
     @Override
     public void notifyRoundChanged(Game game) {
         messagingTemplate.convertAndSend(
                 String.format(ROUND_TOPIC_TEMPLATE, game.getId()),
-                RoundStatusDto.from(game));
+                RoundStatusMapper.toDto(game));
     }
 }

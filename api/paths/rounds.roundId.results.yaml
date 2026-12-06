@@ -1,0 +1,16 @@
+get:
+  tags: [round-controller]
+  operationId: getRoundResults
+  summary: Retrieves the points for each player in a round
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Results.yaml'
+    '404':
+      description: Round has not been found
+    '405':
+      $ref: '../components/responses/SelectionsIncomplete.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

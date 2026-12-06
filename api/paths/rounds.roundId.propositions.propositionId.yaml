@@ -1,0 +1,15 @@
+post:
+  tags: [round-controller]
+  operationId: selectProposition
+  summary: Player selects proposition
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PropositionIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '204':
+      description: Proposition choice saved
+    '404':
+      description: Either round, proposition or player has not been found
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

@@ -1,0 +1,11 @@
+title: PropositionSubmissionDto
+description: A player's answer to the prompt.
+type: object
+required:
+  - gaps
+properties:
+  gaps:
+    type: array
+    description: One word per gap in the prompt, in order. Each entry is trimmed by the server.
+    items:
+      type: string

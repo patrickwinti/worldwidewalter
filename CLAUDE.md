@@ -10,136 +10,281 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Worldwide Walter** is a multiplayer web-based party game where players submit answers to prompts and try to deceive others into selecting their answer as coming from the "Sphinx" (a rotating role). Built as a monorepo with a Spring Boot 4 (Java 25) backend and an Angular 22 frontend.
+**Worldwide Walter** is a multiplayer web-based party game where players fill in the gaps of a
+prompt and try to deceive the others into selecting their answer as the one coming from the
+"Sphinx" (a rotating role). Monorepo: Spring Boot backend + Angular frontend, packaged into a
+single fat jar (the built Angular app is copied into the backend's `static/`).
+
+**Stack:** Java 25, Spring Boot 4.1.1, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
+in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
+
+There is **no CI pipeline** (the Jenkins files were removed); builds are run locally, images via
+`./build-image.sh`.
 
 ## Commands
 
-### Full Build (Backend + Frontend)
+### Full build (backend + frontend)
+The reactor builds the frontend module first (downloads its own Node/npm via
+`frontend-maven-plugin`, runs `npm install`, runs the headless Karma tests in the `test` phase,
+then `ng build`) and copies `frontend/dist/frontend/` into the backend jar.
+
 ```bash
-mvn clean install              # Prod build (default profile)
-mvn -P dev clean package       # Dev build (frontend points at localhost:8080)
-mvn clean test package         # Run tests then package (CI default)
+mvn clean install              # Prod build (prod profile is active by default)
+mvn -P dev clean package       # Dev build (frontend uses environment.dev.ts -> localhost:8080)
+mvn clean package              # Runs backend + frontend tests, then packages
 ```
 
-### Backend Only
+Run the packaged app:
+
 ```bash
-cd backend && mvn clean test   # Run backend tests
+java -jar backend/target/backend-1.0.2.jar
+```
+
+### Backend only
+
+```bash
+mvn -pl backend -am test                     # Backend tests
 cd backend && mvn clean package -DskipTests  # Package without tests
 ```
 
-### Frontend Only
+Note: the backend module depends on the `frontend` artifact at runtime scope, so a clean build of
+`backend` alone still needs the frontend module in the reactor (`-am`) — which also runs the
+frontend's headless Karma tests, since they are bound to the `test` phase. `cd backend && mvn
+test` works only once the `frontend` artifact has been installed into the local repository by a
+previous full build.
+
+### Frontend only
+
 ```bash
-cd frontend && npm run start        # Dev server on localhost:4200
-cd frontend && npm run test         # Run Karma tests (interactive)
-cd frontend && npm run test-headless  # Run tests once (headless Chrome)
-cd frontend && npm run build-dev    # Dev build
-cd frontend && npm run build        # Production build
+cd frontend && npm run start          # ng serve on :4200, dev config -> API/WS at localhost:8080
+cd frontend && npm run test           # Karma (interactive)
+cd frontend && npm run test-headless  # Karma once, headless Chrome
+cd frontend && npm run build-dev      # Dev build
+cd frontend && npm run build          # Production build (prod config, hashed output)
 ```
+
+`ng serve` defaults to the **dev** configuration, `ng build` to **prod** — the difference is the
+`environment.ts` file replacement (`/api` + `/ws` relative in prod, absolute `localhost:8080` in dev).
 
 ### Docker
+
 ```bash
-docker-compose up --build -d   # Start app (port 8080)
-docker-compose down            # Stop app
+./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
+./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
+docker-compose up --build -d                  # Start on port 8080
 ```
 
-### API Documentation
-Swagger UI is available at `http://localhost:8080/swagger-ui.html` when the backend is running.
+The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
+(`build-image.sh` does this for you).
 
-### API contract (OpenAPI)
-The file `openapi.json` at the repo root is the **single source of truth** for the REST API.
-It is committed and guarded by `OpenApiSpecTest` (backend), which fails `mvn test` whenever it
-drifts from the live controllers/DTOs.
+### API documentation
+Swagger UI: `http://localhost:8080/swagger-ui.html` (shows the committed `openapi.json`
+bundle); springdoc's view of the running controllers: `/api-docs`.
 
-- **Regenerate after changing a controller signature or a `dto/` class:**
+### API contract (OpenAPI) — spec-first
+`api/openapi.yaml` and the files it references are the **single source of truth** for the REST
+API. They are hand-maintained and split by concern:
+
+```
+api/
+  openapi.yaml              root document: info, servers, tags, paths (all $ref)
+  paths/                    one file per URL, e.g. games.gameId.rounds.yaml
+  components/schemas/       one file per DTO
+  components/parameters/    reusable path/header parameters
+  components/responses/     responses repeated verbatim across operations
+```
+
+**Nothing in `dto/` or `api/` on the backend, or `frontend/src/app/api/`, is hand-written.**
+To change the API, edit the spec first, then follow the compiler.
+
+- **Backend** generates DTOs (`ch.zhaw.www.dto`) *and* controller interfaces
+  (`ch.zhaw.www.api`) via `openapi-generator-maven-plugin` into
+  `backend/target/generated-sources/openapi`, during `generate-sources`. `GameController` and
+  `RoundController` implement those interfaces, so paths, verbs and payload types cannot drift
+  from the contract without breaking the build.
+- Logic that used to live on the hand-written DTOs is in `ch.zhaw.www.mapper`
+  (`LobbyMapper`, `RoundStatusMapper`, `RoundMapper`, `ResultMapper`).
+- Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
+  (`yyyy-MM-dd HH:mm:ss`, UTC — what the frontend countdown parses) is pinned globally for
+  `Instant` in `ch.zhaw.www.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
+  (`tools.jackson`), not `com.fasterxml.jackson.databind`.
+- **Frontend** generates its models and typed Angular HTTP services from the same spec into
+  `frontend/src/app/api/` (git-ignored, imported via the `@api` path alias), automatically via
+  the `pre*` npm hooks before `start` / `build` / `build-dev` / `test` / `test-headless`; by hand
+  with `cd frontend && npm run generate:api`. Config: `frontend/openapitools.json`.
+- `frontend/src/app/service/game.service.ts` is a thin facade over the generated services
+  (`GameControllerService` / `RoundControllerService`) — component call sites stay unchanged.
+- **`openapi.json` at the repo root is a generated bundle, not a source file.** Regenerate and
+  commit it after every spec change:
   ```bash
   cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest
   ```
-  then commit the updated `openapi.json`.
-- The frontend generates its models **and** typed Angular HTTP services from `openapi.json`
-  into `frontend/src/app/api/` (git-ignored). This runs automatically via the `pre*` npm
-  hooks before `start` / `build` / `build-dev` / `test-headless`; run it by hand with
-  `cd frontend && npm run generate:api`. Config: `frontend/openapitools.json`.
-- `frontend/src/app/service/game.service.ts` is a thin facade over the generated services
-  (`GameControllerService` / `RoundControllerService`) — component call sites stay unchanged.
+  `OpenApiSpecTest` fails `mvn test` if the bundle is stale, or if the running application
+  serves a different set of operations than the contract declares.
 - `openapi-generator-cli` needs a JVM on `PATH` (already present in every Maven build).
+- WebSocket/STOMP messages are **not** part of the OpenAPI contract; the payloads reuse the same
+  DTOs (`LobbyDto`, `RoundStatusDto`).
 
 ## Architecture
 
-### Backend (Spring Boot 4, Java 25)
+### Backend (`backend/src/main/java/ch/zhaw/www`)
 
 Layered MVC: **Controller → Service → Repository → Model**
 
 ```
 ch.zhaw.www/
-  controller/   GameController, RoundController (REST endpoints, CORS configured)
-  service/      GameService, RoundService, EntityService, EvaluationService, CleanUpService,
-                LobbyMaintenanceService, GameNotifier, and the GameError/RoundError/
-                PlayerError/PropositionError hierarchy
+  controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller)
+  service/      GameService, RoundService, EntityService, EvaluationService,
+                CleanUpService, LobbyMaintenanceService, GameNotifier (interface),
+                GameError / RoundError / PlayerError / PropositionError hierarchies
+  websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
+                PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
+  config/       HttpsRedirectFilter, JacksonConfig (UTC timestamp wire format)
   model/        Game, Round, Player, Proposition, Prompt
-  repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository
-  dto/          API request/response contracts (source of the OpenAPI schemas)
+  repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
+                TextResourceReader (loads default_deck.txt)
+  api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
+  dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
+  mapper/       model -> DTO mapping (LobbyMapper, RoundStatusMapper, RoundMapper, ResultMapper)
   utils/        RandomProvider, InstantWrapper, GameTransaction, RoundTransaction
-  websocket/    WebSocketConfig, PresenceController, PlayerSessionRegistry, GameNotifierImpl
-  config/       HttpsRedirectFilter (enabled via app.https-redirect.enabled)
+  GameProperties   @Value-bound durations/limits from application.properties
 ```
 
 **Key behaviors:**
-- All state is held **in-memory** (Spring Data KeyValue — no database)
-- `CleanUpService` removes games idle > 30 min (runs every 30 min via `@EnableScheduling`)
-- Player identity is passed via `X-PLAYER-ID` request header
-- `EntityService` coordinates transactional updates across `GameService` and `RoundService`
-- `EvaluationService` computes points after each round's selection phase
-- State changes are pushed over STOMP/WebSocket (`/ws`); presence is tracked in
-  `PlayerSessionRegistry`, and a disconnected player is marked *absent* (seat kept) rather
-  than removed
+- All state is held **in-memory** (Spring Data KeyValue — no database); restarting the app drops
+  every game.
+- `EntityService` is the only way to mutate a game/round: `editGame(id, transaction)` applies the
+  change under a pessimistic lock and saves — never mutate a `Game` fetched via `getGame`.
+- `CleanUpService` removes games idle > `game.idle-time-before-removal` (scheduled via
+  `@EnableScheduling`).
+- `LobbyMaintenanceService` runs every `lobby.host-check.interval` and, for lobbies only,
+  reassigns the host if the current one is gone and re-broadcasts the lobby when presence changed
+  (presence expiry produces no request or WS event of its own).
+- Player identity is passed via the `X-PLAYER-ID` request header (the frontend interceptor adds
+  it to every request).
+- `EvaluationService` computes points after each selection: selecting the sphinx's proposition
+  scores the selector; the sphinx scores only if some non-sphinx proposition was also selected;
+  the sole submitter of a chosen non-sphinx proposition scores; the sphinx may not select, and a
+  player may not select their own unique proposition.
+- `HttpsRedirectFilter` redirects HTTP→HTTPS behind the reverse proxy; enabled by
+  `app.https-redirect.enabled` (off in the `dev` and `test` Spring profiles). See
+  `docs/tls-www-setup.md`.
+
+**Presence and host handling:**
+- Players are **connected**, or **disconnected but still present** for a 10 s grace period
+  (`Game.DISCONNECT_GRACE`) — a short hiccup must not drop them from a round or the
+  minimum-player check.
+- Disconnect is detected two ways: the STOMP `SessionDisconnectEvent`
+  (`WebSocketEventListener` → `PlayerSessionRegistry`) and a Beacon `POST
+  /games/{id}/players/{playerId}/disconnect` on page unload. A (re)connecting socket registers via
+  `/app/presence/register` and clears the grace timer.
+- Leaving (`DELETE .../players/{id}`) removes the player and their points; marking absent keeps
+  their seat so a reload can rejoin. The frontend deliberately marks absent, never leaves, on
+  unload.
+- The **host** creates the game, and is the only one who may start, end, or restart it. The host
+  role is reassigned to a random present player when the host leaves or their grace period lapses
+  (lobby only).
+
+**Real-time (STOMP):**
+- Endpoint `/ws`, simple broker on `/topic`, app prefix `/app`.
+- `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
+- `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
+  being waited for, gameEnded).
+- The service layer only depends on the `GameNotifier` interface; `GameNotifierImpl` in
+  `websocket/` is the transport.
+- A fresh subscription only receives future messages, so a client that subscribes also fetches an
+  initial snapshot over REST (`LobbyComponent` does exactly this with `GET /games/{id}/lobby`).
+- `OverlaySpinnerComponent` consumes the round topic (plus a `GET /games/{id}/rounds/status`
+  snapshot at the start of each wait) to name the players a round is waiting for.
+
+**HTTP polling:** endpoints that wait for other players answer **425 Too Early**; the frontend
+interceptor retries after 1 s and flags the wait as "waiting for players". Round phases also have
+server-side timers as a backstop.
+
+**REST endpoints** (all under `/api`):
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/games` | Create game, register creator as host |
+| POST | `/games/{gameId}/players` | Join |
+| DELETE | `/games/{gameId}/players/{playerId}` | Leave (removes player + points) |
+| POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on unload) |
+| POST | `/games/{gameId}/players/{playerId}/rejoin` | Rejoin after reload |
+| GET | `/games/{gameId}/lobby` | Lobby snapshot |
+| POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
+| PUT | `/games/{gameId}/rounds` | Enter/continue into the current round |
+| GET | `/games/{gameId}/rounds` | Current round for this player |
+| GET | `/games/{gameId}/rounds/status` | What the round is waiting for |
+| GET | `/games/{gameId}/results` | Overall ranking |
+| POST | `/rounds/{roundId}/propositions` | Submit proposition |
+| GET | `/rounds/{roundId}/propositions` | Propositions to select from |
+| POST | `/rounds/{roundId}/propositions/{propositionId}` | Select proposition |
+| GET | `/rounds/{roundId}/results` | Round results |
 
 **Game flow:**
-1. Create game → join game → poll for round open → submit proposition → select proposition → view results → repeat
+1. Create game (host) → others join via `?gameId=xyz` → **lobby** (live over WS) → host starts
+2. Round: enter/continue → submit proposition → select proposition → results + ranking
+3. Repeat until the host ends the game; `restart` puts the same players back in the lobby with
+   scores reset (the prompt deck continues where it left off).
 
-**Configuration** (`backend/src/main/resources/application.properties`):
-- `round.proposition-submission-duration=5m`, `round.selection-submission-duration=1m`,
-  `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
+**Configuration** (`backend/src/main/resources/application.properties`; the `dev` profile in
+`application-dev.properties` shortens the timers and lowers the player cap):
+- `round.proposition-submission-duration=5m`, `round.selection-submission-duration=1m`
+- `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
-- `app.https-redirect.enabled=true` — plain HTTP answers `301 → https://`, correct behind the
-  TLS proxy, confusing locally
-- The **`dev` profile** (`application-dev.properties`) is the one to use for local play: no
-  HTTPS redirect, short timers, `game.maximum-players=5`
+- `clean-up-service.game-cleanup.interval=PT30M`, `lobby.host-check.interval=PT2S`
+- `prompt.deck-default.location=classpath:default_deck.txt`
+- `app.https-redirect.enabled=true`, `server.forward-headers-strategy=framework`
+- `Game.MIN_PLAYERS_TO_CONTINUE` (3) is a constant in the model, not a property.
 
-### Frontend (Angular 22, TypeScript strict)
+### Frontend (`frontend/src/app`)
 
 ```
-src/app/
-  component/
-    initialization/   WelcomeComponent, JoinComponent, LobbyComponent
-    game/             RoundComponent (EnterProposition, SelectProposition, SphinxDisplay),
-                      ResultContainerComponent, CurrentGameInfoComponent, PromptDisplay
-    count-down/, info/, error/, overlay-spinner/
-  service/    GameService (facade over the generated @api services), StateService (app state),
-              WsService (STOMP), CookieService, LoadingService, NotificationService,
-              AppConfigService, HttpPollingInterceptor
-  model/      GameState enum (drives UI routing), AppState, InitializationState
-  api/        generated from openapi.json — git-ignored, imported as `@api`, never edit
-  shared/     settings.ts (MAX_INPUT_LENGTH, GAME_ID_LENGTH), avatar.ts, util.ts
+app.module.ts            NgModule-based (no standalone components), bootstrapped from main.ts
+component/
+  initialization/        InitializationContainer, Welcome, Join, Lobby
+  game/                  GameContainer, Round (EnterProposition, SelectProposition,
+                         SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
+                         SelectionDisclosure), CurrentGameInfo, PromptDisplay
+  count-down/ error/ info/ overlay-spinner/
+service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
+            WsService (STOMP), CookieService, NotificationService, LoadingService,
+            AppConfigService, HttpPollingInterceptor
+model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
+shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits)
+testing/    mock-services.ts (Jasmine spy factories used by the specs)
+api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import via '@api'
 ```
 
 **Key behaviors:**
-- No Angular Router — `GameState` enum drives which container is shown
-- State changes arrive over the STOMP WebSocket (`WsService`); `HttpPollingInterceptor`
-  additionally retries requests answered with 425 *Too Early*
-- `StateService` is the single source of truth for player ID, game ID, and current state
-- `gameId` / `playerId` / `playerName` are also stored in **cookies** for reconnect — cookies
-  are shared by all tabs of a browser profile, which matters when testing several players
-- On page unload, the Beacon API marks the player *absent* (it does not leave the game)
-- URL param `?gameId=xyz` enables direct game joining and skips the cookie restore
+- `@angular/router` is imported but has **no routes** — the `GameState` enum in `StateService`
+  decides which container is rendered.
+- Two update channels: WebSocket pushes for lobby/round status, and the 425 long-poll retry for
+  the request-driven game steps. The waiting overlay combines both: the 425 flag decides *that*
+  it is a wait for others, the round status says *who* is missing and how far the phase has got.
+  The interceptor re-raises that flag on every retry, so consumers must react to transitions
+  (`distinctUntilChanged`) rather than to each emission.
+- `StateService` is the single source of truth for player ID, game ID, player name and state.
+- `SessionService` owns the player's seat: it keeps `StateService`, the `gameId` / `playerId` /
+  `playerName` cookies and the WebSocket in sync. After a reload the welcome page offers to
+  resume the remembered game (lobby if not started yet); the app bar and the lobby offer to
+  leave it. Entering a different game leaves the previous one.
+- On page unload the Beacon API marks the player **absent** (not "leave"), preserving seat and points.
+- `NotificationService` surfaces submissions that never reached the backend; `GameService` retries
+  a player's own proposition/selection twice before giving up.
+- The UI is German-language and mobile-first.
+- URL param `?gameId=xyz` enables direct joining.
 
-### Testing
+## Testing
 
-- **Backend**: JUnit 5 + Mockito, Jacoco enforces a per-package line-coverage floor (5%, DTOs
-  excluded) — a green build is the floor, not the target. Test helpers in `TestHelper` and
-  `TimeHelper`.
-- **Frontend**: Jasmine + Karma, mocks in `src/app/testing/mock-services.ts`. Run headless.
-- There is **no CI** — run the checks locally before opening a PR.
-- Two-reviewer PRs required (one junior, one senior). All public methods need Javadoc (except getters/setters).
+- **Backend:** JUnit 5 + Mockito, `TestHelper` / `TimeHelper` (`InstantWrapper` makes time
+  mockable). Jacoco `check` enforces a **5% line coverage minimum per package** (generated
+  `dto/` and `api/`, `DomainApplication` and `ServletInitializer` excluded) — a low guard rail, not a target.
+  `GameIntegrationTest` exercises full game flows; `OpenApiSpecTest` guards the API contract.
+- **Frontend:** Jasmine + Karma; `npm run test-headless` for CI-style runs (needs Chrome, and
+  regenerates `@api` first).
+- Team conventions (see `docs/decisions/guidelines.md`): two reviewers per PR, all public methods
+  need Javadoc (except getters/setters).
 
 ## Skills
 

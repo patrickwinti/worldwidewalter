@@ -1,0 +1,23 @@
+post:
+  tags: [game-controller]
+  operationId: createGame
+  summary: Creates a new game with the creator as host
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/PlayerJoinRequestDto.yaml'
+  responses:
+    '200':
+      description: Game created
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/GameCreatedDto.yaml'
+    '400':
+      description: Missing host name
+    '409':
+      description: Game exists with that ID
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

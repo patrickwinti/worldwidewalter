@@ -32,16 +32,30 @@ merged without having proper testing implemented.
 
 ### API contract
 
-`openapi.json` (repo root) is the source of truth for the REST API. The frontend generates
-its DTOs and HTTP services from it automatically during the build (into the git-ignored
-`frontend/src/app/api/`). After changing a controller or a backend `dto/` class, regenerate
-and commit the spec:
+The REST API is **spec-first**: `api/openapi.yaml` and the files it references are the single
+source of truth, hand-maintained and split by concern (one file per path under `api/paths/`,
+one per schema, parameter and response under `api/components/`). Both sides generate from it
+during the build, into directories that are git-ignored because nothing there is written by
+hand:
+
+| Side     | Generated                                                          | Into                            |
+|----------|--------------------------------------------------------------------|---------------------------------|
+| backend  | DTOs (`ch.zhaw.www.dto`) and controller interfaces (`ch.zhaw.www.api`) | `backend/target/generated-sources/openapi` |
+| frontend | models and Angular HTTP services                                    | `frontend/src/app/api`          |
+
+`GameController` and `RoundController` implement the generated interfaces, so a controller
+that drifts from the contract does not compile. To change the API, edit the spec first, then
+follow the compiler.
+
+`openapi.json` at the repo root is the single-file bundle of that tree, committed for Swagger
+UI and other tools. Regenerate it after every spec change and commit it:
 
 ```bash
 cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest
 ```
 
-`OpenApiSpecTest` fails the build if the committed `openapi.json` is out of date.
+`OpenApiSpecTest` fails the build if that bundle is out of date, or if the running application
+serves a different set of operations than the contract declares.
 
 ## Project Management
 

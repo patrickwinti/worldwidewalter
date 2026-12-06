@@ -1,0 +1,17 @@
+get:
+  tags: [game-controller]
+  operationId: getRoundStatus
+  summary: Returns what the current round is waiting for and who is still missing
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+  responses:
+    '200':
+      description: Current round status
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/RoundStatusDto.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

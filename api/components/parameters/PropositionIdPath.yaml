@@ -1,0 +1,6 @@
+name: propositionId
+in: path
+required: true
+description: Id of the proposition.
+schema:
+  type: string

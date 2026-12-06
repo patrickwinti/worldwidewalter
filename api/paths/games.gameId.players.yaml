@@ -1,0 +1,29 @@
+post:
+  tags: [game-controller]
+  operationId: enterGame
+  summary: Player joins an existing game
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/PlayerJoinRequestDto.yaml'
+  responses:
+    '200':
+      description: Player has joined the game
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PlayerDto.yaml'
+    '400':
+      description: Missing player name
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: Game has reached max capacity
+    '422':
+      description: Name is already taken in this game
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

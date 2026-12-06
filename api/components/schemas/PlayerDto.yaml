@@ -1,0 +1,15 @@
+title: PlayerDto
+description: A player as the clients know them - their id and their display name.
+type: object
+required:
+  - id
+  - playerName
+properties:
+  id:
+    type: string
+    description: >-
+      Opaque player id. Sent back to the server in the X-PLAYER-ID header. Blanked out for
+      the sphinx of a round when the round is handed to anybody but the sphinx themselves.
+  playerName:
+    type: string
+    description: Name the player chose when joining.

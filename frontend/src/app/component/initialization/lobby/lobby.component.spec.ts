@@ -8,6 +8,7 @@ import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
 import { LobbyDto } from "@api";
 import { InitializationState } from "../../../model/initialization-state";
+import { SessionService } from "../../../service/session.service";
 
 describe('LobbyComponent', () => {
   let component: LobbyComponent;
@@ -15,6 +16,7 @@ describe('LobbyComponent', () => {
   let gameService = getGameServiceMock();
   let stateService = getStateServiceMock();
   let wsService = jasmine.createSpyObj('WsService', ['subscribe', 'unsubscribe', 'connect', 'disconnect']);
+  let sessionService = jasmine.createSpyObj('SessionService', ['leave']);
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
     ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, ...over});
@@ -25,7 +27,8 @@ describe('LobbyComponent', () => {
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
-        {provide: WsService, useValue: wsService}
+        {provide: WsService, useValue: wsService},
+        {provide: SessionService, useValue: sessionService}
       ]
     }).compileComponents();
 
@@ -46,6 +49,18 @@ describe('LobbyComponent', () => {
     expect(wsService.subscribe).toHaveBeenCalledWith('/topic/games/WXYZ/lobby', jasmine.any(Function));
     expect(gameService.getLobby).toHaveBeenCalledWith('WXYZ');
     expect(component.isHost).toBeTrue();
+  }));
+
+  it('leaves the game and returns to the welcome page', fakeAsync(() => {
+    const emitted: InitializationState[] = [];
+    component.initializationStateEmitter.subscribe(state => emitted.push(state));
+    sessionService.leave.and.resolveTo();
+
+    component.leaveGame();
+    tick();
+
+    expect(sessionService.leave).toHaveBeenCalled();
+    expect(emitted).toEqual([InitializationState.WELCOME_PAGE]);
   }));
 
   it('enables start only for the host once the minimum players joined', () => {

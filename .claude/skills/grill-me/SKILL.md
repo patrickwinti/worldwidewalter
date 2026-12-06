@@ -5,10 +5,8 @@ description: Use when the user says "grill me", asks to be quizzed, challenged o
 
 # Grill me
 
-The user wants to be **questioned**, not taught. Every PR in this repo needs two
-reviewers (one less experienced, one more experienced — see
-[guidelines](../../../docs/decisions/guidelines.md)). This skill is the rehearsal for
-that: find the holes before a reviewer does.
+The user wants to be **questioned**, not taught. This skill is the rehearsal for a
+code review: find the holes before a reviewer does.
 
 ## Rules
 

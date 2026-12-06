@@ -18,7 +18,7 @@ and Safari caches that redirect — a confusing dead end.
 
 **In a fresh clone or worktree, do this once** — otherwise the frontend fails with
 `openapi-generator-cli: command not found` (no `node_modules`) and the backend cannot
-resolve the `ch.zhaw:frontend` artifact it depends on:
+resolve the `ch.worldwidewalter:frontend` artifact it depends on:
 
 ```bash
 mvn install -DskipTests

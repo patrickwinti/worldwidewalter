@@ -285,3 +285,9 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   regenerates `@api` first).
 - Team conventions (see `docs/decisions/guidelines.md`): two reviewers per PR, all public methods
   need Javadoc (except getters/setters).
+
+## Skills
+
+`.claude/skills/` holds repo-specific skills (see [the index](.claude/skills/README.md)):
+`conventions`, `api-change`, `playtest` (runs the app and opens a Safari tab per player),
+`pr-ready`, `release`, `grill-me`, `worktree`.

@@ -1,0 +1,16 @@
+post:
+  tags: [game-controller]
+  operationId: markPlayerAbsent
+  summary: Player's client went away (tab closed or reloaded)
+  description: >-
+    Deliberately not a leave: the player keeps their seat and their points so they can come back
+    after a reload. The disconnect grace period stops them blocking the round. Sent with the
+    Beacon API on page unload, so it takes no body and no player header.
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdPath.yaml'
+  responses:
+    '204':
+      description: Player marked as absent
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

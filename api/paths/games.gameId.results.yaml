@@ -1,0 +1,15 @@
+get:
+  tags: [game-controller]
+  operationId: getGameResults
+  summary: Retrieves the points for each player
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Results.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '405':
+      $ref: '../components/responses/SelectionsIncomplete.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

@@ -1,0 +1,62 @@
+# Worldwide Walter REST API - the single source of truth for the contract.
+#
+# This document is hand-maintained and split by concern: one file per path in paths/, one file
+# per schema/parameter/response under components/. Both sides of the monorepo generate from it:
+#
+#   backend   -> ch.zhaw.www.dto (models) and ch.zhaw.www.api (controller interfaces),
+#                via openapi-generator-maven-plugin
+#   frontend  -> src/app/api (models + Angular services), via `npm run generate:api`
+#
+# The single-file bundle at the repo root (openapi.json) is generated from this tree and kept
+# fresh by OpenApiSpecTest. Never edit that bundle by hand.
+openapi: 3.1.0
+
+info:
+  title: Worldwide Walter API
+  description: >-
+    Multiplayer party game: players answer a prompt and try to pass their answer off as the
+    sphinx's. Games live in memory only and are cleaned up once idle. The calling player is
+    identified by the X-PLAYER-ID header rather than by a session.
+  version: v0
+
+servers:
+  - url: /
+    description: The server the client was loaded from
+
+tags:
+  - name: game-controller
+    description: Creating, joining, running and scoring a game.
+  - name: round-controller
+    description: Submitting propositions, selecting one, and the round's result.
+
+paths:
+  /api/games:
+    $ref: './paths/games.yaml'
+  /api/games/{gameId}/start:
+    $ref: './paths/games.gameId.start.yaml'
+  /api/games/{gameId}/end:
+    $ref: './paths/games.gameId.end.yaml'
+  /api/games/{gameId}/restart:
+    $ref: './paths/games.gameId.restart.yaml'
+  /api/games/{gameId}/lobby:
+    $ref: './paths/games.gameId.lobby.yaml'
+  /api/games/{gameId}/results:
+    $ref: './paths/games.gameId.results.yaml'
+  /api/games/{gameId}/rounds:
+    $ref: './paths/games.gameId.rounds.yaml'
+  /api/games/{gameId}/rounds/status:
+    $ref: './paths/games.gameId.rounds.status.yaml'
+  /api/games/{gameId}/players:
+    $ref: './paths/games.gameId.players.yaml'
+  /api/games/{gameId}/players/{playerId}:
+    $ref: './paths/games.gameId.players.playerId.yaml'
+  /api/games/{gameId}/players/{playerId}/disconnect:
+    $ref: './paths/games.gameId.players.playerId.disconnect.yaml'
+  /api/games/{gameId}/players/{playerId}/rejoin:
+    $ref: './paths/games.gameId.players.playerId.rejoin.yaml'
+  /api/rounds/{roundId}/propositions:
+    $ref: './paths/rounds.roundId.propositions.yaml'
+  /api/rounds/{roundId}/propositions/{propositionId}:
+    $ref: './paths/rounds.roundId.propositions.propositionId.yaml'
+  /api/rounds/{roundId}/results:
+    $ref: './paths/rounds.roundId.results.yaml'

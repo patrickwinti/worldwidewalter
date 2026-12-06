@@ -1,0 +1,40 @@
+get:
+  tags: [game-controller]
+  operationId: getRound
+  summary: Player requested current round
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '200':
+      description: New round started
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/RoundDto.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '425':
+      description: Game has not enough players to continue
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'
+put:
+  tags: [game-controller]
+  operationId: enterRound
+  summary: Player requested to enter round
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '204':
+      description: New round started, added to round or acknowledge as part of game
+    '403':
+      description: Player cannot enter this round because it's either already running
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: Game is at capacity
+    '410':
+      description: Game has been ended by the host
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

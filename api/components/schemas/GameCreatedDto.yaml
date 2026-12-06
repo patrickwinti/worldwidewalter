@@ -1,0 +1,13 @@
+title: GameCreatedDto
+description: >-
+  The freshly created game: its id, and the host player, who is registered as the first player.
+type: object
+required:
+  - gameId
+  - host
+properties:
+  gameId:
+    type: string
+    description: Id of the new game. Also usable as the ?gameId= URL parameter for direct joining.
+  host:
+    $ref: './PlayerDto.yaml'

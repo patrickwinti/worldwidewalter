@@ -1,5 +1,7 @@
-package ch.zhaw.www.dto;
+package ch.zhaw.www.mapper;
 
+import ch.zhaw.www.dto.RoundStatusDto;
+import ch.zhaw.www.dto.RoundStatusDto.PhaseEnum;
 import ch.zhaw.www.model.Game;
 import ch.zhaw.www.model.Player;
 import ch.zhaw.www.model.Round;
@@ -7,33 +9,12 @@ import ch.zhaw.www.model.Round;
 import java.util.List;
 
 /**
- * What the current round is waiting for. Lets clients tell players how far the round has got and
- * who is still missing, instead of showing an unexplained spinner.
- *
- * @param phase       phase the round is currently in
- * @param expected    number of players the round waits for in this phase
- * @param completed   number of players that already did their part in this phase
- * @param waitingFor  names of the present players the round is still waiting for
- * @param gameEnded   whether the host ended the game
+ * Works out what the current round is waiting for. Lets clients tell players how far the round
+ * has got and who is still missing, instead of showing an unexplained spinner.
  */
-public record RoundStatusDto(Phase phase,
-                             int expected,
-                             int completed,
-                             List<String> waitingFor,
-                             boolean gameEnded) {
+public final class RoundStatusMapper {
 
-    /**
-     * Phase a round can be in from a waiting player's point of view.
-     */
-    public enum Phase {
-        /** Waiting for the players of the previous round to continue into this one. */
-        WAITING_FOR_PLAYERS,
-        /** Players are writing their propositions. */
-        PROPOSITIONS,
-        /** Players are picking the proposition they believe is the sphinx's. */
-        SELECTIONS,
-        /** Every selection is in; the round result is available. */
-        FINISHED
+    private RoundStatusMapper() {
     }
 
     /**
@@ -42,12 +23,12 @@ public record RoundStatusDto(Phase phase,
      * @param game the game to describe
      * @return the current round status
      */
-    public static RoundStatusDto from(Game game) {
+    public static RoundStatusDto toDto(Game game) {
         Round round = game.getCurrentRound();
         if (round == null || round.getSphinx() == null) {
             List<String> waitingFor = names(game.getPlayersNotEnteredRound());
             int entered = game.getPresentActivePlayers().size();
-            return new RoundStatusDto(Phase.WAITING_FOR_PLAYERS,
+            return status(PhaseEnum.WAITING_FOR_PLAYERS,
                     entered + waitingFor.size(),
                     entered,
                     waitingFor,
@@ -56,7 +37,7 @@ public record RoundStatusDto(Phase phase,
         int expected = (int) game.getExpectedResponderCount();
         if (!game.hasAllPropositions(round)) {
             List<String> waitingFor = names(game.getPlayersMissingProposition(round));
-            return new RoundStatusDto(Phase.PROPOSITIONS,
+            return status(PhaseEnum.PROPOSITIONS,
                     expected,
                     expected - waitingFor.size(),
                     waitingFor,
@@ -66,13 +47,23 @@ public record RoundStatusDto(Phase phase,
             // Everybody but the sphinx selects.
             int expectedSelections = expected - 1;
             List<String> waitingFor = names(game.getPlayersMissingSelection(round));
-            return new RoundStatusDto(Phase.SELECTIONS,
+            return status(PhaseEnum.SELECTIONS,
                     expectedSelections,
                     expectedSelections - waitingFor.size(),
                     waitingFor,
                     game.isEnded());
         }
-        return new RoundStatusDto(Phase.FINISHED, expected, expected, List.of(), game.isEnded());
+        return status(PhaseEnum.FINISHED, expected, expected, List.of(), game.isEnded());
+    }
+
+    private static RoundStatusDto status(PhaseEnum phase, int expected, int completed,
+                                         List<String> waitingFor, boolean gameEnded) {
+        return new RoundStatusDto()
+                .phase(phase)
+                .expected(expected)
+                .completed(completed)
+                .waitingFor(waitingFor)
+                .gameEnded(gameEnded);
     }
 
     private static List<String> names(List<Player> players) {

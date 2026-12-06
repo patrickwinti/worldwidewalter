@@ -1,0 +1,19 @@
+title: PropositionSelectionDto
+description: Every proposition of the round, shuffled, for the players to pick from.
+type: object
+required:
+  - roundId
+  - propositions
+properties:
+  roundId:
+    type: string
+  propositions:
+    type: array
+    items:
+      $ref: './PropositionDto.yaml'
+  selectionSubmissionEndInUtc:
+    type: [string, 'null']
+    format: date-time
+    description: >-
+      Deadline for picking a proposition, as "YYYY-MM-DD HH:mm:ss" in UTC. Absent when the
+      phase has no deadline.

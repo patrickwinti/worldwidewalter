@@ -1,0 +1,18 @@
+post:
+  tags: [game-controller]
+  operationId: startGame
+  summary: Host starts the game so the first round can begin
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '204':
+      description: Game started
+    '403':
+      $ref: '../components/responses/NotHost.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: Not enough players to start
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

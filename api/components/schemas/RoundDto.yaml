@@ -1,0 +1,29 @@
+title: RoundDto
+description: >-
+  The round a player is to answer - the prompt and how long they have for it. Only the sphinx
+  of the round receives a filled-in `sphinx.id`; everybody else sees the sphinx's name with an
+  empty id, so the role cannot be read off the wire.
+type: object
+required:
+  - id
+  - prompt
+  - walters
+properties:
+  id:
+    type: string
+  prompt:
+    type: string
+    description: The prompt statement, with gaps for the player to fill.
+  walters:
+    type: array
+    description: The gap labels of the prompt, in order.
+    items:
+      type: string
+  sphinx:
+    $ref: './PlayerDto.yaml'
+  endOfSubmissionsInUtc:
+    type: [string, 'null']
+    format: date-time
+    description: >-
+      Deadline for submitting a proposition, as "YYYY-MM-DD HH:mm:ss" in UTC. Absent when the
+      phase has no deadline.

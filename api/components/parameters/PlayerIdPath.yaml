@@ -1,0 +1,6 @@
+name: playerId
+in: path
+required: true
+description: Id of the player.
+schema:
+  type: string

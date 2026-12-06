@@ -2,13 +2,23 @@
   <header class="www-appbar">
     <span class="www-brand"><span class="www-brand__dot"></span>WALTER</span>
     <span class="www-appbar__spacer"></span>
-    <span class="www-gamechip" *ngIf="showGameChip">{{ gameId }}</span>
+    <ng-container *ngIf="showGameChip">
+      <span class="www-gamechip">{{ gameId }}</span>
+      <button type="button" class="www-appbar__exit" title="Spiel verlassen" aria-label="Spiel verlassen"
+              (click)="leaveGame()">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+          <path d="M16 17l5-5-5-5"/>
+          <path d="M21 12H9"/>
+        </svg>
+      </button>
+    </ng-container>
   </header>
 
   <main class="www-main">
     <www-initialization-container *ngIf="ready && gameIsInitializing()"
                                   [joinWithId]="joinWithId"
-                                  [resumeInLobby]="resumeInLobby"
                                   (startGameEmitter)="startGame()">
     </www-initialization-container>
 

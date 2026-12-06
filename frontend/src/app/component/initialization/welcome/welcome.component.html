@@ -5,6 +5,19 @@
       stammt.</p>
   </div>
 
+  <div *ngIf="savedSession" class="www-card www-resume-card">
+    <div class="www-resume-card__info">
+      <p class="www-label">Dein laufendes Spiel</p>
+      <span class="www-code-card__code">{{ savedSession.gameId }}</span>
+      <p *ngIf="savedSession.playerName" class="www-muted">als {{ savedSession.playerName }}</p>
+    </div>
+    <div class="www-resume-card__actions">
+      <button type="button" class="www-btn www-btn--teal www-btn--block" (click)="resumeGame()">Zurück zum Spiel</button>
+      <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveSavedGame()">Spiel verlassen</button>
+    </div>
+  </div>
+  <p *ngIf="resumeError" class="www-error-text">Das Spiel ist nicht mehr verfügbar.</p>
+
   <div class="www-field-group">
     <label class="www-label" for="welcome-name">Dein Name</label>
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus

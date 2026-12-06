@@ -42,18 +42,28 @@ automatically).
 
 [deploy.sh](../../../deploy.sh) asks the server for its CPU architecture, builds and
 pushes the image for it, copies [deploy/compose.yaml](../../../deploy/compose.yaml)
-to the server, pins the version in the server's `.env`, pulls and restarts the
-container, and waits until the app answers.
+and [deploy/Caddyfile](../../../deploy/Caddyfile) to `~/worldwidewalter` on the
+server, pins the version in the `.env` there, pulls and restarts the containers,
+reloads Caddy, and waits until the app answers.
 
 ```bash
-DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.3             # build, push, deploy
-DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.2 --no-build  # rollback to an existing tag
+DEPLOY_HOST=walter ./deploy.sh 1.0.4             # build, push, deploy
+DEPLOY_HOST=walter ./deploy.sh 1.0.3 --no-build  # rollback to an existing tag
 ```
 
-`DEPLOY_DIR` defaults to `/opt/worldwidewalter`. One-time server setup: Docker with
-the compose plugin, and `docker login ghcr.io` with a `read:packages` token unless the
-package is public. Port 8080 is bound to localhost only; the reverse proxy from
-[tls-www-setup.md](../../../docs/tls-www-setup.md) forwards to it.
+`DEPLOY_HOST` is an ssh target; keep the server's address, user and port in an
+entry of `~/.ssh/config` (here `Host walter`) rather than in the command.
+`DEPLOY_DIR` defaults to `worldwidewalter` in the login's home.
+
+The server runs two services from that compose file: Caddy on 80/443, which
+terminates TLS, and the app, whose port 8080 is bound to localhost only. **The repo is
+the source of truth** — a change made by hand on the server is overwritten by the next
+deploy (the setup from before the first deploy is kept once as `*.orig`). Keep the
+folder and service names: Caddy's certificate volumes are named after the folder.
+
+One-time server setup: Docker with the compose plugin, the login user in the
+`docker` group, and `docker login ghcr.io` with a `read:packages` token unless the
+package is public.
 
 **Every deploy ends all running games** — state is in memory only. Deploy when
 nobody is playing, and confirm with the user before running it: it is outward-facing.

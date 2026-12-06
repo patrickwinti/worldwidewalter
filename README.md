@@ -44,11 +44,14 @@ Then open http://localhost:8080.
 ### Release and deploy
 
 ```bash
-./build-image.sh worldwidewalter:1.0.3 --push                   # build and push to ghcr.io/patrickwinti/worldwidewalter
-DEPLOY_HOST=root@worldwidewalter.ch ./deploy.sh 1.0.3   # build for the server, push, deploy
+./build-image.sh worldwidewalter:1.0.4 --push   # build and push to ghcr.io/patrickwinti/worldwidewalter
+DEPLOY_HOST=walter ./deploy.sh 1.0.4            # build for the server, push, deploy
 ```
 
-All game state is in memory, so a deploy ends every running game.
+`DEPLOY_HOST` is an ssh target, e.g. a `Host walter` entry in `~/.ssh/config` with the
+server's address, user and port. `deploy.sh` copies `deploy/compose.yaml` and
+`deploy/Caddyfile` to `~/worldwidewalter` on the server, so the server setup lives in
+this repo. All game state is in memory, so a deploy ends every running game.
 
 ### API contract
 

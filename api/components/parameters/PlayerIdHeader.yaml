@@ -1,0 +1,6 @@
+name: X-PLAYER-ID
+in: header
+required: true
+description: Id of the calling player, as handed out when they created or joined the game.
+schema:
+  type: string

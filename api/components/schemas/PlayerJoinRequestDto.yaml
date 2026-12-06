@@ -1,0 +1,9 @@
+title: PlayerJoinRequestDto
+description: The name a player wants to join (or create) a game under.
+type: object
+required:
+  - playerName
+properties:
+  playerName:
+    type: string
+    description: Display name. Leading and trailing whitespace is trimmed by the server.

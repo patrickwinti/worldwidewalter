@@ -2,8 +2,10 @@
   "components" : {
     "schemas" : {
       "GameCreatedDto" : {
+        "description" : "The freshly created game: its id, and the host player, who is registered as the first player.",
         "properties" : {
           "gameId" : {
+            "description" : "Id of the new game. Also usable as the ?gameId= URL parameter for direct joining.",
             "type" : "string"
           },
           "host" : {
@@ -11,57 +13,70 @@
           }
         },
         "required" : [ "gameId", "host" ],
-        "type" : "object"
+        "title" : "GameCreatedDto"
       },
       "LobbyDto" : {
+        "description" : "Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.",
         "properties" : {
           "ended" : {
+            "description" : "Whether the host has ended the game.",
             "type" : "boolean"
           },
           "hostId" : {
+            "description" : "Id of the player who may start, end and restart the game.",
             "type" : "string"
           },
           "minimumPlayers" : {
+            "description" : "How many players must be present before the game can start.",
             "format" : "int32",
             "type" : "integer"
           },
           "players" : {
+            "description" : "The players currently present. Someone who closed their tab drops out of this list rather than lingering as a ghost the host waits for.",
             "items" : {
               "$ref" : "#/components/schemas/PlayerDto"
             },
             "type" : "array"
           },
           "started" : {
+            "description" : "Whether the host has already started the game.",
             "type" : "boolean"
           }
         },
         "required" : [ "hostId", "minimumPlayers", "players", "started" ],
-        "type" : "object"
+        "title" : "LobbyDto"
       },
       "PlayerDto" : {
+        "description" : "A player as the clients know them - their id and their display name.",
         "properties" : {
           "id" : {
+            "description" : "Opaque player id. Sent back to the server in the X-PLAYER-ID header. Blanked out for the sphinx of a round when the round is handed to anybody but the sphinx themselves.",
             "type" : "string"
           },
           "playerName" : {
+            "description" : "Name the player chose when joining.",
             "type" : "string"
           }
         },
         "required" : [ "id", "playerName" ],
-        "type" : "object"
+        "title" : "PlayerDto"
       },
       "PlayerJoinRequestDto" : {
+        "description" : "The name a player wants to join (or create) a game under.",
         "properties" : {
           "playerName" : {
+            "description" : "Display name. Leading and trailing whitespace is trimmed by the server.",
             "type" : "string"
           }
         },
         "required" : [ "playerName" ],
-        "type" : "object"
+        "title" : "PlayerJoinRequestDto"
       },
       "PropositionDto" : {
+        "description" : "One proposition offered for selection, with the authors' identities withheld.",
         "properties" : {
           "gaps" : {
+            "description" : "The words filled into the prompt's gaps, in order.",
             "items" : {
               "type" : "string"
             },
@@ -71,17 +86,20 @@
             "type" : "string"
           },
           "numberOfAuthors" : {
+            "description" : "How many players submitted this exact proposition.",
             "format" : "int32",
             "type" : "integer"
           },
           "readOnly" : {
+            "description" : "True when this player may not select this proposition - the sphinx selects nothing, and nobody may select a proposition only they themselves wrote.",
             "type" : "boolean"
           }
         },
         "required" : [ "gaps", "id", "numberOfAuthors", "readOnly" ],
-        "type" : "object"
+        "title" : "PropositionDto"
       },
       "PropositionSelectionDto" : {
+        "description" : "Every proposition of the round, shuffled, for the players to pick from.",
         "properties" : {
           "propositions" : {
             "items" : {
@@ -93,16 +111,19 @@
             "type" : "string"
           },
           "selectionSubmissionEndInUtc" : {
+            "description" : "Deadline for picking a proposition, as \"YYYY-MM-DD HH:mm:ss\" in UTC. Absent when the phase has no deadline.",
             "format" : "date-time",
             "type" : [ "string", "null" ]
           }
         },
         "required" : [ "propositions", "roundId" ],
-        "type" : "object"
+        "title" : "PropositionSelectionDto"
       },
       "PropositionSubmissionDto" : {
+        "description" : "A player's answer to the prompt.",
         "properties" : {
           "gaps" : {
+            "description" : "One word per gap in the prompt, in order. Each entry is trimmed by the server.",
             "items" : {
               "type" : "string"
             },
@@ -110,26 +131,30 @@
           }
         },
         "required" : [ "gaps" ],
-        "type" : "object"
+        "title" : "PropositionSubmissionDto"
       },
       "RankingDto" : {
+        "description" : "A player's running total and what the round just played added to it.",
         "properties" : {
           "playerName" : {
             "type" : "string"
           },
           "points" : {
+            "description" : "Total points across the game so far.",
             "format" : "int32",
             "type" : "integer"
           },
           "roundPoints" : {
+            "description" : "Points awarded for the round just played. Zero on the whole-game ranking.",
             "format" : "int32",
             "type" : "integer"
           }
         },
         "required" : [ "playerName", "points" ],
-        "type" : "object"
+        "title" : "RankingDto"
       },
       "ResultDto" : {
+        "description" : "The scoreboard, plus how the round's propositions were voted on.",
         "properties" : {
           "ranking" : {
             "items" : {
@@ -138,6 +163,7 @@
             "type" : "array"
           },
           "selections" : {
+            "description" : "Empty on the whole-game results, which have no single round to break down.",
             "items" : {
               "$ref" : "#/components/schemas/SelectionDto"
             },
@@ -145,11 +171,13 @@
           }
         },
         "required" : [ "ranking", "selections" ],
-        "type" : "object"
+        "title" : "ResultDto"
       },
       "RoundDto" : {
+        "description" : "The round a player is to answer - the prompt and how long they have for it. Only the sphinx of the round receives a filled-in `sphinx.id`; everybody else sees the sphinx's name with an empty id, so the role cannot be read off the wire.",
         "properties" : {
           "endOfSubmissionsInUtc" : {
+            "description" : "Deadline for submitting a proposition, as \"YYYY-MM-DD HH:mm:ss\" in UTC. Absent when the phase has no deadline.",
             "format" : "date-time",
             "type" : [ "string", "null" ]
           },
@@ -157,12 +185,14 @@
             "type" : "string"
           },
           "prompt" : {
+            "description" : "The prompt statement, with gaps for the player to fill.",
             "type" : "string"
           },
           "sphinx" : {
             "$ref" : "#/components/schemas/PlayerDto"
           },
           "walters" : {
+            "description" : "The gap labels of the prompt, in order.",
             "items" : {
               "type" : "string"
             },
@@ -170,37 +200,45 @@
           }
         },
         "required" : [ "id", "prompt", "walters" ],
-        "type" : "object"
+        "title" : "RoundDto"
       },
       "RoundStatusDto" : {
+        "description" : "What the current round is waiting for, so clients can say who is still missing instead of showing an unexplained spinner. Also pushed on the /topic/games/{gameId}/round WebSocket topic.",
         "properties" : {
           "completed" : {
+            "description" : "Number of players that already did their part in this phase.",
             "format" : "int32",
             "type" : "integer"
           },
           "expected" : {
+            "description" : "Number of players the round waits for in this phase.",
             "format" : "int32",
             "type" : "integer"
           },
           "gameEnded" : {
+            "description" : "Whether the host ended the game.",
             "type" : "boolean"
           },
           "phase" : {
+            "description" : "Phase the round is currently in, from a waiting player's point of view.",
             "enum" : [ "WAITING_FOR_PLAYERS", "PROPOSITIONS", "SELECTIONS", "FINISHED" ],
             "type" : "string"
           },
           "waitingFor" : {
+            "description" : "Names of the present players the round is still waiting for.",
             "items" : {
               "type" : "string"
             },
             "type" : "array"
           }
         },
-        "type" : "object"
+        "title" : "RoundStatusDto"
       },
       "SelectionDto" : {
+        "description" : "One proposition of the finished round, with its authors and who picked it.",
         "properties" : {
           "authors" : {
+            "description" : "Names of the players who wrote this proposition.",
             "items" : {
               "type" : "string"
             },
@@ -213,22 +251,25 @@
             "type" : "array"
           },
           "selectors" : {
+            "description" : "Names of the players who picked this proposition.",
             "items" : {
               "type" : "string"
             },
             "type" : "array"
           },
           "sphinxResponse" : {
+            "description" : "Whether this was the sphinx's proposition - the one players were hunting for.",
             "type" : "boolean"
           }
         },
         "required" : [ "authors", "gaps", "selectors", "sphinxResponse" ],
-        "type" : "object"
+        "title" : "SelectionDto"
       }
     }
   },
   "info" : {
-    "title" : "OpenAPI definition",
+    "description" : "Multiplayer party game: players answer a prompt and try to pass their answer off as the sphinx's. Games live in memory only and are cleaned up once idle. The calling player is identified by the X-PLAYER-ID header rather than by a session.",
+    "title" : "Worldwide Walter API",
     "version" : "v0"
   },
   "openapi" : "3.1.0",
@@ -258,33 +299,12 @@
             "description" : "Game created"
           },
           "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GameCreatedDto"
-                }
-              }
-            },
             "description" : "Missing host name"
           },
           "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GameCreatedDto"
-                }
-              }
-            },
             "description" : "Game exists with that ID"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/GameCreatedDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -296,19 +316,25 @@
       "post" : {
         "operationId" : "endGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -332,12 +358,15 @@
       "get" : {
         "operationId" : "getLobby",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -351,23 +380,9 @@
             "description" : "Current lobby state"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/LobbyDto"
-                }
-              }
-            },
             "description" : "Game has not been found"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/LobbyDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -379,12 +394,15 @@
       "post" : {
         "operationId" : "enterGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "requestBody" : {
           "content" : {
@@ -408,53 +426,18 @@
             "description" : "Player has joined the game"
           },
           "400" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Missing player name"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Game has not been found"
           },
           "409" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Game has reached max capacity"
           },
           "422" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Name is already taken in this game"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -466,19 +449,25 @@
       "delete" : {
         "operationId" : "leaveGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the player.",
+          "explode" : false,
           "in" : "path",
           "name" : "playerId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -497,21 +486,28 @@
     },
     "/api/games/{gameId}/players/{playerId}/disconnect" : {
       "post" : {
+        "description" : "Deliberately not a leave: the player keeps their seat and their points so they can come back after a reload. The disconnect grace period stops them blocking the round. Sent with the Beacon API on page unload, so it takes no body and no player header.",
         "operationId" : "markPlayerAbsent",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the player.",
+          "explode" : false,
           "in" : "path",
           "name" : "playerId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -529,19 +525,25 @@
       "post" : {
         "operationId" : "rejoinGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the player.",
+          "explode" : false,
           "in" : "path",
           "name" : "playerId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -555,23 +557,9 @@
             "description" : "Player rejoined the game"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Game or player not found"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -583,19 +571,25 @@
       "post" : {
         "operationId" : "restartGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -619,12 +613,15 @@
       "get" : {
         "operationId" : "getGameResults",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -638,33 +635,12 @@
             "description" : "Results table with player names and their point value"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Game has not been found"
           },
           "405" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Not all selections have been submitted yet"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -676,19 +652,25 @@
       "get" : {
         "operationId" : "getRound",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -702,33 +684,12 @@
             "description" : "New round started"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RoundDto"
-                }
-              }
-            },
             "description" : "Game has not been found"
           },
           "425" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RoundDto"
-                }
-              }
-            },
             "description" : "Game has not enough players to continue"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RoundDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -738,19 +699,25 @@
       "put" : {
         "operationId" : "enterRound",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -780,12 +747,15 @@
       "get" : {
         "operationId" : "getRoundStatus",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -799,23 +769,9 @@
             "description" : "Current round status"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RoundStatusDto"
-                }
-              }
-            },
             "description" : "Game has not been found"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/RoundStatusDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -827,19 +783,25 @@
       "post" : {
         "operationId" : "startGame",
         "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
           "in" : "path",
           "name" : "gameId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -866,19 +828,25 @@
       "get" : {
         "operationId" : "getAllPropositionForRound",
         "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
           "in" : "path",
           "name" : "roundId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -892,33 +860,12 @@
             "description" : "Propositions in round to be selected by players"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PropositionSelectionDto"
-                }
-              }
-            },
             "description" : "Either round or player has not been found"
           },
           "405" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PropositionSelectionDto"
-                }
-              }
-            },
             "description" : "Not all players have sent their proposition"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PropositionSelectionDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -928,19 +875,25 @@
       "post" : {
         "operationId" : "submitProposition",
         "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
           "in" : "path",
           "name" : "roundId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "requestBody" : {
           "content" : {
@@ -974,26 +927,35 @@
       "post" : {
         "operationId" : "selectProposition",
         "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
           "in" : "path",
           "name" : "roundId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the proposition.",
+          "explode" : false,
           "in" : "path",
           "name" : "propositionId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
@@ -1014,19 +976,25 @@
       "get" : {
         "operationId" : "getRoundResults",
         "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
           "in" : "path",
           "name" : "roundId",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         }, {
+          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "explode" : false,
           "in" : "header",
           "name" : "X-PLAYER-ID",
           "required" : true,
           "schema" : {
             "type" : "string"
-          }
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
@@ -1040,33 +1008,12 @@
             "description" : "Results table with player names and their point value"
           },
           "404" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Round has not been found"
           },
           "405" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Not all selections have been submitted yet"
           },
           "500" : {
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ResultDto"
-                }
-              }
-            },
             "description" : "Unknown error"
           }
         },
@@ -1076,7 +1023,14 @@
     }
   },
   "servers" : [ {
-    "description" : "Generated server url",
-    "url" : "http://localhost"
+    "description" : "The server the client was loaded from",
+    "url" : "/"
+  } ],
+  "tags" : [ {
+    "description" : "Creating, joining, running and scoring a game.",
+    "name" : "game-controller"
+  }, {
+    "description" : "Submitting propositions, selecting one, and the round's result.",
+    "name" : "round-controller"
   } ]
 }

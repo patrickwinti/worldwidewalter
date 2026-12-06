@@ -1,0 +1,18 @@
+post:
+  tags: [game-controller]
+  operationId: rejoinGame
+  summary: Player rejoins a game after disconnection
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdPath.yaml'
+  responses:
+    '200':
+      description: Player rejoined the game
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PlayerDto.yaml'
+    '404':
+      description: Game or player not found
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

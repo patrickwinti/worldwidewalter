@@ -1,0 +1,42 @@
+get:
+  tags: [round-controller]
+  operationId: getAllPropositionForRound
+  summary: Get all propositions sent by the players in current round
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '200':
+      description: Propositions in round to be selected by players
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/PropositionSelectionDto.yaml'
+    '404':
+      description: Either round or player has not been found
+    '405':
+      description: Not all players have sent their proposition
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'
+post:
+  tags: [round-controller]
+  operationId: submitProposition
+  summary: Player submits propositions
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/PropositionSubmissionDto.yaml'
+  responses:
+    '204':
+      description: Proposition submitted to round
+    '400':
+      description: Missing proposition
+    '404':
+      description: Either round or player has not been found
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

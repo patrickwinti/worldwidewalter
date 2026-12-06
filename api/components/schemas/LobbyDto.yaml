@@ -1,0 +1,31 @@
+title: LobbyDto
+description: >-
+  Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the
+  /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.
+type: object
+required:
+  - players
+  - hostId
+  - started
+  - minimumPlayers
+properties:
+  players:
+    type: array
+    description: >-
+      The players currently present. Someone who closed their tab drops out of this list
+      rather than lingering as a ghost the host waits for.
+    items:
+      $ref: './PlayerDto.yaml'
+  hostId:
+    type: string
+    description: Id of the player who may start, end and restart the game.
+  started:
+    type: boolean
+    description: Whether the host has already started the game.
+  minimumPlayers:
+    type: integer
+    format: int32
+    description: How many players must be present before the game can start.
+  ended:
+    type: boolean
+    description: Whether the host has ended the game.

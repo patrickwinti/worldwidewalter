@@ -1,0 +1,62 @@
+package ch.zhaw.www.mapper;
+
+import ch.zhaw.www.dto.RankingDto;
+import ch.zhaw.www.dto.ResultDto;
+import ch.zhaw.www.dto.SelectionDto;
+import ch.zhaw.www.model.Game;
+import ch.zhaw.www.model.Round;
+
+import java.util.List;
+
+/**
+ * Maps points and propositions onto the result payload of the API contract.
+ */
+public final class ResultMapper {
+
+    private ResultMapper() {
+    }
+
+    /**
+     * The standing across the whole game. Carries no per-proposition breakdown, because no
+     * single round is being looked at.
+     *
+     * @param game the game to score
+     * @return the game result
+     */
+    public static ResultDto toGameResults(Game game) {
+        return new ResultDto(ranking(game, null), List.of());
+    }
+
+    /**
+     * The standing after a round, with what each proposition scored and who picked it.
+     *
+     * @param game  the game the round belongs to
+     * @param round the round just played
+     * @return the round result
+     */
+    public static ResultDto toRoundResults(Game game, Round round) {
+        return new ResultDto(ranking(game, round), selections(game, round));
+    }
+
+    private static List<RankingDto> ranking(Game game, Round round) {
+        return game.getPoints()
+                .entrySet()
+                .stream()
+                .map(entry -> new RankingDto(game.getPlayerNameFromId(entry.getKey()), entry.getValue())
+                        .roundPoints(round == null ? 0 : round.getPointsAwarded().getOrDefault(entry.getKey(), 0)))
+                .toList();
+    }
+
+    private static List<SelectionDto> selections(Game game, Round round) {
+        return round.getPropositions().stream()
+                .map(proposition -> new SelectionDto(
+                        proposition.getPlayerIds().stream().map(game::getPlayerNameFromId).toList(),
+                        proposition.getGaps(),
+                        round.getSelections().entrySet().stream()
+                                .filter(entry -> entry.getValue().equals(proposition.getId()))
+                                .map(entry -> game.getPlayerNameFromId(entry.getKey()))
+                                .toList(),
+                        proposition.getPlayerIds().stream().anyMatch(round::isSphinx)))
+                .toList();
+    }
+}

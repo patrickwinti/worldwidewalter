@@ -1,0 +1,17 @@
+get:
+  tags: [game-controller]
+  operationId: getLobby
+  summary: Returns the current lobby state (joined players, host, started flag)
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+  responses:
+    '200':
+      description: Current lobby state
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/LobbyDto.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

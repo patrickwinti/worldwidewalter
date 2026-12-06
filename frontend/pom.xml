@@ -10,7 +10,7 @@
   <description>WorldWideWalter Frontend</description>
 
   <parent>
-    <groupId>ch.zhaw</groupId>
+    <groupId>ch.worldwidewalter</groupId>
     <artifactId>www</artifactId>
     <version>1.0.2</version>
     <relativePath>../pom.xml</relativePath>

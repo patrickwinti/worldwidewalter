@@ -1,13 +1,12 @@
 ---
 name: conventions
-description: Use when writing or reviewing code in this repo — adding a backend service/controller/model class or an Angular component/service, or when asking "how do we do this here", "does this fit our conventions", "what does the team require before merging".
+description: Use when writing or reviewing code in this repo — adding a backend service/controller/model class or an Angular component/service, or when asking "how do we do this here", "does this fit our conventions", "what is required before merging".
 ---
 
 # House conventions
 
-The team rules live in [guidelines.md](../../../docs/decisions/guidelines.md); this
-is the working version of them, plus the patterns the existing code actually
-follows. Match the surrounding code before matching this file.
+The rules of this project, plus the patterns the existing code actually follows.
+Match the surrounding code before matching this file.
 
 ## Backend (Spring Boot, Java 25)
 
@@ -15,13 +14,13 @@ Layering is strict: **Controller → Service → Repository → Model**. A contr
 never touches a repository, a model never reaches out to a service.
 
 - **The API is spec-first.** Endpoints and DTOs are defined in `api/openapi.yaml`;
-  the backend generates `ch.zhaw.www.dto` and the controller interfaces in
-  `ch.zhaw.www.api` from it. Change the spec first, then follow the compiler (see
+  the backend generates `ch.worldwidewalter.dto` and the controller interfaces in
+  `ch.worldwidewalter.api` from it. Change the spec first, then follow the compiler (see
   the `api-change` skill). Never hand-write a DTO.
 - **Controllers** stay thin: implement the generated interface, delegate, map to a
   DTO, log the outcome.
 - **DTOs** are the API boundary. Models never leave the service layer; the
-  model → DTO mapping lives in `ch.zhaw.www.mapper` (`LobbyMapper`,
+  model → DTO mapping lives in `ch.worldwidewalter.mapper` (`LobbyMapper`,
   `RoundStatusMapper`, …), not in the controller.
 - **Services** own the rules. Interface plus `…Impl` (`GameService` /
   `GameServiceImpl`) so tests can mock the interface. Cross-aggregate changes go
@@ -76,9 +75,7 @@ never touches a repository, a model never reaches out to a service.
 
 ## Docs and process
 
-- Update `docs/diagrams/*.plantuml` when the class or sequence structure changes —
-  the team treats the diagrams as living documentation.
-- New domain terms go into [the glossary](../../../docs/decisions/Glossary.md).
+- New game terms go into [the glossary](../../../docs/glossary.md).
 - Small branches, small PRs, one feature per branch; `main` always runs.
 - **Never stage, commit or push unless explicitly asked**, and never rewrite
   published history.

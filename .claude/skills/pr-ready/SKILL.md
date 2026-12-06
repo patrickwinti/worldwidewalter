@@ -1,6 +1,6 @@
 ---
 name: pr-ready
-description: Use before opening or updating a pull request in this repo, or when the user asks "is this ready", "can I open the PR", "check my branch". Runs the full verification chain (build, tests, OpenAPI drift) and walks the team's PR checklist.
+description: Use before opening or updating a pull request in this repo, or when the user asks "is this ready", "can I open the PR", "check my branch". Runs the full verification chain (build, tests, OpenAPI drift) and walks the PR checklist.
 ---
 
 # Getting a branch PR-ready
@@ -36,16 +36,12 @@ not declare — see the `api-change` skill.
 For anything touching the game flow, also play it: the `playtest` skill starts the
 app and opens a tab per player. Unit tests do not catch a round that never advances.
 
-## 3. Team checklist
-
-From [the PR template](../../../docs/pull_request_template.md) and
-[guidelines.md](../../../docs/decisions/guidelines.md):
+## 3. Checklist
 
 - [ ] Everything the change set out to do is done
 - [ ] Tests added for every public method the branch introduces
 - [ ] Javadoc on all public methods (getters/setters excepted)
-- [ ] `docs/diagrams/*.plantuml` updated if the structure changed
-- [ ] New domain terms added to `docs/decisions/Glossary.md`
+- [ ] New game terms added to [the glossary](../../../docs/glossary.md)
 - [ ] If the API changed: `api/openapi.yaml` updated and the `openapi.json` bundle regenerated
 - [ ] Branch is small enough to review — if not, say so in the description
 
@@ -61,5 +57,4 @@ Spend the effort here rather than in a second review round:
 ## 5. Only then
 
 Staging, committing and pushing happen **only when the user explicitly asks**
-(the "Create PR" flow counts as asking). Write the PR description from the diff,
-and keep the template checklist in it.
+(the "Create PR" flow counts as asking). Write the PR description from the diff.

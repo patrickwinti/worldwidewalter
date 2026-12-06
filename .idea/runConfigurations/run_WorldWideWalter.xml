@@ -2,10 +2,10 @@
   <configuration default="false" name="run WorldWideWalter" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
     <option name="ACTIVE_PROFILES" value="dev" />
     <module name="backend" />
-    <option name="SPRING_BOOT_MAIN_CLASS" value="ch.zhaw.www.DomainApplication" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="ch.worldwidewalter.DomainApplication" />
     <extension name="coverage">
       <pattern>
-        <option name="PATTERN" value="ch.zhaw.www.*" />
+        <option name="PATTERN" value="ch.worldwidewalter.*" />
         <option name="ENABLED" value="true" />
       </pattern>
     </extension>

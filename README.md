@@ -14,9 +14,8 @@ its own Node for the frontend.
 ### Links
 
 * Swagger UI (local): http://localhost:8080/swagger-ui.html
-* Coding rules (branches, tests, Javadoc): [guidelines](docs/decisions/guidelines.md)
 * Generic testing list: [Testing checklist](GameDevelopmentTestingChecklist.md)
-* All diagrams: [UML diagrams](docs/diagrams)
+* Game terms: [Glossary](docs/glossary.md)
 
 ### Run locally
 
@@ -61,7 +60,7 @@ hand:
 
 | Side     | Generated                                                          | Into                            |
 |----------|--------------------------------------------------------------------|---------------------------------|
-| backend  | DTOs (`ch.zhaw.www.dto`) and controller interfaces (`ch.zhaw.www.api`) | `backend/target/generated-sources/openapi` |
+| backend  | DTOs (`ch.worldwidewalter.dto`) and controller interfaces (`ch.worldwidewalter.api`) | `backend/target/generated-sources/openapi` |
 | frontend | models and Angular HTTP services                                    | `frontend/src/app/api`          |
 
 `GameController` and `RoundController` implement the generated interfaces, so a controller

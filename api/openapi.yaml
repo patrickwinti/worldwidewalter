@@ -3,7 +3,7 @@
 # This document is hand-maintained and split by concern: one file per path in paths/, one file
 # per schema/parameter/response under components/. Both sides of the monorepo generate from it:
 #
-#   backend   -> ch.zhaw.www.dto (models) and ch.zhaw.www.api (controller interfaces),
+#   backend   -> ch.worldwidewalter.dto (models) and ch.worldwidewalter.api (controller interfaces),
 #                via openapi-generator-maven-plugin
 #   frontend  -> src/app/api (models + Angular services), via `npm run generate:api`
 #

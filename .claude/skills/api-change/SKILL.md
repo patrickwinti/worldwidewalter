@@ -1,6 +1,6 @@
 ---
 name: api-change
-description: Use when changing the REST API of Worldwide Walter — adding or editing an endpoint, a request/response model, a status code, or anything under api/; when a controller no longer compiles against the generated ch.zhaw.www.api interfaces; or when OpenApiSpecTest fails because openapi.json is stale or the served operations differ from the contract. Covers the spec-first chain from api/openapi.yaml to the Angular frontend.
+description: Use when changing the REST API of Worldwide Walter — adding or editing an endpoint, a request/response model, a status code, or anything under api/; when a controller no longer compiles against the generated ch.worldwidewalter.api interfaces; or when OpenApiSpecTest fails because openapi.json is stale or the served operations differ from the contract. Covers the spec-first chain from api/openapi.yaml to the Angular frontend.
 ---
 
 # Changing the API contract
@@ -14,9 +14,9 @@ regenerated on every build.
 
 ```
 api/openapi.yaml + api/paths/ + api/components/
-   ├─ backend:  ch.zhaw.www.dto (models) + ch.zhaw.www.api (controller interfaces)
+   ├─ backend:  ch.worldwidewalter.dto (models) + ch.worldwidewalter.api (controller interfaces)
    │            → GameController / RoundController implement them
-   │            → ch.zhaw.www.mapper turns model objects into DTOs
+   │            → ch.worldwidewalter.mapper turns model objects into DTOs
    ├─ frontend: frontend/src/app/api/ (models + Angular services, imported as @api)
    │            → service/game.service.ts (hand-written facade) → components
    └─ openapi.json (repo root): single-file bundle, committed, guarded by OpenApiSpecTest
@@ -28,7 +28,7 @@ api/openapi.yaml + api/paths/ + api/components/
    `games.gameId.lobby.yaml`), one per schema / parameter / response under
    `api/components/`. A new path also needs its `$ref` entry under `paths:` in
    `api/openapi.yaml`. Write the `summary`, the `description`s and every status code
-   the endpoint can produce — they are the documentation the team reads in Swagger UI.
+   the endpoint can produce — they are the documentation shown in Swagger UI.
    Reuse `components/responses/` (`GameNotFound`, `InternalServerError`, …) and
    `components/parameters/` (`GameIdPath`, `PlayerIdHeader`, …) instead of repeating
    them.
@@ -41,7 +41,7 @@ api/openapi.yaml + api/paths/ + api/components/
 
    The controllers implement the generated `GameControllerApi` / `RoundControllerApi`,
    so a changed signature shows up as a compile error until the controller matches.
-   Map model → DTO in `ch.zhaw.www.mapper` (`LobbyMapper`, `RoundMapper`, …), not in
+   Map model → DTO in `ch.worldwidewalter.mapper` (`LobbyMapper`, `RoundMapper`, …), not in
    the controller. Generated models cannot carry `@JsonFormat`; the `*InUtc` timestamp
    format is set for every `Instant` in `config/JacksonConfig`.
 

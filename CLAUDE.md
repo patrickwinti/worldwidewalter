@@ -102,16 +102,16 @@ api/
 **Nothing in `dto/` or `api/` on the backend, or `frontend/src/app/api/`, is hand-written.**
 To change the API, edit the spec first, then follow the compiler.
 
-- **Backend** generates DTOs (`ch.zhaw.www.dto`) *and* controller interfaces
-  (`ch.zhaw.www.api`) via `openapi-generator-maven-plugin` into
+- **Backend** generates DTOs (`ch.worldwidewalter.dto`) *and* controller interfaces
+  (`ch.worldwidewalter.api`) via `openapi-generator-maven-plugin` into
   `backend/target/generated-sources/openapi`, during `generate-sources`. `GameController` and
   `RoundController` implement those interfaces, so paths, verbs and payload types cannot drift
   from the contract without breaking the build.
-- Logic that used to live on the hand-written DTOs is in `ch.zhaw.www.mapper`
+- Logic that used to live on the hand-written DTOs is in `ch.worldwidewalter.mapper`
   (`LobbyMapper`, `RoundStatusMapper`, `RoundMapper`, `ResultMapper`).
 - Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
   (`yyyy-MM-dd HH:mm:ss`, UTC — what the frontend countdown parses) is pinned globally for
-  `Instant` in `ch.zhaw.www.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
+  `Instant` in `ch.worldwidewalter.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
   (`tools.jackson`), not `com.fasterxml.jackson.databind`.
 - **Frontend** generates its models and typed Angular HTTP services from the same spec into
   `frontend/src/app/api/` (git-ignored, imported via the `@api` path alias), automatically via
@@ -132,12 +132,12 @@ To change the API, edit the spec first, then follow the compiler.
 
 ## Architecture
 
-### Backend (`backend/src/main/java/ch/zhaw/www`)
+### Backend (`backend/src/main/java/ch/worldwidewalter`)
 
 Layered MVC: **Controller → Service → Repository → Model**
 
 ```
-ch.zhaw.www/
+ch.worldwidewalter/
   controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller)
   service/      GameService, RoundService, EntityService, EvaluationService,
                 CleanUpService, LobbyMaintenanceService, GameNotifier (interface),
@@ -288,11 +288,11 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   `GameIntegrationTest` exercises full game flows; `OpenApiSpecTest` guards the API contract.
 - **Frontend:** Jasmine + Karma; `npm run test-headless` for CI-style runs (needs Chrome, and
   regenerates `@api` first).
-- Merge requirements (see `docs/decisions/guidelines.md`): all public methods unit tested and
-  documented with Javadoc (except getters/setters); small PRs, one feature per branch.
+- Before merging: all public methods unit tested and documented with Javadoc (except
+  getters/setters); small PRs, one feature per branch. See the `conventions` skill.
 
 ## Skills
 
 `.claude/skills/` holds repo-specific skills (see [the index](.claude/skills/README.md)):
 `conventions`, `api-change`, `playtest` (runs the app and opens a Safari tab per player),
-`pr-ready`, `release`, `grill-me`, `worktree`.
+`pr-ready`, `release`, `grill-me`.

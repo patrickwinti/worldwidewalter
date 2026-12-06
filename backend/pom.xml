@@ -9,7 +9,7 @@
     <description>WorldwideWalter Backend</description>
 
     <parent>
-        <groupId>ch.zhaw</groupId>
+        <groupId>ch.worldwidewalter</groupId>
         <artifactId>www</artifactId>
         <version>1.0.2</version>
         <relativePath>../pom.xml</relativePath>
@@ -64,7 +64,7 @@
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
         <dependency>
-            <groupId>ch.zhaw</groupId>
+            <groupId>ch.worldwidewalter</groupId>
             <artifactId>frontend</artifactId>
             <version>${project.version}</version>
             <scope>runtime</scope>
@@ -104,8 +104,8 @@
                             <inputSpec>${openapi.spec}</inputSpec>
                             <generatorName>spring</generatorName>
                             <library>spring-boot</library>
-                            <apiPackage>ch.zhaw.www.api</apiPackage>
-                            <modelPackage>ch.zhaw.www.dto</modelPackage>
+                            <apiPackage>ch.worldwidewalter.api</apiPackage>
+                            <modelPackage>ch.worldwidewalter.dto</modelPackage>
                             <generateSupportingFiles>false</generateSupportingFiles>
                             <generateApiTests>false</generateApiTests>
                             <generateApiDocumentation>false</generateApiDocumentation>
@@ -158,7 +158,7 @@
                 <artifactId>spring-boot-maven-plugin</artifactId>
                 <configuration>
                     <mainClass>
-                        ch.zhaw.www.DomainApplication
+                        ch.worldwidewalter.DomainApplication
                     </mainClass>
                     <excludes>
                         <exclude>
@@ -182,10 +182,10 @@
                 <configuration>
                     <excludes>
                         <!-- Generated from api/openapi.yaml; nothing here is hand-written. -->
-                        <exclude>ch/zhaw/www/dto/*.*</exclude>
-                        <exclude>ch/zhaw/www/api/*.*</exclude>
-                        <exclude>ch/zhaw/www/ServletInitializer.*</exclude>
-                        <exclude>ch/zhaw/www/DomainApplication.*</exclude>
+                        <exclude>ch/worldwidewalter/dto/*.*</exclude>
+                        <exclude>ch/worldwidewalter/api/*.*</exclude>
+                        <exclude>ch/worldwidewalter/ServletInitializer.*</exclude>
+                        <exclude>ch/worldwidewalter/DomainApplication.*</exclude>
                     </excludes>
                 </configuration>
                 <executions>

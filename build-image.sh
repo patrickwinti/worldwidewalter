@@ -15,6 +15,7 @@ while [[ $# -gt 0 ]]; do
       echo "Usage: $0 [--push] [image:tag]"
       echo "  Default tag: worldwidewalter:local"
       echo "  --push: also tag and push to ${GHCR_IMAGE}:<version>"
+      echo "  DOCKER_PLATFORM=linux/amd64 builds for another CPU architecture (deploy.sh sets it)"
       exit 0
       ;;
     *) POSITIONAL="$1"; shift ;;
@@ -27,7 +28,9 @@ VERSION="${IMAGE_TAG##*:}"
 cd "$(dirname "$0")"
 
 mvn clean package
-docker build -t "$IMAGE_TAG" .
+# The image is built for this machine's architecture unless DOCKER_PLATFORM says otherwise:
+# an Apple Silicon Mac builds arm64, which an x86 server cannot run.
+docker build ${DOCKER_PLATFORM:+--platform "$DOCKER_PLATFORM"} -t "$IMAGE_TAG" .
 
 LATEST_TAG="${IMAGE_TAG%:*}:latest"
 docker tag "$IMAGE_TAG" "$LATEST_TAG"

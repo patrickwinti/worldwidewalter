@@ -1,0 +1,3 @@
+worldwidewalter.ch, www.worldwidewalter.ch {
+    reverse_proxy worldwidewalter:8080
+}

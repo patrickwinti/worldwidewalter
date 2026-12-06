@@ -1,0 +1,35 @@
+# Production compose file for the server. deploy.sh copies it and the Caddyfile to
+# ~/worldwidewalter on the server and writes the image version to the .env file next to them,
+# so a plain `docker compose up -d` there keeps running the version that was deployed last.
+#
+# Keep the folder name (worldwidewalter) and the service names:
+# - the compose project is named after the folder, and so are Caddy's volumes, which hold the
+#   TLS certificates; a new name means new, empty volumes and fresh certificates;
+# - Caddy forwards to the app by its service name (see Caddyfile).
+#
+# Caddy terminates TLS on 80/443. The app's port 8080 is bound to localhost only, so Caddy and
+# deploy.sh's health check reach it, but nothing outside the server does.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - worldwidewalter
+
+  worldwidewalter:
+    image: ghcr.io/patrickwinti/worldwidewalter:${IMAGE_TAG:?set IMAGE_TAG in .env, deploy.sh does this}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+
+volumes:
+  caddy_data:
+  caddy_config:

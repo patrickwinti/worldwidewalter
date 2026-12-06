@@ -41,11 +41,17 @@ Then open http://localhost:8080.
 **IntelliJ:** the shared run configurations (`clean install`, `run fat jar`, `run WorldWideWalter`,
 `run local angular app`, `test headless`) do the same.
 
-### Release
+### Release and deploy
 
 ```bash
-./build-image.sh worldwidewalter:1.0.3 --push   # build and push to ghcr.io/patrickwinti/worldwidewalter
+./build-image.sh worldwidewalter:1.0.4 --push   # build and push to ghcr.io/patrickwinti/worldwidewalter
+DEPLOY_HOST=walter ./deploy.sh 1.0.4            # build for the server, push, deploy
 ```
+
+`DEPLOY_HOST` is an ssh target, e.g. a `Host walter` entry in `~/.ssh/config` with the
+server's address, user and port. `deploy.sh` copies `deploy/compose.yaml` and
+`deploy/Caddyfile` to `~/worldwidewalter` on the server, so the server setup lives in
+this repo. All game state is in memory, so a deploy ends every running game.
 
 ### API contract
 

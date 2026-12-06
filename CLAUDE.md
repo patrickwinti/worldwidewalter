@@ -72,7 +72,14 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
+DEPLOY_HOST=walter ./deploy.sh 1.0.4          # build for the server's CPU, push, deploy
 ```
+
+`deploy.sh` copies `deploy/compose.yaml` and `deploy/Caddyfile` to `~/worldwidewalter` on
+the Hetzner server (Caddy for TLS in front of the app) and restarts the containers there
+(`--no-build` redeploys an existing tag, e.g. for a rollback). The repo is the source of
+truth for that setup; hand edits on the server are overwritten. Every deploy ends the games
+in progress, since all state is in memory. See the `release` skill.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
 (`build-image.sh` does this for you).

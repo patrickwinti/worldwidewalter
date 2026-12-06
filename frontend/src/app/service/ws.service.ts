@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { Client } from '@stomp/stompjs';
+import { Client, StompSubscription } from '@stomp/stompjs';
 import { AppConfigService } from './app-config.service';
 
 @Injectable({
@@ -10,6 +10,8 @@ export class WsService implements OnDestroy {
   private client: Client | null = null;
   // Desired subscriptions, kept so they can be (re)established on every (re)connect.
   private subscriptions = new Map<string, (body: unknown) => void>();
+  // Live STOMP subscriptions of the current connection, so a topic is never subscribed twice.
+  private active = new Map<string, StompSubscription>();
 
   constructor(private appConfigService: AppConfigService) {}
 
@@ -23,6 +25,8 @@ export class WsService implements OnDestroy {
           destination: '/app/presence/register',
           headers: { gameId, playerId }
         });
+        // Subscriptions of a dropped connection died with it.
+        this.active.clear();
         this.subscriptions.forEach((callback, topic) => this.activateSubscription(topic, callback));
       }
     });
@@ -32,24 +36,33 @@ export class WsService implements OnDestroy {
   /**
    * Subscribes to a STOMP topic. The subscription is remembered and re-established
    * automatically after a reconnect. Parsed JSON message bodies are passed to the callback.
+   * Subscribing to a topic again replaces the previous callback rather than adding a second one.
    */
   subscribe<T>(topic: string, callback: (body: T) => void): void {
     this.subscriptions.set(topic, callback as (body: unknown) => void);
     this.activateSubscription(topic, callback as (body: unknown) => void);
   }
 
+  /**
+   * Stops listening on a STOMP topic, both now and after future reconnects.
+   */
   unsubscribe(topic: string): void {
     this.subscriptions.delete(topic);
+    this.active.get(topic)?.unsubscribe();
+    this.active.delete(topic);
   }
 
   private activateSubscription(topic: string, callback: (body: unknown) => void): void {
+    this.active.get(topic)?.unsubscribe();
+    this.active.delete(topic);
     if (this.client?.connected) {
-      this.client.subscribe(topic, message => callback(JSON.parse(message.body)));
+      this.active.set(topic, this.client.subscribe(topic, message => callback(JSON.parse(message.body))));
     }
   }
 
   disconnect(): void {
     this.subscriptions.clear();
+    this.active.clear();
     if (this.client?.active) {
       this.client.deactivate();
     }

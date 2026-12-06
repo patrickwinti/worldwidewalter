@@ -1,0 +1,16 @@
+title: ResultDto
+description: The scoreboard, plus how the round's propositions were voted on.
+type: object
+required:
+  - ranking
+  - selections
+properties:
+  ranking:
+    type: array
+    items:
+      $ref: './RankingDto.yaml'
+  selections:
+    type: array
+    description: Empty on the whole-game results, which have no single round to break down.
+    items:
+      $ref: './SelectionDto.yaml'

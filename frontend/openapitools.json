@@ -6,7 +6,7 @@
     "generators": {
       "frontend-api": {
         "generatorName": "typescript-angular",
-        "inputSpec": "../openapi.json",
+        "inputSpec": "../api/openapi.yaml",
         "output": "src/app/api",
         "additionalProperties": {
           "ngVersion": "22.0.0",

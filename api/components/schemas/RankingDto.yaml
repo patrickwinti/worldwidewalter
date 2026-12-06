@@ -1,0 +1,17 @@
+title: RankingDto
+description: A player's running total and what the round just played added to it.
+type: object
+required:
+  - playerName
+  - points
+properties:
+  playerName:
+    type: string
+  points:
+    type: integer
+    format: int32
+    description: Total points across the game so far.
+  roundPoints:
+    type: integer
+    format: int32
+    description: Points awarded for the round just played. Zero on the whole-game ranking.

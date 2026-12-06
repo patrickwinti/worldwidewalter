@@ -6,7 +6,7 @@
 /out-tsc
 /bazel-out
 
-# Generated from ../openapi.json by `npm run generate:api` (openapi-generator-cli)
+# Generated from ../api/openapi.yaml by `npm run generate:api` (openapi-generator-cli)
 /src/app/api
 
 # Node

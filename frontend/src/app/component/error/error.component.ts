@@ -1,7 +1,7 @@
 import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { StateService } from "../../service/state.service";
 import { LoadingService } from "../../service/loading.service";
-import { GameService } from "../../service/game.service";
+import { SessionService } from "../../service/session.service";
 import { Subscription } from "rxjs";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 
@@ -23,7 +23,7 @@ export class ErrorComponent implements OnInit, OnDestroy {
 
   constructor(private stateService: StateService,
               private loadingService: LoadingService,
-              private gameService: GameService) {
+              private sessionService: SessionService) {
   }
 
   ngOnInit(): void {
@@ -37,8 +37,7 @@ export class ErrorComponent implements OnInit, OnDestroy {
   }
 
   leaveGame() {
-    this.gameService.leaveGame(this.stateService.getPlayerId(), this.stateService.getGameId());
-    this.stateService.leaveGame();
+    this.sessionService.leave();
   }
 
   tryAgain() {

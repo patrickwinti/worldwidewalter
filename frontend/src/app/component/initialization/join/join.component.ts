@@ -7,8 +7,7 @@ import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { isNonEmptyString } from "../../../shared/util";
 import { GAME_ID_LENGTH, MAX_INPUT_LENGTH } from "../../../shared/settings";
-import { CookieService } from "../../../service/cookie.service";
-import { WsService } from "../../../service/ws.service";
+import { SessionService } from "../../../service/session.service";
 
 @Component({
   selector: 'www-join',
@@ -28,8 +27,7 @@ export class JoinComponent implements OnInit {
   constructor(private gameService: GameService,
               private stateService: StateService,
               private cd: ChangeDetectorRef,
-              private cookieService: CookieService,
-              private wsService: WsService) {
+              private sessionService: SessionService) {
   }
 
   get gameId(): string {
@@ -65,13 +63,7 @@ export class JoinComponent implements OnInit {
         this.joinGameId))
         .then(
           (player: PlayerDto) => {
-            this.stateService.setPlayerId(player.id);
-            this.stateService.setGameId(this.joinGameId);
-            this.stateService.setPlayerName(player.playerName);
-            this.cookieService.set('playerId', player.id);
-            this.cookieService.set('gameId', this.joinGameId);
-            this.cookieService.set('playerName', player.playerName);
-            this.wsService.connect(this.joinGameId, player.id);
+            this.sessionService.start(this.joinGameId, player);
             this.initializationStateEmitter.emit(InitializationState.LOBBY);
             console.log('joining game: ' + this.joinGameId + 'with username: ' + this.playerName);
           },

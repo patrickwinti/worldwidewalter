@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit } from '@angular/core';
 import { StateService } from "../../../service/state.service";
 import { RankingDto, ResultDto, RoundDto } from "@api";
-import { firstValueFrom, Observable } from "rxjs";
+import { Observable } from "rxjs";
 import { GameService } from "../../../service/game.service";
 import { GameState } from "../../../model/game-state";
+import { SessionService } from "../../../service/session.service";
 
 @Component({
   selector: 'www-result-container',
@@ -16,7 +17,8 @@ export class ResultContainerComponent implements OnInit {
   result$: Observable<ResultDto>;
 
   constructor(private stateService: StateService,
-              private gameService: GameService) {
+              private gameService: GameService,
+              private sessionService: SessionService) {
   }
 
   ngOnInit(): void {
@@ -32,9 +34,7 @@ export class ResultContainerComponent implements OnInit {
   }
 
   leaveGame() {
-    firstValueFrom(this.gameService.leaveGame(this.stateService.getPlayerId(), this.stateService.getGameId())).then(() => {
-      this.stateService.leaveGame()
-    });
+    this.sessionService.leave();
   }
 
   get prompt(): string {

@@ -194,6 +194,21 @@ img, svg { max-width: 100%; }
   border: 1px solid var(--line);
 }
 
+.www-appbar__exit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: var(--sp-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+.www-appbar__exit:hover { color: var(--text); border-color: var(--text-dim); }
+
 .www-main {
   flex: 1;
   width: 100%;
@@ -375,6 +390,14 @@ img, svg { max-width: 100%; }
   font-size: var(--step-3);
   letter-spacing: .22em;
 }
+.www-resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.www-resume-card__info { display: flex; flex-direction: column; gap: var(--sp-1); }
+.www-resume-card__info p { margin: 0; }
+.www-resume-card__actions { display: flex; flex-direction: column; gap: var(--sp-2); }
 .www-players {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

@@ -2,10 +2,8 @@ import { Component, HostListener, OnInit, ChangeDetectionStrategy } from '@angul
 import { StateService } from "./service/state.service";
 import { GameState } from "./model/game-state";
 import { GameService } from "./service/game.service";
-import { CookieService } from "./service/cookie.service";
-import { WsService } from "./service/ws.service";
+import { SessionService } from "./service/session.service";
 import { isNonEmptyString } from "./shared/util";
-import { firstValueFrom } from "rxjs";
 
 @Component({
   selector: 'www-root',
@@ -16,7 +14,6 @@ import { firstValueFrom } from "rxjs";
 export class AppComponent implements OnInit {
   title = 'www-ui';
   joinWithId: boolean;
-  resumeInLobby = false;
   ready = false;
 
   @HostListener('window:beforeunload')
@@ -31,8 +28,7 @@ export class AppComponent implements OnInit {
 
   constructor(private stateService: StateService,
               private gameService: GameService,
-              private cookieService: CookieService,
-              private wsService: WsService) {
+              private sessionService: SessionService) {
   }
 
   startGame() {
@@ -63,41 +59,24 @@ export class AppComponent implements OnInit {
     }
   }
 
-  async ngOnInit(): Promise<void> {
+  ngOnInit(): void {
     const urlGameId = this.getParameterByName('gameId') ?? '';
-    if (urlGameId !== '') {
+    // A link to the game this browser is already part of offers to resume it on the welcome page
+    // instead of asking to join it a second time.
+    if (urlGameId !== '' && urlGameId !== this.sessionService.getSavedSession()?.gameId) {
       this.joinWithId = true;
       this.stateService.setGameId(urlGameId);
-      this.ready = true;
-      return;
-    }
-
-    const savedGameId = this.cookieService.get('gameId');
-    const savedPlayerId = this.cookieService.get('playerId');
-    const savedPlayerName = this.cookieService.get('playerName');
-
-    if (isNonEmptyString(savedGameId) && isNonEmptyString(savedPlayerId)) {
-      try {
-        const player = await firstValueFrom(this.gameService.rejoinGame(savedGameId, savedPlayerId));
-        this.stateService.setGameId(savedGameId);
-        this.stateService.setPlayerId(player.id);
-        this.stateService.setPlayerName(player.playerName ?? savedPlayerName);
-        this.wsService.connect(savedGameId, player.id);
-
-        // If the game has not been started yet, return to the lobby instead of the game.
-        const lobby = await firstValueFrom(this.gameService.getLobby(savedGameId)).catch(() => null);
-        if (lobby && !lobby.started) {
-          this.resumeInLobby = true;
-        } else {
-          this.stateService.setState(GameState.REQUEST_NEW_ROUND);
-        }
-      } catch {
-        this.cookieService.delete('gameId');
-        this.cookieService.delete('playerId');
-        this.cookieService.delete('playerName');
-      }
     }
     this.ready = true;
+  }
+
+  /**
+   * Leaves the running game after the player confirmed it, since it removes their points.
+   */
+  async leaveGame(): Promise<void> {
+    if (window.confirm('Spiel wirklich verlassen? Deine Punkte gehen dabei verloren.')) {
+      await this.sessionService.leave();
+    }
   }
 
   getParameterByName(name: any) {

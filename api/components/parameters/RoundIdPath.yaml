@@ -1,0 +1,6 @@
+name: roundId
+in: path
+required: true
+description: Id of the round.
+schema:
+  type: string

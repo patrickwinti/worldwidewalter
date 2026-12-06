@@ -1,0 +1,16 @@
+post:
+  tags: [game-controller]
+  operationId: restartGame
+  summary: Host puts the game back into the lobby for another match, scores reset
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+  responses:
+    '204':
+      description: Game restarted
+    '403':
+      $ref: '../components/responses/NotHost.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

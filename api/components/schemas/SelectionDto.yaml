@@ -1,0 +1,26 @@
+title: SelectionDto
+description: One proposition of the finished round, with its authors and who picked it.
+type: object
+required:
+  - authors
+  - gaps
+  - selectors
+  - sphinxResponse
+properties:
+  authors:
+    type: array
+    description: Names of the players who wrote this proposition.
+    items:
+      type: string
+  gaps:
+    type: array
+    items:
+      type: string
+  selectors:
+    type: array
+    description: Names of the players who picked this proposition.
+    items:
+      type: string
+  sphinxResponse:
+    type: boolean
+    description: Whether this was the sphinx's proposition - the one players were hunting for.

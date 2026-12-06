@@ -1,0 +1,25 @@
+title: PropositionDto
+description: One proposition offered for selection, with the authors' identities withheld.
+type: object
+required:
+  - id
+  - gaps
+  - numberOfAuthors
+  - readOnly
+properties:
+  id:
+    type: string
+  gaps:
+    type: array
+    description: The words filled into the prompt's gaps, in order.
+    items:
+      type: string
+  numberOfAuthors:
+    type: integer
+    format: int32
+    description: How many players submitted this exact proposition.
+  readOnly:
+    type: boolean
+    description: >-
+      True when this player may not select this proposition - the sphinx selects nothing, and
+      nobody may select a proposition only they themselves wrote.

@@ -1,0 +1,5 @@
+description: Results table with player names and their point value
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/ResultDto.yaml'

@@ -45,22 +45,46 @@ docker-compose down            # Stop app
 ### API Documentation
 Swagger UI is available at `http://localhost:8080/swagger-ui.html` when the backend is running.
 
-### API contract (OpenAPI)
-The file `openapi.json` at the repo root is the **single source of truth** for the REST API.
-It is committed and guarded by `OpenApiSpecTest` (backend), which fails `mvn test` whenever it
-drifts from the live controllers/DTOs.
+### API contract (OpenAPI) — spec-first
+`api/openapi.yaml` and the files it references are the **single source of truth** for the REST
+API. They are hand-maintained and split by concern:
 
-- **Regenerate after changing a controller signature or a `dto/` class:**
-  ```bash
-  cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest
-  ```
-  then commit the updated `openapi.json`.
-- The frontend generates its models **and** typed Angular HTTP services from `openapi.json`
-  into `frontend/src/app/api/` (git-ignored). This runs automatically via the `pre*` npm
-  hooks before `start` / `build` / `build-dev` / `test-headless`; run it by hand with
+```
+api/
+  openapi.yaml              root document: info, servers, tags, paths (all $ref)
+  paths/                    one file per URL, e.g. games.gameId.rounds.yaml
+  components/schemas/       one file per DTO
+  components/parameters/    reusable path/header parameters
+  components/responses/     responses repeated verbatim across operations
+```
+
+**Nothing in `dto/` or `api/` on the backend, or `frontend/src/app/api/`, is hand-written.**
+To change the API, edit the spec first, then follow the compiler.
+
+- **Backend** generates DTOs (`ch.zhaw.www.dto`) *and* controller interfaces
+  (`ch.zhaw.www.api`) via `openapi-generator-maven-plugin` into
+  `backend/target/generated-sources/openapi`, during `generate-sources`. `GameController` and
+  `RoundController` implement those interfaces, so paths, verbs and payload types cannot drift
+  from the contract without breaking the build.
+- Logic that used to live on the hand-written DTOs is in `ch.zhaw.www.mapper`
+  (`LobbyMapper`, `RoundStatusMapper`, `RoundMapper`, `ResultMapper`).
+- Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
+  (`yyyy-MM-dd HH:mm:ss`, UTC — what the frontend countdown parses) is pinned globally for
+  `Instant` in `ch.zhaw.www.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
+  (`tools.jackson`), not `com.fasterxml.jackson.databind`.
+- **Frontend** generates its models and typed Angular HTTP services from the same spec into
+  `frontend/src/app/api/` (git-ignored), automatically via the `pre*` npm hooks before
+  `start` / `build` / `build-dev` / `test-headless`; by hand with
   `cd frontend && npm run generate:api`. Config: `frontend/openapitools.json`.
 - `frontend/src/app/service/game.service.ts` is a thin facade over the generated services
   (`GameControllerService` / `RoundControllerService`) — component call sites stay unchanged.
+- **`openapi.json` at the repo root is a generated bundle, not a source file.** Regenerate and
+  commit it after every spec change:
+  ```bash
+  cd backend && mvn -Dopenapi.generate=true test -Dtest=OpenApiSpecTest
+  ```
+  `OpenApiSpecTest` fails `mvn test` if the bundle is stale, or if the running application
+  serves a different set of operations than the contract declares.
 - `openapi-generator-cli` needs a JVM on `PATH` (already present in every Maven build).
 
 ## Architecture
@@ -75,7 +99,10 @@ ch.zhaw.www/
   service/      GameService, RoundService, EntityService, EvaluationService, CleanUpService
   model/        Game, Round, Player, Proposition, Prompt
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository
-  dto/          API request/response contracts (source of the OpenAPI schemas)
+  api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
+  dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
+  mapper/       model -> DTO mapping (LobbyMapper, RoundStatusMapper, RoundMapper, ResultMapper)
+  config/       HttpsRedirectFilter, JacksonConfig (UTC timestamp wire format)
   utils/        RandomProvider, InstantWrapper, GameTransaction, RoundTransaction
   exception/    GameError, RoundError, PlayerError, PropositionError hierarchy
 ```
@@ -105,7 +132,7 @@ src/app/
                                 CurrentGameInfoComponent, CountDownComponent, etc.
   service/    GameService (HTTP), StateService (app state), LoadingService, AppConfigService
   model/      GameState enum (drives UI routing), AppState, InitializationState
-  dto/        Mirrors backend DTOs
+  api/        Generated models + HTTP services (git-ignored, from api/openapi.yaml)
   interceptor/ HttpPollingInterceptor
 ```
 

@@ -46,4 +46,23 @@ public abstract class RoundError extends RuntimeException {
             super("This operation is forbidden.");
         }
     }
+
+    /**
+     * The submission contradicts the state of the round and waiting will not change that: the
+     * phase it belongs to is over, or the player already submitted something different.
+     * <p>
+     * Deliberately not {@link HttpStatus#TOO_EARLY}: the frontend keeps retrying a 425 as
+     * "waiting for players", which would never end for a submission that can no longer succeed.
+     */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public static class ConflictException extends RoundError {
+        /**
+         * Constructor for exception with message
+         *
+         * @param reason why the submission was rejected
+         */
+        public ConflictException(@NotNull String reason) {
+            super(reason);
+        }
+    }
 }

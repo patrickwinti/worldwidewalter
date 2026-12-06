@@ -42,23 +42,39 @@ public interface RoundService {
     Round getRoundReadyForSelections(@NotNull String roundId, @NotNull String playerId) throws RoundError.NotFoundException, RoundError.IllegalStateException, PlayerError.NotFoundException;
     
     /**
-     * Player submits their propositions for the prompt
+     * Player submits their propositions for the prompt.
+     * <p>
+     * Each player submits one proposition per round. Resubmitting the same gaps (e.g. a client
+     * retry after a lost response) is an idempotent success, even after the phase closed.
      *
      * @param roundId  round identifier
      * @param playerId player identifier
-     * @throws RoundError.NotFoundException  if round is not found
-     * @throws PlayerError.NotFoundException if player is not found
+     * @param gaps     the player's answers for the prompt's gaps
+     * @throws RoundError.NotFoundException     if round is not found
+     * @throws PlayerError.NotFoundException    if player is not found
+     * @throws RoundError.IllegalStateException if the round has no sphinx yet
+     * @throws RoundError.ConflictException     if the player already submitted a different
+     *                                          proposition, or the proposition phase is over
      */
     void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) throws RoundError.NotFoundException, PlayerError.NotFoundException;
     
     /**
      * Player selects a proposition in given round.
+     * <p>
+     * Each player selects once per round. Selecting the same proposition again (e.g. a client
+     * retry after a lost response) is an idempotent success and scores nothing more.
      *
      * @param roundId       round identifier
      * @param playerId      player identifier
      * @param propositionId proposition identifier
-     * @throws RoundError.NotFoundException  if round is not found
-     * @throws PlayerError.NotFoundException if player is not found
+     * @throws RoundError.NotFoundException         if round is not found
+     * @throws PlayerError.NotFoundException        if player is not found
+     * @throws PropositionError.NotFoundException   if the proposition is not part of the round
+     * @throws RoundError.IllegalOperationException if the player is the sphinx or selects their
+     *                                              own unique proposition
+     * @throws RoundError.IllegalStateException     if the proposition phase is still running
+     * @throws RoundError.ConflictException         if the player already selected a different
+     *                                              proposition, or the selection phase is over
      */
     void selectProposition(@NotNull String roundId, @NotNull String playerId, @NotNull String propositionId) throws RoundError.NotFoundException, PlayerError.NotFoundException, PropositionError.NotFoundException;
     

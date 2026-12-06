@@ -4,6 +4,7 @@ import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.RoundTransaction;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +17,7 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static ch.worldwidewalter.TestHelper.*;
+import static ch.worldwidewalter.TimeHelper.disableFixedClocked;
 import static ch.worldwidewalter.TimeHelper.enableFixedClocked;
 import static ch.worldwidewalter.TimeHelper.offsetFixedClockBy;
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,6 +35,11 @@ class RoundServiceTest {
     private EntityService entityService;
     @MockitoBean
     private EvaluationService evaluationService;
+    
+    @AfterEach
+    void tearDown() {
+        disableFixedClocked();
+    }
     
     @Test
     void addPropositionThatAlreadyExists() {
@@ -53,6 +60,59 @@ class RoundServiceTest {
         assertEquals(players.get(0).getId(), round.getPropositions().get(0).getPlayerIds().get(0));
         assertEquals(players.get(1).getId(), round.getPropositions().get(0).getPlayerIds().get(1));
         assertEquals(players.get(2).getId(), round.getPropositions().get(0).getPlayerIds().get(2));
+    }
+    
+    @Test
+    void submitProposition_identicalResubmissionIsIdempotent() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var players = registerActivePlayers(game, 3);
+        
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser", "Gummi"));
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("wasser ", "Gummi"));
+        
+        assertEquals(1, round.getPropositions().size());
+        assertEquals(List.of(players.get(0).getId()), round.getPropositions().get(0).getPlayerIds());
+        assertFalse(game.hasAllPropositions(round));
+    }
+    
+    @Test
+    void submitProposition_retryOfLastPropositionSucceedsAfterPhaseClosed() {
+        var ctx = startSelectionPhase();
+        var last = ctx.players.get(2);
+        var gaps = ctx.propositionOf(last).getGaps();
+        
+        assertDoesNotThrow(() -> roundService.submitProposition(ctx.round.getId(), last.getId(), gaps));
+        assertEquals(4, ctx.round.getPropositions().size());
+    }
+    
+    @Test
+    void submitProposition_differentSecondPropositionIsRejected() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var players = registerActivePlayers(game, 3);
+        
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser"));
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Feuer")));
+        
+        assertEquals(1, round.getPropositions().size());
+        assertEquals(List.of("Wasser"), round.getPropositions().get(0).getGaps());
+    }
+    
+    @Test
+    void submitProposition_afterDeadlineIsRejected() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var players = registerActivePlayers(game, 3);
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plusSeconds(1));
+        
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser")));
+        assertTrue(round.getPropositions().isEmpty());
     }
     
     @Test
@@ -266,21 +326,101 @@ class RoundServiceTest {
     
     @Test
     void selectProposition() {
-        var game = mockRoundInRepository();
-        var players = List.of(createPlayer(), createPlayer(), createPlayer());
-        when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
-        players.forEach(player -> {
-            game.registerPlayer(player);
-            game.moveToActivePlayers(player);
-        });
-        var round = Objects.requireNonNull(game.getCurrentRound());
-        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser", "Gummi"));
-        var propId = round.getPropositions().get(0).getId();
-        roundService.selectProposition(round.getId(), players.get(1).getId(), propId);
+        var ctx = startSelectionPhase();
+        var propId = ctx.propositionOf(ctx.players.get(1)).getId();
+        roundService.selectProposition(ctx.round.getId(), ctx.players.get(0).getId(), propId);
         
-        assertEquals(1, round.getSelections().size());
-        assertTrue(round.getSelections().containsKey(players.get(1).getId()));
-        assertEquals(round.getSelections().get(players.get(1).getId()), propId);
+        assertEquals(1, ctx.round.getSelections().size());
+        assertEquals(propId, ctx.round.getSelections().get(ctx.players.get(0).getId()));
+    }
+    
+    @Test
+    void selectProposition_repeatedSameSelectionScoresOnce() {
+        var ctx = startSelectionPhase();
+        var selector = ctx.players.get(0);
+        var propId = ctx.propositionOf(ctx.players.get(1)).getId();
+        when(evaluationService.evaluateSelection(any(), any(), any()))
+                .thenAnswer(invocation -> new HashMap<>(Map.of(ctx.players.get(1).getId(), 1)));
+        
+        roundService.selectProposition(ctx.round.getId(), selector.getId(), propId);
+        roundService.selectProposition(ctx.round.getId(), selector.getId(), propId);
+        
+        verify(evaluationService, times(1)).evaluateSelection(any(), eq(propId), eq(selector.getId()));
+        assertEquals(1, ctx.round.getSelections().size());
+        assertEquals(Map.of(ctx.players.get(1).getId(), 1), ctx.round.getPointsAwarded());
+    }
+    
+    @Test
+    void selectProposition_changedSelectionIsRejected() {
+        var ctx = startSelectionPhase();
+        var selector = ctx.players.get(0);
+        var firstChoice = ctx.propositionOf(ctx.players.get(1)).getId();
+        var secondChoice = ctx.propositionOf(ctx.players.get(2)).getId();
+        
+        roundService.selectProposition(ctx.round.getId(), selector.getId(), firstChoice);
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.selectProposition(ctx.round.getId(), selector.getId(), secondChoice));
+        
+        verify(evaluationService, times(1)).evaluateSelection(any(), any(), any());
+        assertEquals(firstChoice, ctx.round.getSelections().get(selector.getId()));
+    }
+    
+    @Test
+    void selectProposition_afterDeadlineIsRejected() {
+        var ctx = startSelectionPhase();
+        var propId = ctx.propositionOf(ctx.players.get(1)).getId();
+        offsetFixedClockBy(DEFAULT_SUBMISSION_DURATION.plusSeconds(1));
+        
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.selectProposition(ctx.round.getId(), ctx.players.get(0).getId(), propId));
+        
+        assertTrue(ctx.round.getSelections().isEmpty());
+        verifyNoInteractions(evaluationService);
+    }
+    
+    @Test
+    void selectProposition_duringPropositionPhaseIsTooEarly() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var players = registerActivePlayers(game, 3);
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser"));
+        var propId = round.getPropositions().get(0).getId();
+        
+        assertThrows(RoundError.IllegalStateException.class,
+                () -> roundService.selectProposition(round.getId(), players.get(1).getId(), propId));
+        assertTrue(round.getSelections().isEmpty());
+    }
+    
+    @Test
+    void selectProposition_ownUniquePropositionIsRejected() {
+        var ctx = startSelectionPhase();
+        var selector = ctx.players.get(0);
+        var ownPropId = ctx.propositionOf(selector).getId();
+        
+        assertThrows(RoundError.IllegalOperationException.class,
+                () -> roundService.selectProposition(ctx.round.getId(), selector.getId(), ownPropId));
+        
+        assertTrue(ctx.round.getSelections().isEmpty());
+        verifyNoInteractions(evaluationService);
+    }
+    
+    @Test
+    void selectProposition_ownSharedPropositionIsAllowed() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var sphinx = Objects.requireNonNull(round.getSphinx());
+        var players = registerActivePlayers(game, 3);
+        roundService.submitProposition(round.getId(), sphinx.getId(), List.of("Wahrheit"));
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Gleich"));
+        roundService.submitProposition(round.getId(), players.get(1).getId(), List.of("gleich"));
+        roundService.submitProposition(round.getId(), players.get(2).getId(), List.of("Anders"));
+        var sharedId = round.findPropositionOf(players.get(0).getId()).orElseThrow().getId();
+        
+        roundService.selectProposition(round.getId(), players.get(0).getId(), sharedId);
+        
+        assertEquals(sharedId, round.getSelections().get(players.get(0).getId()));
     }
     
     @Test
@@ -398,16 +538,54 @@ class RoundServiceTest {
             return lambda.transactionalChange(game, round);
         });
         
+        when(game.canAcceptSelectionForRound(round)).thenReturn(true);
         when(game.hasActivePlayer(pId1)).thenReturn(true);
         when(game.hasActivePlayer(pId2)).thenReturn(true);
         roundService.selectProposition(roundId, pId1, "1");
         verify(game).addPoints(Map.of(pId1, 0, pId2, 1));
         
         reset(game);
+        when(game.canAcceptSelectionForRound(round)).thenReturn(true);
         when(game.hasActivePlayer(pId1)).thenReturn(true);
         when(game.hasActivePlayer(pId2)).thenReturn(false);
         roundService.selectProposition(roundId, pId1, "1");
         verify(game).addPoints(Map.of(pId1, 0));
+    }
+    
+    /**
+     * Registers the given number of active players on top of the round's sphinx.
+     */
+    private List<Player> registerActivePlayers(Game game, int count) {
+        when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
+        return IntStream.range(0, count).mapToObj(i -> {
+            var player = registerPlayer(game);
+            game.moveToActivePlayers(player);
+            return player;
+        }).toList();
+    }
+    
+    /**
+     * Sets up a round with a sphinx and three players under a fixed clock, all of whom submit a
+     * distinct proposition, so the round is in its selection phase.
+     */
+    private SelectionPhase startSelectionPhase() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var sphinx = Objects.requireNonNull(round.getSphinx());
+        var players = registerActivePlayers(game, 3);
+        roundService.submitProposition(round.getId(), sphinx.getId(), List.of("Wahrheit"));
+        for (int i = 0; i < players.size(); i++) {
+            roundService.submitProposition(round.getId(), players.get(i).getId(), List.of("Luege " + i));
+        }
+        assertTrue(game.canAcceptSelectionForRound(round));
+        return new SelectionPhase(game, round, players);
+    }
+    
+    private record SelectionPhase(Game game, Round round, List<Player> players) {
+        ch.worldwidewalter.model.Proposition propositionOf(Player player) {
+            return round.findPropositionOf(player.getId()).orElseThrow();
+        }
     }
     
     private Game mockRoundInRepository() {

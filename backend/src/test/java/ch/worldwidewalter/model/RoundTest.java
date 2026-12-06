@@ -189,6 +189,40 @@ class RoundTest {
         assertTrue(round.hasWaitedForRemainingPlayers());
     }
     
+    @Test
+    void findPropositionOf() {
+        var round = getRound();
+        var proposition = createDoubleSubmissionProposition("alice", "bob", "Wasser");
+        round.addProposition(proposition);
+        
+        assertEquals(proposition, round.findPropositionOf("alice").orElseThrow());
+        assertEquals(proposition, round.findPropositionOf("bob").orElseThrow());
+        assertTrue(round.findPropositionOf("carol").isEmpty());
+    }
+    
+    @Test
+    void findSelectionOf() {
+        var round = getRound();
+        round.addSelection("alice", "prop-1");
+        
+        assertEquals("prop-1", round.findSelectionOf("alice").orElseThrow());
+        assertTrue(round.findSelectionOf("bob").isEmpty());
+    }
+    
+    @Test
+    void isOwnUniqueProposition() {
+        var round = getRound();
+        var unique = createProposition("alice", "Wasser");
+        var shared = createDoubleSubmissionProposition("bob", "carol", "Feuer");
+        round.addProposition(unique);
+        round.addProposition(shared);
+        
+        assertTrue(round.isOwnUniqueProposition("alice", unique.getId()));
+        assertFalse(round.isOwnUniqueProposition("bob", unique.getId()));
+        assertFalse(round.isOwnUniqueProposition("bob", shared.getId()));
+        assertFalse(round.isOwnUniqueProposition("alice", "unknown"));
+    }
+    
     private static Round getRound() {
         return new Round(ID, PROMPT, PROPOSITION_DURATION, PROPOSITION_ENTER_LIMIT, SUBMISSION_DURATION,
                 CONTINUE_WAIT_DURATION);

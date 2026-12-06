@@ -10,6 +10,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static ch.worldwidewalter.utils.InstantWrapper.isInFuture;
@@ -206,5 +207,39 @@ public class Round {
      */
     public boolean hasProposition(String propositionId) {
         return propositions.stream().anyMatch(proposition -> proposition.getId().equals(propositionId));
+    }
+
+    /**
+     * Finds the proposition the given player submitted in this round, if any.
+     *
+     * @param playerId the player whose proposition is looked up
+     * @return the player's proposition, or empty if they have not submitted one
+     */
+    public Optional<Proposition> findPropositionOf(String playerId) {
+        return propositions.stream().filter(proposition -> proposition.hasSubmitter(playerId)).findFirst();
+    }
+
+    /**
+     * Finds the proposition the given player selected in this round, if any.
+     *
+     * @param playerId the player whose selection is looked up
+     * @return the ID of the selected proposition, or empty if the player has not selected yet
+     */
+    public Optional<String> findSelectionOf(String playerId) {
+        return Optional.ofNullable(selections.get(playerId));
+    }
+
+    /**
+     * Checks whether the given proposition was submitted by the given player alone, which makes
+     * it an illegal choice for that player: nobody may vote for their own unique answer.
+     *
+     * @param playerId      the selecting player
+     * @param propositionId the proposition to check
+     * @return true if the player is the proposition's only submitter
+     */
+    public boolean isOwnUniqueProposition(String playerId, String propositionId) {
+        return propositions.stream()
+                .filter(proposition -> proposition.getId().equals(propositionId))
+                .anyMatch(proposition -> proposition.hasSubmitter(playerId) && !proposition.hasDuplicates());
     }
 }

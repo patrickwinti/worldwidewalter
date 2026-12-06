@@ -1,5 +1,6 @@
-<div class="www-overlay" *ngIf="isLoading$ | async">
+<div class="www-overlay" *ngIf="isLoading$ | async" role="status" aria-live="polite">
   <span class="www-overlay__spinner" aria-hidden="true"></span>
   <p class="www-overlay__text">{{ displayText }}</p>
   <p class="www-overlay__sub" *ngIf="isJoiningGame()">Trete Spiel {{ gameId }} bei</p>
+  <p class="www-overlay__sub" *ngIf="progressText">{{ progressText }}</p>
 </div>

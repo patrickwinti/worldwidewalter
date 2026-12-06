@@ -3,6 +3,7 @@ import { GameService } from "../service/game.service";
 import { StateService } from "../service/state.service";
 import { AppConfigService } from "../service/app-config.service";
 import { LoadingService } from "../service/loading.service";
+import { WsService } from "../service/ws.service";
 
 export function getHttpClientMock(): jasmine.SpyObj<HttpClient> {
   return jasmine.createSpyObj(
@@ -22,7 +23,20 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
       'requestNewGame',
       'startGame',
       'getLobby',
-      'submitProposition'
+      'submitProposition',
+      'getRoundStatus'
+    ]
+  )
+}
+
+export function getWsServiceMock(): jasmine.SpyObj<WsService> {
+  return jasmine.createSpyObj(
+    'WsService',
+    [
+      'connect',
+      'subscribe',
+      'unsubscribe',
+      'disconnect'
     ]
   )
 }

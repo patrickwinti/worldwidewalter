@@ -1,5 +1,9 @@
 # TLS + `www` redirect setup
 
+> **Historical.** Caddy has since moved out of this repo: the server's one Caddyfile lives in
+> `patrickwinti/server` (`proxy/caddy/Caddyfile`). The analysis below still explains the
+> certificate and header requirements.
+
 ## Problem
 
 `https://worldwidewalter.ch` works, but `https://www.worldwidewalter.ch` fails the TLS

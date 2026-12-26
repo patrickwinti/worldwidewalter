@@ -75,10 +75,12 @@ docker-compose up --build -d                  # Start on port 8080
 DEPLOY_HOST=walter ./deploy.sh 1.0.4          # build for the server's CPU, push, deploy
 ```
 
-`deploy.sh` copies `deploy/compose.yaml` and `deploy/Caddyfile` to `~/worldwidewalter` on
-the Hetzner server (Caddy for TLS in front of the app) and restarts the containers there
-(`--no-build` redeploys an existing tag, e.g. for a rollback). The repo is the source of
-truth for that setup; hand edits on the server are overwritten. Every deploy ends the games
+`deploy.sh` copies `deploy/compose.yaml` to `~/worldwidewalter` on the Hetzner server and
+restarts the app there. TLS and routing are **not** in this repo: the server's one Caddy (and
+its single Caddyfile) lives in `patrickwinti/server` and reaches the app on the shared Docker
+network `web` by the alias `worldwidewalter`.
+`--no-build` redeploys an existing tag, e.g. for a rollback. The repo is the source of
+truth for the app's setup; hand edits on the server are overwritten. Every deploy ends the games
 in progress, since all state is in memory. See the `release` skill.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first

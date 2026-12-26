@@ -38,5 +38,9 @@ post:
       description: Missing proposition
     '404':
       description: Either round or player has not been found
+    '409':
+      description: Player has already submitted a different proposition, or the proposition phase is over
+    '425':
+      description: Round has no sphinx yet
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

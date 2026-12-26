@@ -930,6 +930,12 @@
           "404" : {
             "description" : "Either round or player has not been found"
           },
+          "409" : {
+            "description" : "Player has already submitted a different proposition, or the proposition phase is over"
+          },
+          "425" : {
+            "description" : "Round has no sphinx yet"
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -976,8 +982,17 @@
           "204" : {
             "description" : "Proposition choice saved"
           },
+          "403" : {
+            "description" : "Player is the sphinx, or selects their own unique proposition"
+          },
           "404" : {
             "description" : "Either round, proposition or player has not been found"
+          },
+          "409" : {
+            "description" : "Player has already selected a different proposition, or the selection phase is over"
+          },
+          "425" : {
+            "description" : "Proposition phase is still running"
           },
           "500" : {
             "description" : "Unknown error"

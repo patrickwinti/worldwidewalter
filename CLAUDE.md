@@ -213,7 +213,9 @@ ch.worldwidewalter/
 - Disconnect is detected two ways: the STOMP `SessionDisconnectEvent`
   (`WebSocketEventListener` → `PlayerSessionRegistry`) and a Beacon `POST
   /games/{id}/players/{playerId}/disconnect` on page unload. A (re)connecting socket registers via
-  `/app/presence/register` and clears the grace timer.
+  `/app/presence/register` and clears the grace timer. `PlayerSessionRegistry` tracks live
+  sessions per player: a socket close only disconnects the player when it was their last session
+  for the game, and the Beacon is ignored while any session is still live.
 - Leaving (`DELETE .../players/{id}`) removes the player and their points; marking absent keeps
   their seat so a reload can rejoin. The frontend deliberately marks absent, never leaves, on
   unload.

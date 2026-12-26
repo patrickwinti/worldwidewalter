@@ -7,6 +7,7 @@ import ch.worldwidewalter.service.GameError;
 import ch.worldwidewalter.service.GameService;
 import ch.worldwidewalter.service.PlayerError;
 import ch.worldwidewalter.service.RoundError;
+import ch.worldwidewalter.websocket.PlayerSessionRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -43,6 +44,8 @@ class GameControllerTest {
     private MockMvc mvc;
     @MockitoBean
     private GameService gameService;
+    @MockitoBean
+    private PlayerSessionRegistry sessionRegistry;
     
     private static String getExpectedDateInTheFuture() {
         enableFixedClocked();
@@ -55,6 +58,26 @@ class GameControllerTest {
         disableFixedClocked();
     }
     
+    @Test
+    void testMarkPlayerAbsent_noLiveSession_disconnectsPlayer() throws Exception {
+        when(sessionRegistry.hasSession(GAME_ID, PLAYER_ID)).thenReturn(false);
+
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/players/{playerId}/disconnect", GAME_ID, PLAYER_ID))
+                .andExpect(status().isNoContent());
+
+        verify(gameService).disconnectPlayer(GAME_ID, PLAYER_ID);
+    }
+
+    @Test
+    void testMarkPlayerAbsent_liveSession_keepsPlayerConnected() throws Exception {
+        when(sessionRegistry.hasSession(GAME_ID, PLAYER_ID)).thenReturn(true);
+
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/players/{playerId}/disconnect", GAME_ID, PLAYER_ID))
+                .andExpect(status().isNoContent());
+
+        verify(gameService, never()).disconnectPlayer(any(), any());
+    }
+
     @Test
     void testEnterGame_200() throws Exception {
         Game game = mock(Game.class);

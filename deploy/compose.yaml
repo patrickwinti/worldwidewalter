@@ -29,6 +29,9 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"
+    # The JVM sizes its heap from this limit (MaxRAMPercentage in the Dockerfile).
+    # Raise it if `docker stats` shows the container close to the limit.
+    mem_limit: 512m
 
 volumes:
   caddy_data:

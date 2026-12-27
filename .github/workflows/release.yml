@@ -1,6 +1,9 @@
-# Cut a release from the Actions tab (also from the GitHub app): bumps the version on main,
-# commits "Release x.y.z", tags v<version> and pushes - the same release.sh as on a laptop -
-# then builds and deploys that tag with the Deploy workflow.
+# Opens a release PR from the Actions tab (also from the GitHub app): runs release.sh, which
+# bumps the version on a branch release/<version> and opens "Release <version>" against main.
+# Merging that PR releases it (see deploy.yml).
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+# A PR opened with the workflow token starts no CI run; the Deploy build runs all tests anyway.
 name: Release
 
 on:
@@ -17,13 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tag:
+  release-pr:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
-    outputs:
-      version: ${{ steps.release.outputs.version }}
+      pull-requests: write
     steps:
       - name: Only from main
         if: github.ref != 'refs/heads/main'
@@ -41,22 +43,16 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
-      - name: Bump, commit, tag and push
+      - name: Bump and open the release PR
         id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           ./release.sh "${{ inputs.bump }}"
-
-  # A tag pushed with the workflow's own token starts no other workflow, so the deploy is
-  # called directly instead of waiting for the tag trigger.
-  deploy:
-    needs: tag
-    uses: ./.github/workflows/deploy.yml
-    with:
-      version: ${{ needs.tag.outputs.version }}
-      build: true
-    permissions:
-      contents: read
-      packages: write
-    secrets: inherit
+      - name: Summary
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          URL: ${{ steps.release.outputs.url }}
+        run: echo "Release PR for **$VERSION**, merge it to deploy - $URL" >> "$GITHUB_STEP_SUMMARY"

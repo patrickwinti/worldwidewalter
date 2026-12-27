@@ -44,13 +44,14 @@ Then open http://localhost:8080.
 ### Release and deploy
 
 ```bash
-./release.sh minor     # 1.0.5 -> 1.1.0: bump, commit, tag v1.1.0, push
+./release.sh minor     # 1.0.5 -> 1.1.0 on release/1.1.0, opens PR "Release 1.1.0"
 ```
 
-The tag starts the **Deploy** workflow: it builds and tests the jar, pushes the arm64 image to
-`ghcr.io/patrickwinti/worldwidewalter`, and deploys it to the Hetzner server. From the phone:
-Actions → **Release** → patch / minor / major. Rollback: Actions → **Deploy** → enter an older
-version. Every pull request is tested by the **CI** workflow.
+Merging the release PR starts the **Deploy** workflow: it builds and tests the jar, pushes the
+arm64 image to `ghcr.io/patrickwinti/worldwidewalter`, deploys it to the Hetzner server and
+tags the commit `v1.1.0`. From the phone: Actions → **Release** → patch / minor / major, then
+merge the PR it opens. Rollback: Actions → **Deploy** → enter an older version. Every pull
+request is tested by the **CI** workflow.
 
 Day to day: branch → PR (CI green) → merge to `main`; release whenever you like.
 

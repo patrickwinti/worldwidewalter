@@ -470,6 +470,17 @@ public class Game {
     public boolean hasCapacityForNewActivePlayer() {
         return activePlayers.size() < maximumAmountOfPlayers;
     }
+
+    /**
+     * Whether a new player can still join the game. Every registered player counts, also those who
+     * are absent: they keep their seat and their points, so handing the seat to somebody else would
+     * leave the game over its maximum as soon as they rejoin.
+     *
+     * @return true if fewer players than the maximum are registered
+     */
+    public boolean hasFreeSeat() {
+        return players.size() < maximumAmountOfPlayers;
+    }
     
     /**
      * Fetches sphinx candidates. If there are no candidates, then it returns a set of entries.

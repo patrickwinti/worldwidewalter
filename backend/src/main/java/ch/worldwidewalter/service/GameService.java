@@ -84,7 +84,7 @@ public interface GameService {
      * @param playerName desired player name to register to game
      * @return new player
      * @throws GameError.NotFoundException     if game is not found
-     * @throws GameError.FullCapacityException if game has no available seats
+     * @throws GameError.FullCapacityException if every seat is taken; absent players keep theirs
      * @throws GameError.NameTakenException    if another player already uses that name
      */
     Player enterGame(@NotNull String gameId, @NotNull String playerName) throws GameError.NotFoundException, GameError.FullCapacityException;

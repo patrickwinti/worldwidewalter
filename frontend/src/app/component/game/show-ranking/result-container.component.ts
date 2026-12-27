@@ -41,7 +41,10 @@ export class ResultContainerComponent implements OnInit {
     return this.stateService.getPrompt();
   }
 
-  getSphinxProposition(result: ResultDto) {
-    return result.selections.find(selection => selection.sphinxResponse)?.gaps ?? [''];
+  /**
+   * The words the Sphinx filled in, or undefined if the Sphinx gave no answer in this round.
+   */
+  getSphinxProposition(result: ResultDto): string[] | undefined {
+    return result.selections.find(selection => selection.sphinxResponse)?.gaps;
   }
 }

@@ -10,6 +10,7 @@ describe('AppComponent', () => {
   let fixture: ComponentFixture<AppComponent>;
   let gameService: jasmine.SpyObj<GameService>;
   let stateService: jasmine.SpyObj<StateService>;
+  let sessionService: jasmine.SpyObj<SessionService>;
 
   const signedIn = (playerId: string, playerToken: string, gameId: string) => {
     stateService.getPlayerId.and.returnValue(playerId);
@@ -20,7 +21,7 @@ describe('AppComponent', () => {
   beforeEach(() => {
     gameService = getGameServiceMock();
     stateService = getStateServiceMock();
-    const sessionService = jasmine.createSpyObj<SessionService>('SessionService', ['getSavedSession', 'leave']);
+    sessionService = jasmine.createSpyObj<SessionService>('SessionService', ['getSavedSession', 'leave']);
     sessionService.getSavedSession.and.returnValue(null);
     TestBed.configureTestingModule({
       declarations: [AppComponent],
@@ -36,6 +37,40 @@ describe('AppComponent', () => {
   });
 
   afterEach(() => fixture.destroy());
+
+  describe('join link', () => {
+    const openLink = (urlGameId: string | null) => {
+      spyOn(fixture.componentInstance, 'getParameterByName').and.returnValue(urlGameId);
+      fixture.componentInstance.ngOnInit();
+    };
+    const remember = (gameId: string) => sessionService.getSavedSession.and.returnValue(
+      {gameId, playerId: 'public-id', playerToken: 'secret-token', playerName: 'Ben'});
+
+    it('offers to resume the remembered game even if the link is in lower case', () => {
+      remember('ABCD');
+
+      openLink(' abcd ');
+
+      expect(fixture.componentInstance.joinWithId).toBeFalsy();
+      expect(stateService.setGameId).not.toHaveBeenCalled();
+    });
+
+    it('joins another game with the code in upper case', () => {
+      remember('WXYZ');
+
+      openLink('abcd');
+
+      expect(fixture.componentInstance.joinWithId).toBeTrue();
+      expect(stateService.setGameId).toHaveBeenCalledOnceWith('ABCD');
+    });
+
+    it('opens the welcome page without a game code', () => {
+      openLink(null);
+
+      expect(fixture.componentInstance.joinWithId).toBeFalsy();
+      expect(stateService.setGameId).not.toHaveBeenCalled();
+    });
+  });
 
   it('marks the player absent with their token when the page is hidden for good', () => {
     signedIn('public-id', 'secret-token', 'ABCD');

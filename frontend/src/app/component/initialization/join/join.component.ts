@@ -5,7 +5,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { getJoinUrl, isNonEmptyString } from "../../../shared/util";
+import { getJoinUrl, isNonEmptyString, normalizeGameId } from "../../../shared/util";
 import { GAME_ID_LENGTH, MAX_INPUT_LENGTH } from "../../../shared/settings";
 import { TranslationKey } from "../../../i18n/en";
 import { SessionService } from "../../../service/session.service";
@@ -54,7 +54,7 @@ export class JoinComponent implements OnInit {
 
   async joinGame() {
     this.playerName = this.playerName.trim();
-    this.joinGameId = this.joinGameId.trim().toUpperCase();
+    this.joinGameId = normalizeGameId(this.joinGameId);
 
     if (isNonEmptyString(this.playerName)) {
       await firstValueFrom(this.gameService.joinGame({

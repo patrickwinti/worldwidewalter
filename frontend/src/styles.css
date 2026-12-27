@@ -123,6 +123,17 @@ input, textarea, select { font: inherit; color: inherit; }
 
 img, svg { max-width: 100%; }
 
+/* Texts containing player names or answers: a long word without spaces breaks instead of running
+   off the screen. "anywhere" rather than "break-word", so that flex items can shrink as well. */
+.www-prompt,
+.www-sphinx,
+.www-choice__text,
+.www-ranklist__name,
+.www-disclosure__item,
+.www-resume-card__info,
+.www-gameinfo,
+.www-overlay { overflow-wrap: anywhere; }
+
 :focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
@@ -370,6 +381,7 @@ img, svg { max-width: 100%; }
   --hue: 45;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -428,7 +440,7 @@ img, svg { max-width: 100%; }
 .www-resume-card__actions { display: flex; flex-direction: column; gap: var(--sp-2); }
 .www-players {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--sp-3);
 }
 .www-player {
@@ -573,6 +585,7 @@ www-current-game-info { display: block; }
   border: 1px solid color-mix(in srgb, var(--gold) 34%, transparent);
 }
 .www-sphinx__eye {
+  flex-shrink: 0;
   width: 13px;
   height: 13px;
   border-radius: 50%;
@@ -732,7 +745,7 @@ www-current-game-info { display: block; }
 
 .www-podium {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-2);
   align-items: end;
 }
@@ -814,6 +827,7 @@ www-current-game-info { display: block; }
 .www-disclosure__item--sphinx { border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
 .www-disclosure__gap { margin: 0 0 var(--sp-1); font-weight: 600; display: flex; align-items: center; gap: var(--sp-2); }
 .www-disclosure__tag {
+  flex-shrink: 0;
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: .08em;

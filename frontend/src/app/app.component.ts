@@ -4,7 +4,7 @@ import { GameState } from "./model/game-state";
 import { GameService } from "./service/game.service";
 import { SessionService } from "./service/session.service";
 import { LanguageService } from "./service/language.service";
-import { isNonEmptyString } from "./shared/util";
+import { isNonEmptyString, normalizeGameId } from "./shared/util";
 
 @Component({
   selector: 'www-root',
@@ -77,7 +77,7 @@ export class AppComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const urlGameId = this.getParameterByName('gameId') ?? '';
+    const urlGameId = normalizeGameId(this.getParameterByName('gameId') ?? '');
     // A link to the game this browser is already part of offers to resume it on the welcome page
     // instead of asking to join it a second time.
     if (urlGameId !== '' && urlGameId !== this.sessionService.getSavedSession()?.gameId) {

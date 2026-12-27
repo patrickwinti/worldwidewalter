@@ -93,6 +93,7 @@ export const en = {
   'selection.sendError': 'Your pick could not be sent.',
 
   'results.sphinxAnswer': "The Sphinx's answer was",
+  'results.noSphinxAnswer': 'The Sphinx gave no answer',
   'results.ranking': 'Ranking',
   'results.allSuggestions': 'All suggestions & who picked what',
   'results.by': 'By',

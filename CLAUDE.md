@@ -71,7 +71,7 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 
 ```bash
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
-./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
+./build-image.sh worldwidewalter:<version> --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
 ```
 

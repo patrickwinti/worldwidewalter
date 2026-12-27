@@ -53,7 +53,8 @@ tags the commit `v1.1.0`. From the phone: Actions → **Release** → patch / mi
 merge the PR it opens. Rollback: Actions → **Deploy** → enter an older version. Every pull
 request is tested by the **CI** workflow.
 
-Day to day: branch → PR (CI green) → merge to `main`; release whenever you like.
+Day to day: branch → PR (CI green) → merge to `main`; release whenever you like. One-time
+repository setup and what to do when a run fails: see the `release` skill.
 
 The workflow copies `deploy/compose.yaml` and `deploy/remote-deploy.sh` to
 `~/worldwidewalter` on the server, so the app's setup lives in this repo. TLS and routing

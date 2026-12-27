@@ -77,9 +77,24 @@ and `ssh walter 'bash worldwidewalter/remote-deploy.sh 1.0.5'`.
 
 Deploys never run in parallel (concurrency group `deploy-production`).
 
-Repository setup the workflow needs: secrets `HETZNER_HOST`, `HETZNER_USER`,
-`HETZNER_SSH_KEY` (the deploy key, not a personal one), `HETZNER_PORT`; the GHCR package must
-give this repository write access (package settings → Manage Actions access).
+Repository setup (done once, in place since the first release 1.0.5 on 2026-12-27):
+- secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY` (the deploy key, not a personal
+  one), `HETZNER_PORT`;
+- the GHCR package gives this repository **Write** access (package settings → Manage Actions
+  access);
+- Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests"
+  (only for the Release workflow; `./release.sh` with `gh` opens the PR as the user);
+- the `production` environment is created by the first deploy.
+
+When a run fails:
+
+| Error | Cause / fix |
+|---|---|
+| `GH013 … Changes must be made through a pull request` | Something pushed to `main` directly. Only PRs reach `main`; releases go through `release.sh`. |
+| `GitHub Actions is not permitted to create or approve pull requests` | The Actions setting above is off. The branch `release/<version>` was already pushed: open its PR by hand, or delete the branch before running Release again (`release.sh` refuses an existing one). |
+| `permission_denied: write_package` (build job) | GHCR Manage Actions access is missing. Fix it, then **Re-run failed jobs** — the version is not tagged yet. |
+| scp/ssh step fails | A `HETZNER_*` secret is wrong (port 2222, user `patrick`). |
+| Deploy says "nothing to deploy for this push" | Expected for every merge that does not change the version. |
 
 That compose file runs only the app (port 8080 bound to localhost). TLS is terminated
 by the server's one Caddy from `patrickwinti/server` (`~/proxy`), which reaches the app on

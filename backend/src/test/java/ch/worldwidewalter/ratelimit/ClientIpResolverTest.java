@@ -102,7 +102,7 @@ class ClientIpResolverTest {
 
     @Test
     void aGatewayOrUnknownAddressStandsForManyClients() {
-        // An IPv6 visitor relayed into the IPv4-only Docker network: Caddy sees the gateway.
+        // An IPv6 visitor relayed into an IPv4-only Docker network: Caddy sees the gateway.
         assertEquals(new ClientIpResolver.Client("172.19.0.1", true),
                 resolver.identify(request("172.19.0.3", "172.19.0.1")));
         assertTrue(resolver.identify(request("")).shared());

@@ -222,9 +222,9 @@ ch.worldwidewalter/
     client-controlled hop from any peer. RFC 7239 `Forwarded` is never read.
   - **Shared addresses:** a client address that is itself in a trusted range is a gateway hiding
     many people, so it gets `rate-limit.shared-client-factor` times the per-IP limits (and one
-    warning in the log). In production that is all IPv6 visitors as long as the Docker network
-    `web` is IPv4-only: `docker-proxy` relays them to Caddy as `172.19.0.1`. The fix belongs in
-    `patrickwinti/server` (enable IPv6 on `web`); the factor is then unused.
+    warning in the log). A safety net that production should not need: the Docker network `web`
+    has IPv6 (see `docs/ipv6-web-network.md` in `patrickwinti/server`). On an IPv4-only `web`,
+    `docker-proxy` would relay every IPv6 visitor to Caddy as the network's gateway.
   - Buckets that have refilled completely are evicted every `rate-limit.eviction-interval`; each
     limiter tracks at most `rate-limit.max-tracked-clients` keys and lets new clients through
     untracked beyond that (the open-games cap still bounds memory).

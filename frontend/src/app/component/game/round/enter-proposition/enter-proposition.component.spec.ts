@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { EnterPropositionComponent } from './enter-proposition.component';
 import { RoundDto } from "@api";
 import { NO_ERRORS_SCHEMA } from "@angular/core";
+import { TranslatePipe } from '../../../../i18n/translate.pipe';
 
 describe('EnterPropositionComponent', () => {
   let component: EnterPropositionComponent;
@@ -10,7 +11,7 @@ describe('EnterPropositionComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [EnterPropositionComponent],
+      declarations: [EnterPropositionComponent, TranslatePipe],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .compileComponents();

@@ -59,8 +59,9 @@ never touches a repository, a model never reaches out to a service.
   cookies, `StateService` and the WebSocket never get out of step.
 - Shared limits live in `shared/settings.ts` (`MAX_INPUT_LENGTH`,
   `GAME_ID_LENGTH`); reuse them instead of retyping numbers in a template.
-- **UI text is German**, user-facing error messages included ("Spiel nicht
-  gefunden."). Code, comments and commit messages are English.
+- **UI text is translated**, user-facing error messages included: add every text to both
+  `i18n/en.ts` and `i18n/de.ts` and show it with the `t` pipe or `LanguageService.t()`,
+  never as a literal. Code, comments and commit messages are English.
 
 ## Tests
 

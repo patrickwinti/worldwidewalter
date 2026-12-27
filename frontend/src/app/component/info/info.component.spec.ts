@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { InfoComponent } from './info.component';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 
 describe('InfoComponent', () => {
   let component: InfoComponent;
@@ -8,7 +9,7 @@ describe('InfoComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ InfoComponent ]
+      declarations: [InfoComponent, TranslatePipe]
     })
     .compileComponents();
 

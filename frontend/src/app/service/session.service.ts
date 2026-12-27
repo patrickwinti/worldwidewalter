@@ -3,6 +3,7 @@ import { firstValueFrom } from "rxjs";
 import { PlayerDto } from "@api";
 import { CookieService } from "./cookie.service";
 import { GameService } from "./game.service";
+import { LanguageService } from "./language.service";
 import { StateService } from "./state.service";
 import { WsService } from "./ws.service";
 import { isNonEmptyString } from "../shared/util";
@@ -31,7 +32,8 @@ export class SessionService {
   constructor(private gameService: GameService,
               private stateService: StateService,
               private cookieService: CookieService,
-              private wsService: WsService) {
+              private wsService: WsService,
+              private languageService: LanguageService) {
   }
 
   /**
@@ -84,6 +86,9 @@ export class SessionService {
       const player = await firstValueFrom(this.gameService.rejoinGame(saved.gameId, saved.playerId));
       this.start(saved.gameId, { id: player.id, playerName: player.playerName ?? saved.playerName });
       const lobby = await firstValueFrom(this.gameService.getLobby(saved.gameId)).catch(() => null);
+      if (lobby) {
+        this.languageService.followGame(lobby.language);
+      }
       return !lobby || lobby.started;
     } catch (error) {
       this.forget();
@@ -108,7 +113,8 @@ export class SessionService {
   }
 
   /**
-   * Forgets the session locally (cookies, identity, WebSocket) without telling the server.
+   * Forgets the session locally (cookies, identity, WebSocket, language of the game) without
+   * telling the server.
    */
   forget(): void {
     this.cookieService.delete(GAME_ID_COOKIE);
@@ -117,6 +123,7 @@ export class SessionService {
     this.wsService.disconnect();
     this.stateService.setGameId('');
     this.stateService.setPlayerId('');
+    this.languageService.usePreferred();
   }
 
   private leaveOnServer(gameId: string, playerId: string): Promise<void> {

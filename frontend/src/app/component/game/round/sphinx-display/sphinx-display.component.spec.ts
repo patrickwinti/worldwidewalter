@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SphinxDisplayComponent } from './sphinx-display.component';
+import { TranslatePipe } from '../../../../i18n/translate.pipe';
 
 describe('SphinxDisplayComponent', () => {
   let component: SphinxDisplayComponent;
@@ -8,7 +9,7 @@ describe('SphinxDisplayComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ SphinxDisplayComponent ]
+      declarations: [SphinxDisplayComponent, TranslatePipe]
     })
     .compileComponents();
 

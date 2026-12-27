@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.GameTransaction;
@@ -45,9 +46,10 @@ class GameServiceTest {
     @Test
     void testAddGameSavesItToRepository() {
         when(randomProvider.getRoomCode()).thenReturn("WXYZ");
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.DE);
         verify(entityService).saveNewGame(game);
         assertNotNull(game.getId());
+        assertEquals(Language.DE, game.getLanguage());
         assertTrue(game.isHost(game.getHostId()));
     }
 
@@ -60,7 +62,7 @@ class GameServiceTest {
                 .doNothing()
                 .when(entityService).saveNewGame(any(Game.class));
 
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.DE);
 
         assertEquals("FREE", game.getId());
         verify(randomProvider, times(3)).getRoomCode();
@@ -71,7 +73,7 @@ class GameServiceTest {
         when(randomProvider.getRoomCode()).thenReturn("TAKN");
         doThrow(new GameError.ExistAlready()).when(entityService).saveNewGame(any(Game.class));
 
-        assertThrows(GameError.ExistAlready.class, () -> gameService.createGame("Host"));
+        assertThrows(GameError.ExistAlready.class, () -> gameService.createGame("Host", Language.DE));
     }
 
     @Test

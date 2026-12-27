@@ -7,6 +7,7 @@ import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { isNonEmptyString } from "../../../shared/util";
 import { GAME_ID_LENGTH, MAX_INPUT_LENGTH } from "../../../shared/settings";
+import { TranslationKey } from "../../../i18n/en";
 import { SessionService } from "../../../service/session.service";
 
 @Component({
@@ -20,8 +21,7 @@ export class JoinComponent implements OnInit {
   gameIdIsReadOnly: boolean;
   playerName: string;
   joinGameId: string;
-  error = false;
-  errorText = '';
+  errorKey: TranslationKey | null = null;
   isCopyButtonVisible: boolean;
 
   constructor(private gameService: GameService,
@@ -68,17 +68,16 @@ export class JoinComponent implements OnInit {
             console.log('joining game: ' + this.joinGameId + 'with username: ' + this.playerName);
           },
           (error: HttpErrorResponse) => {
-            this.error = true;
             if (error.status === HttpStatusCode.NotFound) {
               this.joinGameId = '';
               this.gameIdIsReadOnly = false;
-              this.errorText = 'Spiel nicht gefunden.';
+              this.errorKey = 'join.notFound';
             } else if (error.status === HttpStatusCode.UnprocessableEntity) {
-              this.errorText = 'Dieser Name ist im Spiel schon vergeben.';
+              this.errorKey = 'join.nameTaken';
             } else if (error.status === HttpStatusCode.Conflict) {
-              this.errorText = 'Das Spiel ist bereits voll.';
+              this.errorKey = 'join.full';
             } else {
-              this.errorText = 'Unbekannter Fehler';
+              this.errorKey = 'common.unknownError';
             }
             this.cd.markForCheck();
           }

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, On
 import { GameService } from "../../../service/game.service";
 import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
+import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
 import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
@@ -23,6 +24,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
               private stateService: StateService,
               private wsService: WsService,
               private sessionService: SessionService,
+              private languageService: LanguageService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -105,6 +107,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   private onLobbyUpdate(lobby: LobbyDto): void {
     this.lobby = lobby;
+    this.languageService.followGame(lobby.language);
     if (lobby.started) {
       this.initializationStateEmitter.emit(InitializationState.DONE);
     }

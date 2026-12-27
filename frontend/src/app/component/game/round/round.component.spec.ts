@@ -5,6 +5,7 @@ import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services";
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 
 describe('RoundComponent', () => {
   let component: RoundComponent;
@@ -14,7 +15,7 @@ describe('RoundComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [RoundComponent],
+      declarations: [RoundComponent, TranslatePipe],
       providers: [
         {provide: StateService, useValue: stateService},
         {provide: GameService, useValue: gameService},

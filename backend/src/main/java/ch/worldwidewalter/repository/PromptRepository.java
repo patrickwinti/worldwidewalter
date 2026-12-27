@@ -1,5 +1,6 @@
 package ch.worldwidewalter.repository;
 
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Prompt;
 
 import java.util.List;
@@ -10,9 +11,10 @@ import java.util.List;
 public interface PromptRepository {
 
     /**
-     * Returns a list of Prompt objects
+     * Returns the shuffled deck of the given language
      *
+     * @param language language of the prompts
      * @return List of prompts
      */
-    List<Prompt> getPrompts();
+    List<Prompt> getPrompts(Language language);
 }

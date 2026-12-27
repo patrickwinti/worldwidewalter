@@ -29,6 +29,8 @@ import { InfoComponent } from "./component/info/info.component";
 import { NgOptimizedImage } from "@angular/common";
 import { CurrentGameInfoComponent } from './component/game/current-game-info/current-game-info.component';
 import { PromptDisplayComponent } from './component/game/prompt-display/prompt-display.component';
+import { LanguageSwitchComponent } from './component/language-switch/language-switch.component';
+import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
 import { VersionComponent } from "./component/version/version.component";
 
@@ -53,7 +55,9 @@ import { VersionComponent } from "./component/version/version.component";
     InfoComponent,
     CurrentGameInfoComponent,
     PromptDisplayComponent,
-    VersionComponent
+    VersionComponent,
+    LanguageSwitchComponent,
+    TranslatePipe
   ],
   imports: [
     BrowserModule,

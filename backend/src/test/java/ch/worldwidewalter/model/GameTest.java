@@ -265,7 +265,7 @@ class GameTest {
                 new Prompt(WALTER_MARKER + " " + WALTER_MARKER + " hello", List.of("WALTER", "WALTER")),
                 new Prompt(WALTER_MARKER + " says hi", List.of("WALTER")));
         
-        Game game = new Game("12345", 4, 10, 1, originalList);
+        Game game = new Game("12345", 4, 10, 1, Language.EN, originalList);
         
         var prompt1 = game.consumePrompt();
         assertEquals(prompt1, originalList.get(0));
@@ -295,7 +295,7 @@ class GameTest {
         Map<String, Integer> evaluation = new HashMap<>();
         evaluation.put(player1, 2);
         evaluation.put(player2, 1);
-        Game game = new Game("12345", 4, 10, 1, List.of());
+        Game game = new Game("12345", 4, 10, 1, Language.EN, List.of());
         
         game.addPoints(evaluation);
         assertTrue(game.getPoints().containsKey(player1));

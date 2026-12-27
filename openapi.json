@@ -15,6 +15,23 @@
         "required" : [ "gameId", "host" ],
         "title" : "GameCreatedDto"
       },
+      "GameCreationRequestDto" : {
+        "description" : "What is needed to create a game - the host's name and the language to play in.",
+        "properties" : {
+          "language" : {
+            "description" : "Language of a game. Decides which deck its prompts come from and what the clients show.",
+            "enum" : [ "de", "en" ],
+            "title" : "LanguageDto",
+            "type" : "string"
+          },
+          "playerName" : {
+            "description" : "Display name of the host. Leading and trailing whitespace is trimmed by the server.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "language", "playerName" ],
+        "title" : "GameCreationRequestDto"
+      },
       "LobbyDto" : {
         "description" : "Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.",
         "properties" : {
@@ -24,6 +41,12 @@
           },
           "hostId" : {
             "description" : "Id of the player who may start, end and restart the game.",
+            "type" : "string"
+          },
+          "language" : {
+            "description" : "Language of a game. Decides which deck its prompts come from and what the clients show.",
+            "enum" : [ "de", "en" ],
+            "title" : "LanguageDto",
             "type" : "string"
           },
           "minimumPlayers" : {
@@ -43,7 +66,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "hostId", "minimumPlayers", "players", "started" ],
+        "required" : [ "hostId", "language", "minimumPlayers", "players", "started" ],
         "title" : "LobbyDto"
       },
       "PlayerDto" : {
@@ -62,7 +85,7 @@
         "title" : "PlayerDto"
       },
       "PlayerJoinRequestDto" : {
-        "description" : "The name a player wants to join (or create) a game under.",
+        "description" : "The name a player wants to join a game under.",
         "properties" : {
           "playerName" : {
             "description" : "Display name. Leading and trailing whitespace is trimmed by the server.",
@@ -296,7 +319,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/PlayerJoinRequestDto"
+                "$ref" : "#/components/schemas/GameCreationRequestDto"
               }
             }
           },
@@ -314,7 +337,7 @@
             "description" : "Game created"
           },
           "400" : {
-            "description" : "Missing host name"
+            "description" : "Missing host name, or missing or unsupported language"
           },
           "409" : {
             "description" : "Game exists with that ID"

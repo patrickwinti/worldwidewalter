@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { CountDownComponent } from './count-down.component';
+import { TranslatePipe } from '../../i18n/translate.pipe';
 
 describe('CountDownComponent', () => {
   let component: CountDownComponent;
@@ -8,7 +9,7 @@ describe('CountDownComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ CountDownComponent ]
+      declarations: [CountDownComponent, TranslatePipe]
     })
     .compileComponents();
 

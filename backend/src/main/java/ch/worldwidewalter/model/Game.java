@@ -39,12 +39,15 @@ public class Game {
     private final int minimumAmountOfPlayers;
     private final int maximumAmountOfPlayers;
     private final int numberOfRoundsInTurn;
+    @Getter
+    @NotNull
+    private final Language language;
     private final List<Round> rounds = new ArrayList<>();
     private final Map<String, Player> activePlayers = new HashMap<>();
     private final List<Player> players = new ArrayList<>();
     private boolean roundReachedMinimumPlayers = false;
     // Number of players who took part in the previous round; the next round waits for this many
-    // to re-enter (click "Weiter") before it starts. Zero for the very first round.
+    // to re-enter (click "Continue") before it starts. Zero for the very first round.
     private int expectedContinueCount = 0;
     @Getter
     @Setter

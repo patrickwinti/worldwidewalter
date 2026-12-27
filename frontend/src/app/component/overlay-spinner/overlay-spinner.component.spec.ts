@@ -8,7 +8,10 @@ import { StateService } from "../../service/state.service";
 import { GameService } from "../../service/game.service";
 import { WsService } from "../../service/ws.service";
 import { getGameServiceMock, getLoadingServiceMock, getStateServiceMock, getWsServiceMock } from "../../testing/mock-services";
+import { LanguageService } from "../../service/language.service";
 import { GameState } from "../../model/game-state";
+import { TranslatePipe } from '../../i18n/translate.pipe';
+import { Language } from "../../model/language";
 
 describe('OverlaySpinnerComponent', () => {
   let component: OverlaySpinnerComponent;
@@ -50,7 +53,7 @@ describe('OverlaySpinnerComponent', () => {
     wsService = getWsServiceMock();
 
     await TestBed.configureTestingModule({
-      declarations: [OverlaySpinnerComponent],
+      declarations: [OverlaySpinnerComponent, TranslatePipe],
       providers: [
         { provide: LoadingService, useValue: loadingService },
         { provide: StateService, useValue: stateService },
@@ -60,6 +63,7 @@ describe('OverlaySpinnerComponent', () => {
     })
       .compileComponents();
 
+    TestBed.inject(LanguageService).followGame(Language.en);
     fixture = TestBed.createComponent(OverlaySpinnerComponent);
     component = fixture.componentInstance;
     fixture.detectChanges();
@@ -70,7 +74,7 @@ describe('OverlaySpinnerComponent', () => {
   });
 
   it('shows the neutral loading text while no wait for other players is signalled', () => {
-    expect(component.displayText).toBe('Einen Moment…');
+    expect(component.displayText).toBe('One moment…');
     expect(component.progressText).toBe('');
     expect(gameService.getRoundStatus).not.toHaveBeenCalled();
   });
@@ -78,8 +82,8 @@ describe('OverlaySpinnerComponent', () => {
   it('names the players the round is waiting for', async () => {
     await startWaiting();
 
-    expect(component.displayText).toBe('Warten auf die Antworten von Anna und Ben');
-    expect(component.progressText).toBe('2 von 4');
+    expect(component.displayText).toBe('Waiting for answers from Anna and Ben');
+    expect(component.progressText).toBe('2 of 4');
   });
 
   it('asks for the status once per wait, not once per 425 retry', async () => {
@@ -108,8 +112,8 @@ describe('OverlaySpinnerComponent', () => {
 
     await startWaiting();
 
-    expect(component.displayText).toBe('Warten auf die Antwort von Anna');
-    expect(component.progressText).toBe('3 von 4');
+    expect(component.displayText).toBe('Waiting for an answer from Anna');
+    expect(component.progressText).toBe('3 of 4');
   });
 
   it('says what is missing in the selection phase', async () => {
@@ -120,7 +124,7 @@ describe('OverlaySpinnerComponent', () => {
 
     await startWaiting();
 
-    expect(component.displayText).toBe('Warten auf die Auswahl von Chris');
+    expect(component.displayText).toBe('Waiting for a pick from Chris');
   });
 
   it('turns a long list of names into a count', async () => {
@@ -132,7 +136,7 @@ describe('OverlaySpinnerComponent', () => {
 
     await startWaiting();
 
-    expect(component.displayText).toBe('Warten auf die Antworten von Anna, Ben, Chris und 2 weitere');
+    expect(component.displayText).toBe('Waiting for answers from Anna, Ben, Chris and 2 more');
   });
 
   it('falls back to the generic text when no names are known', async () => {
@@ -140,7 +144,7 @@ describe('OverlaySpinnerComponent', () => {
 
     await startWaiting();
 
-    expect(component.displayText).toBe('Warten auf andere Spieler:innen');
+    expect(component.displayText).toBe('Waiting for other players');
     expect(component.progressText).toBe('');
   });
 
@@ -160,8 +164,8 @@ describe('OverlaySpinnerComponent', () => {
 
     push(status({ phase: RoundStatusDto.PhaseEnum.SELECTIONS, waitingFor: ['Dora'], completed: 3 }));
 
-    expect(component.displayText).toBe('Warten auf die Auswahl von Dora');
-    expect(component.progressText).toBe('3 von 4');
+    expect(component.displayText).toBe('Waiting for a pick from Dora');
+    expect(component.progressText).toBe('3 of 4');
   });
 
   it('forgets the names once the wait is over', async () => {
@@ -170,12 +174,12 @@ describe('OverlaySpinnerComponent', () => {
 
     waitingForPlayers.next(false);
 
-    expect(component.displayText).toBe('Einen Moment…');
+    expect(component.displayText).toBe('One moment…');
     expect(component.progressText).toBe('');
 
     // A status arriving late must not put the old names back up.
     push(status());
-    expect(component.displayText).toBe('Einen Moment…');
+    expect(component.displayText).toBe('One moment…');
   });
 
   it('does not ask for a status before a game is known', async () => {
@@ -185,6 +189,6 @@ describe('OverlaySpinnerComponent', () => {
 
     expect(gameService.getRoundStatus).not.toHaveBeenCalled();
     expect(wsService.subscribe).not.toHaveBeenCalled();
-    expect(component.displayText).toBe('Warten auf andere Spieler:innen');
+    expect(component.displayText).toBe('Waiting for other players');
   });
 });

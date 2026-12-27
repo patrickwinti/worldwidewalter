@@ -2,6 +2,7 @@ package ch.worldwidewalter.controller;
 
 import ch.worldwidewalter.TestHelper;
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.service.GameError;
 import ch.worldwidewalter.service.GameService;
@@ -10,6 +11,8 @@ import ch.worldwidewalter.service.RoundError;
 import ch.worldwidewalter.websocket.PlayerSessionRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -141,23 +144,33 @@ class GameControllerTest {
         var host = createPlayer("Host");
         game.registerPlayer(host);
         game.setHostId(host.getId());
-        when(gameService.createGame("Host")).thenReturn(game);
+        when(gameService.createGame("Host", Language.EN)).thenReturn(game);
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerName\":\"Host\"}"))
+                        .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"gameId\":\"" + GAME_ID + "\",\"host\":{\"id\":\"" + host.getId() + "\",\"playerName\":\"Host\"}}"));
-        verify(gameService).createGame("Host");
+        verify(gameService).createGame("Host", Language.EN);
     }
 
     @Test
     void testCreateGame_409() throws Exception {
-        doThrow(new GameError.ExistAlready()).when(gameService).createGame(anyString());
+        doThrow(new GameError.ExistAlready()).when(gameService).createGame(anyString(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"playerName\":\"Host\"}"))
+                        .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
                 .andExpect(status().isConflict());
-        verify(gameService).createGame(anyString());
+        verify(gameService).createGame(anyString(), any());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"playerName\":\"Host\"}", "{\"playerName\":\"Host\",\"language\":\"fr\"}"})
+    void testCreateGame_400_withoutSupportedLanguage(String body) throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+        verify(gameService, never()).createGame(any(), any());
     }
 
     @Test

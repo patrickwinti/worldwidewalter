@@ -21,7 +21,8 @@ import java.util.regex.Pattern;
  */
 @Repository
 class TextResourceReader implements ResourceReader {
-    private static final Pattern PATTERN = Pattern.compile("\\bWALTER(E|T|TEN|TE|N|ST|chen)?\\b");
+    /** WALTER with the endings the German (E, T, TEN, ...) and English (S, ED, ING) decks use. */
+    private static final Pattern PATTERN = Pattern.compile("\\bWALTER(E|T|TEN|TE|N|ST|chen|S|ED|ING)?\\b");
     private static final Logger LOGGER = Logger.getLogger(TextResourceReader.class.getSimpleName());
     private static final String MARKER = "<<walter>>";
     

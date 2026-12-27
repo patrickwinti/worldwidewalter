@@ -6,6 +6,7 @@ import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { isNonEmptyString } from "../../../shared/util";
 import { MAX_INPUT_LENGTH } from "../../../shared/settings";
+import { LanguageService } from "../../../service/language.service";
 import { SavedSession, SessionService } from "../../../service/session.service";
 
 @Component({
@@ -25,6 +26,7 @@ export class WelcomeComponent implements OnInit {
   constructor(private gameService: GameService,
               private stateService: StateService,
               private sessionService: SessionService,
+              private languageService: LanguageService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -62,7 +64,7 @@ export class WelcomeComponent implements OnInit {
   }
 
   /**
-   * Creates a new game with the entered name as the host, opens the WebSocket connection and
+   * Creates a new game in the current language with the entered name as the host, opens the WebSocket connection and
    * moves to the lobby.
    */
   async requestNewGame() {
@@ -70,7 +72,7 @@ export class WelcomeComponent implements OnInit {
     if (!isNonEmptyString(name)) {
       return;
     }
-    await firstValueFrom(this.gameService.requestNewGame(name)).then(
+    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language())).then(
       (created) => {
         this.sessionService.start(created.gameId, created.host);
         this.initializationStateEmitter.emit(InitializationState.LOBBY);

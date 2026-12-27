@@ -4,6 +4,8 @@ import { LoadingService } from "../../service/loading.service";
 import { StateService } from "../../service/state.service";
 import { GameService } from "../../service/game.service";
 import { WsService } from "../../service/ws.service";
+import { LanguageService } from "../../service/language.service";
+import { TranslationKey } from "../../i18n/en";
 import { GameState } from "../../model/game-state";
 import { isNonEmptyString } from "../../shared/util";
 import { RoundStatusDto } from "@api";
@@ -17,8 +19,6 @@ import { RoundStatusDto } from "@api";
 
 export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   isLoading$ = this.loadingService.getIsLoadingObservable();
-  displayText = LOADING_TEXT;
-  progressText = '';
 
   private subscription = new Subscription();
   private waiting = false;
@@ -33,6 +33,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
               private stateService: StateService,
               private gameService: GameService,
               private wsService: WsService,
+              private languageService: LanguageService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -51,7 +52,6 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
         // The names belong to the wait that just ended; keeping them would mislabel the next one.
         this.status = null;
       }
-      this.updateTexts();
       this.cd.markForCheck();
     }));
   }
@@ -104,61 +104,58 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
       return;
     }
     this.status = status;
-    this.updateTexts();
     this.cd.markForCheck();
   }
 
-  private updateTexts(): void {
+  get displayText(): string {
     if (!this.waiting) {
-      this.displayText = LOADING_TEXT;
-      this.progressText = '';
-      return;
+      return this.languageService.t('overlay.loading');
     }
     const names = this.status?.waitingFor ?? [];
-    this.displayText = names.length > 0
-      ? `${leadFor(this.status?.phase, names.length)} ${formatNames(names)}`
-      : WAITING_FOR_PLAYERS_TEXT;
-    this.progressText = formatProgress(this.status);
+    return names.length > 0
+      ? this.languageService.t(waitingKeyFor(this.status?.phase, names.length), { names: this.formatNames(names) })
+      : this.languageService.t('overlay.waiting');
+  }
+
+  get progressText(): string {
+    const expected = this.status?.expected ?? 0;
+    if (!this.waiting || expected <= 0) {
+      return '';
+    }
+    return this.languageService.t('overlay.progress', { completed: this.status?.completed ?? 0, expected });
+  }
+
+  private formatNames(names: string[]): string {
+    if (names.length === 1) {
+      return names[0];
+    }
+    if (names.length <= MAX_LISTED_NAMES) {
+      return this.languageService.t('overlay.namesAnd', {
+        names: names.slice(0, -1).join(', '),
+        last: names[names.length - 1]
+      });
+    }
+    return this.languageService.t('overlay.namesMore', {
+      names: names.slice(0, MAX_LISTED_NAMES).join(', '),
+      count: names.length - MAX_LISTED_NAMES
+    });
   }
 }
 
-const LOADING_TEXT = 'Einen Moment…';
-const WAITING_FOR_PLAYERS_TEXT = 'Warten auf andere Spieler:innen';
 /** Beyond this the list stops being readable and turns into a count. */
 const MAX_LISTED_NAMES = 3;
 
 /**
- * Opening of the waiting text, so the overlay says what the others still owe rather than just
- * that they are missing.
+ * Text of the wait, so the overlay says what the others still owe rather than just that they are
+ * missing.
  */
-function leadFor(phase: RoundStatusDto.PhaseEnum | undefined, count: number): string {
+function waitingKeyFor(phase: RoundStatusDto.PhaseEnum | undefined, count: number): TranslationKey {
   switch (phase) {
     case RoundStatusDto.PhaseEnum.PROPOSITIONS:
-      return count === 1 ? 'Warten auf die Antwort von' : 'Warten auf die Antworten von';
+      return count === 1 ? 'overlay.waitingForAnswerOne' : 'overlay.waitingForAnswerMany';
     case RoundStatusDto.PhaseEnum.SELECTIONS:
-      return 'Warten auf die Auswahl von';
+      return count === 1 ? 'overlay.waitingForPickOne' : 'overlay.waitingForPickMany';
     default:
-      return 'Warten auf';
+      return 'overlay.waitingFor';
   }
-}
-
-function formatNames(names: string[]): string {
-  if (names.length <= MAX_LISTED_NAMES) {
-    if (names.length === 1) {
-      return names[0];
-    }
-    return names.slice(0, -1).join(', ') + ' und ' + names[names.length - 1];
-  }
-  const shown = names.slice(0, MAX_LISTED_NAMES).join(', ');
-  const rest = names.length - MAX_LISTED_NAMES;
-  return `${shown} und ${rest} weitere`;
-}
-
-function formatProgress(status: RoundStatusDto | null): string {
-  const expected = status?.expected ?? 0;
-  const completed = status?.completed ?? 0;
-  if (expected <= 0) {
-    return '';
-  }
-  return `${completed} von ${expected}`;
 }

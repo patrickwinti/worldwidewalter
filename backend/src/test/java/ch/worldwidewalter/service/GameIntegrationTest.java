@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Round;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,7 @@ class GameIntegrationTest {
     
     @Test
     void enterGame_StartsNewRound() throws InterruptedException {
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted(); // bypass the lobby; these tests exercise round mechanics
         String gameId = game.getId();
 
@@ -71,7 +72,7 @@ class GameIntegrationTest {
     
     @Test
     void testStartOfGame() {
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
         var mariaPlayer = gameService.enterGame(game.getId(), "Maria");
         gameService.enterRound(game.getId(), mariaPlayer.getId());
@@ -91,7 +92,7 @@ class GameIntegrationTest {
     @Test
     void testWaitingRoomWhileRoundRunning() {
         enableFixedClocked();
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
         var gameId = game.getId();
         var caelanPlayer = gameService.enterGame(gameId, " Caelan");
@@ -151,7 +152,7 @@ class GameIntegrationTest {
     
     @Test
     void testNextRoundWaitsForAllPlayersToContinue() {
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
         var gameId = game.getId();
         // Five players play round one (one more than the minimum of four).
@@ -169,12 +170,12 @@ class GameIntegrationTest {
         });
         roundService.getRoundClosedForSelections(round1Id, players.get(0).getId()); // round one finished
 
-        // Four of five click "Weiter": enough for the minimum, but not everyone -> round two stays closed.
+        // Four of five click "Continue": enough for the minimum, but not everyone -> round two stays closed.
         players.subList(0, 4).forEach(player -> gameService.enterRound(gameId, player.getId()));
         assertThrows(RoundError.IllegalStateException.class,
                 () -> gameService.getRoundOpenForPropositions(gameId, players.get(0).getId()));
 
-        // The fifth clicks "Weiter" -> round two opens for everyone.
+        // The fifth clicks "Continue" -> round two opens for everyone.
         gameService.enterRound(gameId, players.get(4).getId());
         var round2 = gameService.getRoundOpenForPropositions(gameId, players.get(0).getId());
         assertNotEquals(round1Id, round2.getId());
@@ -182,7 +183,7 @@ class GameIntegrationTest {
 
     @Test
     void retriedSubmissionsAndSelectionsDoNotScoreTwice() {
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
         var gameId = game.getId();
         var players = IntStream.range(1, 5)
@@ -214,7 +215,7 @@ class GameIntegrationTest {
     
     @Test
     void testRacingConditionAtEndOfRound() {
-        var game = gameService.createGame("Host");
+        var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
         var gameId = game.getId();
         var players = IntStream.range(1, 5)

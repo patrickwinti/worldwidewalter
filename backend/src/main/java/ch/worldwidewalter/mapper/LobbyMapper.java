@@ -26,7 +26,8 @@ public final class LobbyMapper {
         List<PlayerDto> players = game.getPresentPlayers().stream()
                 .map(player -> new PlayerDto(player.getId(), player.getName()))
                 .toList();
-        return new LobbyDto(players, game.getHostId(), game.isStarted(), game.getMinimumAmountOfPlayers())
+        return new LobbyDto(players, game.getHostId(), game.isStarted(), game.getMinimumAmountOfPlayers(),
+                LanguageMapper.toDto(game.getLanguage()))
                 .ended(game.isEnded());
     }
 }

@@ -1,0 +1,12 @@
+title: GameCreationRequestDto
+description: What is needed to create a game - the host's name and the language to play in.
+type: object
+required:
+  - playerName
+  - language
+properties:
+  playerName:
+    type: string
+    description: Display name of the host. Leading and trailing whitespace is trimmed by the server.
+  language:
+    $ref: './LanguageDto.yaml'

@@ -77,11 +77,11 @@ public class TestHelper {
     }
     
     public static Game createGame(String id) {
-        return new Game(id, MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN, PROMPTS);
+        return new Game(id, MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN, Language.EN, PROMPTS);
     }
     
     public static Game createGame(int roundsPerTurn) {
-        return new Game(UUID.randomUUID().toString(), MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, roundsPerTurn, PROMPTS);
+        return new Game(UUID.randomUUID().toString(), MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, roundsPerTurn, Language.EN, PROMPTS);
     }
     
     private static String getId() {

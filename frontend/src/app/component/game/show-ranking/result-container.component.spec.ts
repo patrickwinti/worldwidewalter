@@ -5,6 +5,7 @@ import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { getGameServiceMock } from "../../../testing/mock-services";
 import { GameService } from "../../../service/game.service";
 import { RankingDto } from "@api";
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 
 describe('ShowRankingComponent', () => {
   let component: ResultContainerComponent;
@@ -13,7 +14,7 @@ describe('ShowRankingComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ResultContainerComponent],
+      declarations: [ResultContainerComponent, TranslatePipe],
       providers: [{provide: GameService, useValue: gameService}],
       schemas: [NO_ERRORS_SCHEMA]
     })

@@ -8,7 +8,7 @@ describe('RankingDisplayComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ RankingDisplayComponent ]
+      declarations: [RankingDisplayComponent]
     })
     .compileComponents();
 

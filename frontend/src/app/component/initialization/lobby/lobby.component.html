@@ -1,18 +1,18 @@
 <div class="www-screen">
   <div class="www-stack-lg">
-    <p class="www-kicker">Warteraum</p>
-    <h2>Teile den Code oder den Link</h2>
+    <p class="www-kicker">{{ 'lobby.kicker' | t }}</p>
+    <h2>{{ 'lobby.heading' | t }}</h2>
   </div>
 
   <div class="www-card www-code-card">
     <span class="www-code-card__code">{{ gameId }}</span>
     <button type="button" class="www-btn www-btn--teal" (click)="copyLink()">
-      {{ copied ? 'Kopiert!' : 'Link kopieren' }}
+      {{ (copied ? 'lobby.copied' : 'common.copyLink') | t }}
     </button>
   </div>
 
   <div class="www-field-group">
-    <p class="www-label">Spieler:innen · {{ players.length }}<span *ngIf="minimumPlayers"> / {{ minimumPlayers }}</span></p>
+    <p class="www-label">{{ 'lobby.players' | t }} · {{ players.length }}<span *ngIf="minimumPlayers"> / {{ minimumPlayers }}</span></p>
     <div class="www-players">
       <div class="www-player" *ngFor="let player of players">
         <span class="www-avatar" [style.--hue]="avatarHue(player.playerName)">{{ initials(player.playerName) }}</span>
@@ -20,7 +20,7 @@
       </div>
       <div class="www-player www-player--empty" *ngFor="let slot of emptySlots">
         <span class="www-avatar www-avatar--empty">+</span>
-        <span class="www-player__name">frei</span>
+        <span class="www-player__name">{{ 'lobby.freeSeat' | t }}</span>
       </div>
     </div>
   </div>
@@ -28,12 +28,12 @@
   <div class="www-dock">
     <ng-container *ngIf="isHost; else waitingForHost">
       <button type="button" class="www-btn www-btn--primary www-btn--block"
-              [disabled]="!canStart" (click)="startGame()">Spiel starten</button>
-      <p *ngIf="!canStart" class="www-center www-muted">Noch {{ missingPlayers }} Spieler:in bis zum Start</p>
+              [disabled]="!canStart" (click)="startGame()">{{ 'lobby.start' | t }}</button>
+      <p *ngIf="!canStart" class="www-center www-muted">{{ (missingPlayers === 1 ? 'lobby.missingOne' : 'lobby.missingMany') | t: {count: missingPlayers} }}</p>
     </ng-container>
     <ng-template #waitingForHost>
-      <p class="www-center www-muted">Warte darauf, dass der Host das Spiel startet…</p>
+      <p class="www-center www-muted">{{ 'lobby.waitingForHost' | t }}</p>
     </ng-template>
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveGame()">Spiel verlassen</button>
+    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveGame()">{{ 'common.leaveGame' | t }}</button>
   </div>
 </div>

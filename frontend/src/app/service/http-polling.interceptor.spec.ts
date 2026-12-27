@@ -1,7 +1,20 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpHandler, HttpHeaders, HttpRequest, HttpResponse } from "@angular/common/http";
-import { of } from "rxjs";
-import { HttpPollingInterceptor, PLAYER_TOKEN_HEADER } from "./http-polling.interceptor";
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import {
+  HttpContext,
+  HttpErrorResponse,
+  HttpHandler,
+  HttpHeaders,
+  HttpRequest,
+  HttpResponse,
+  HttpStatusCode
+} from "@angular/common/http";
+import { defer, Observable, of, throwError } from "rxjs";
+import {
+  HttpPollingInterceptor,
+  MAX_THROTTLED_RETRIES,
+  PLAYER_TOKEN_HEADER,
+  RETRY_WHEN_THROTTLED
+} from "./http-polling.interceptor";
 import { getLoadingServiceMock, getStateServiceMock } from "../testing/mock-services";
 import { StateService } from "./state.service";
 import { LoadingService } from "./loading.service";
@@ -57,5 +70,106 @@ describe('HttpPollingInterceptor', () => {
     interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/lobby'), handler).subscribe();
 
     expect(sentRequest().headers.has(PLAYER_TOKEN_HEADER)).toBeFalse();
+  });
+
+  describe('on 429 Too Many Requests', () => {
+    const throttled = (retryAfter?: string) => new HttpErrorResponse({
+      status: HttpStatusCode.TooManyRequests,
+      headers: retryAfter === undefined ? new HttpHeaders() : new HttpHeaders({'Retry-After': retryAfter})
+    });
+
+    /** How often the request has been sent: retry() subscribes to the handled request again. */
+    let attempts: number;
+
+    /** Answers with the given responses in turn, one per attempt; the last one repeats. */
+    const answerWith = (...responses: (HttpErrorResponse | HttpResponse<unknown>)[]) => {
+      attempts = 0;
+      handler.handle.and.callFake(() => defer(() => {
+        const response = responses[Math.min(attempts++, responses.length - 1)];
+        return response instanceof HttpErrorResponse
+          ? throwError(() => response)
+          : of(response) as Observable<any>;
+      }));
+    };
+
+    it('waits as long as Retry-After says, then tries again', fakeAsync(() => {
+      answerWith(throttled('3'), new HttpResponse({status: 200}));
+      let done = false;
+
+      interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler)
+        .subscribe(() => done = true);
+
+      tick(2999);
+      expect(attempts).toBe(1);
+      tick(1);
+      expect(attempts).toBe(2);
+      expect(done).toBeTrue();
+    }));
+
+    it('waits one second without a usable Retry-After, and at most 30 seconds', fakeAsync(() => {
+      answerWith(throttled(), throttled('soon'), throttled('3600'), new HttpResponse({status: 200}));
+
+      interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler).subscribe();
+
+      tick(1000);
+      expect(attempts).toBe(2);
+      tick(1000);
+      expect(attempts).toBe(3);
+      tick(29_999);
+      expect(attempts).toBe(3);
+      tick(1);
+      expect(attempts).toBe(4);
+    }));
+
+    it('gives up after a bounded number of retries', fakeAsync(() => {
+      answerWith(throttled('1'));
+      let error: HttpErrorResponse | undefined;
+
+      interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler)
+        .subscribe({error: e => error = e});
+      tick(MAX_THROTTLED_RETRIES * 1000);
+
+      expect(attempts).toBe(MAX_THROTTLED_RETRIES + 1);
+      expect(error?.status).toBe(HttpStatusCode.TooManyRequests);
+    }));
+
+    it('counts only consecutive 429s, so a long poll survives occasional throttling', fakeAsync(() => {
+      const tooEarly = new HttpErrorResponse({status: HttpStatusCode.TooEarly});
+      const rounds = MAX_THROTTLED_RETRIES + 1;
+      answerWith(...Array.from({length: rounds}, () => [throttled('1'), tooEarly]).flat(),
+        new HttpResponse({status: 200}));
+      let done = false;
+
+      interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler)
+        .subscribe(() => done = true);
+      tick(rounds * 2 * 1000);
+
+      expect(done).toBeTrue();
+    }));
+
+    it('hands the 429 straight to the caller when the request opted out', fakeAsync(() => {
+      answerWith(throttled('5'));
+      let error: HttpErrorResponse | undefined;
+      const request = new HttpRequest('POST', '/api/games', {},
+        {context: new HttpContext().set(RETRY_WHEN_THROTTLED, false)});
+
+      interceptor.intercept(request, handler).subscribe({error: e => error = e});
+      tick(10_000);
+
+      expect(attempts).toBe(1);
+      expect(error?.status).toBe(HttpStatusCode.TooManyRequests);
+    }));
+
+    it('does not retry a 503', fakeAsync(() => {
+      answerWith(new HttpErrorResponse({status: HttpStatusCode.ServiceUnavailable}));
+      let error: HttpErrorResponse | undefined;
+
+      interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler)
+        .subscribe({error: e => error = e});
+      tick(10_000);
+
+      expect(attempts).toBe(1);
+      expect(error?.status).toBe(HttpStatusCode.ServiceUnavailable);
+    }));
   });
 });

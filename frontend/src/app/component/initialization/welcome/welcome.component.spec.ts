@@ -3,7 +3,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { WelcomeComponent } from './welcome.component';
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services"
 import { of, throwError } from "rxjs";
-import { HttpErrorResponse } from "@angular/common/http";
+import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { GameService } from "../../../service/game.service";
 import { GameCreatedDto, LobbyDto } from "@api";
 import { StateService } from "../../../service/state.service";
@@ -59,6 +59,38 @@ describe('TestComponent', () => {
     expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de);
     expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host', token: 'host-secret'});
   }))
+
+  describe('when creating the game fails', () => {
+    const failWith = (status: number) => {
+      gameService.requestNewGame.and.returnValue(throwError(() => new HttpErrorResponse({status})));
+      component.playerName = 'Host';
+    };
+
+    it('asks to wait when this network created too many games (429)', fakeAsync(() => {
+      failWith(HttpStatusCode.TooManyRequests);
+      component.requestNewGame();
+      tick();
+
+      expect(component.createErrorKey).toBe('common.tooManyRequests');
+      expect(sessionService.start).not.toHaveBeenCalled();
+    }));
+
+    it('says the server is full (503)', fakeAsync(() => {
+      failWith(HttpStatusCode.ServiceUnavailable);
+      component.requestNewGame();
+      tick();
+
+      expect(component.createErrorKey).toBe('common.serverFull');
+    }));
+
+    it('shows the generic message for other errors', fakeAsync(() => {
+      failWith(HttpStatusCode.InternalServerError);
+      component.requestNewGame();
+      tick();
+
+      expect(component.createErrorKey).toBe('welcome.createError');
+    }));
+  });
 
   describe('saved session', () => {
     const saved = {gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-1', playerName: 'Anna'};

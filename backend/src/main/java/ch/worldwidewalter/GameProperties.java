@@ -23,6 +23,9 @@ public class GameProperties {
     private Duration continueWaitDuration;
     @Value("${game.maximum-players}")
     private int maximumAmountOfActivePlayersPerGame;
+    /** Upper bound on games held in memory at once, so a flood of creations cannot exhaust the heap. */
+    @Value("${game.maximum-open-games}")
+    private int maximumOpenGames;
     @Value("${game.minimum-players}")
     private int minimumAmountOfActivePlayersPerGame;
     @Value("${prompt.deck-en.location}")

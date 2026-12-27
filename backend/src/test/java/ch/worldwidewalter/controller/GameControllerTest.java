@@ -36,6 +36,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -240,6 +241,16 @@ class GameControllerTest {
                         .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
                 .andExpect(status().isConflict());
         verify(gameService).createGame(anyString(), any());
+    }
+
+    @Test
+    void testCreateGame_503_withRetryAfterWhenTheServerIsFull() throws Exception {
+        doThrow(new GameError.TooManyOpenGamesException()).when(gameService).createGame(anyString(), any());
+        mvc.perform(MockMvcRequestBuilders.post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(header().string("Retry-After", "60"));
     }
 
     @ParameterizedTest

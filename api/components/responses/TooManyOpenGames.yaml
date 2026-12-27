@@ -1,0 +1,9 @@
+description: >-
+  The server holds its maximum number of open games (game.maximum-open-games); idle games are
+  cleaned up after a while, so try again later
+headers:
+  Retry-After:
+    description: Seconds after which trying again is worthwhile
+    schema:
+      type: integer
+      minimum: 1

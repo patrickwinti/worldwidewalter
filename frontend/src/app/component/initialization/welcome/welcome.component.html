@@ -22,7 +22,7 @@
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
            [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
     <www-language-switch labelKey="language.gameLabel"></www-language-switch>
-    <p *ngIf="error" class="www-error-text">{{ 'welcome.createError' | t }}</p>
+    <p *ngIf="createErrorKey" class="www-error-text">{{ createErrorKey | t }}</p>
   </div>
 
   <div class="www-dock">

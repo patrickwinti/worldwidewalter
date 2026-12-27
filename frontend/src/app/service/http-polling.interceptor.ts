@@ -1,5 +1,6 @@
 import {
   HttpContextToken,
+  HttpErrorResponse,
   HttpEvent,
   HttpHandler,
   HttpInterceptor,
@@ -19,6 +20,23 @@ import { LoadingService } from "./loading.service";
  */
 export const SKIP_LOADING = new HttpContextToken<boolean>(() => false);
 
+/**
+ * Whether a request answered with 429 "Too Many Requests" is sent again once the backend's
+ * Retry-After has passed. On by default: a poll or a game step that ran into the per-IP limit
+ * (a big party behind one Wi-Fi) should just slow down. Creating and joining a game turn it off,
+ * because the player started them and needs to be told why nothing happens.
+ */
+export const RETRY_WHEN_THROTTLED = new HttpContextToken<boolean>(() => true);
+
+/**
+ * At most this many 429 retries in a row, so a misconfigured limit cannot hang the game. A 425 in
+ * between starts the count again: one long poll may run into the limit now and then for minutes.
+ */
+export const MAX_THROTTLED_RETRIES = 5;
+/** Bounds for the Retry-After wait, in seconds; the backend normally asks for a few seconds. */
+const MIN_THROTTLED_DELAY_S = 1;
+const MAX_THROTTLED_DELAY_S = 30;
+
 /** Carries the player's secret token, which authenticates every request (see api/openapi.yaml). */
 export const PLAYER_TOKEN_HEADER = 'X-PLAYER-TOKEN';
 
@@ -34,6 +52,8 @@ export class HttpPollingInterceptor implements HttpInterceptor {
 
     const requestWithHeader = this.addPlayerTokenToHeader(request);
     const skipLoading = request.context.get(SKIP_LOADING);
+    const retryWhenThrottled = request.context.get(RETRY_WHEN_THROTTLED);
+    let throttledRetries = 0;
 
     if (!skipLoading) {
       if (this.activeRequests === 0) {
@@ -44,7 +64,17 @@ export class HttpPollingInterceptor implements HttpInterceptor {
 
     return next.handle(requestWithHeader)
       .pipe(
-        retry({delay: (response: HttpResponse<unknown>) => this.shouldRetry(response, skipLoading)}),
+        retry({
+          delay: (response: HttpResponse<unknown> | HttpErrorResponse) => {
+            if (response.status === HttpStatusCode.TooManyRequests && retryWhenThrottled
+              && throttledRetries < MAX_THROTTLED_RETRIES) {
+              throttledRetries++;
+              return timer(this.throttledDelayMs(response));
+            }
+            throttledRetries = 0;
+            return this.shouldRetry(response, skipLoading);
+          }
+        }),
         finalize(() => {
           if (!skipLoading) {
             this.activeRequests--;
@@ -61,7 +91,7 @@ export class HttpPollingInterceptor implements HttpInterceptor {
    * wrong: keep polling, and let the loading overlay say so instead of looking like a slow
    * request.
    */
-  private shouldRetry(response: HttpResponse<unknown>, skipLoading: boolean) {
+  private shouldRetry(response: HttpResponse<unknown> | HttpErrorResponse, skipLoading: boolean) {
     if (response.status === HttpStatusCode.TooEarly) {
       if (!skipLoading) {
         this.loadingService.setWaitingForPlayers(true);
@@ -69,6 +99,18 @@ export class HttpPollingInterceptor implements HttpInterceptor {
       return timer(1000);
     }
     throw response;
+  }
+
+  /**
+   * How long to wait after a 429: what the backend's Retry-After header says (in seconds),
+   * bounded, or one second if the header is missing or unreadable.
+   */
+  private throttledDelayMs(response: HttpResponse<unknown> | HttpErrorResponse): number {
+    const seconds = Number(response.headers?.get('Retry-After'));
+    if (!Number.isFinite(seconds)) {
+      return MIN_THROTTLED_DELAY_S * 1000;
+    }
+    return Math.min(MAX_THROTTLED_DELAY_S, Math.max(MIN_THROTTLED_DELAY_S, seconds)) * 1000;
   }
 
   /**

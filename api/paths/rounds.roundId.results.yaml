@@ -14,5 +14,7 @@ get:
       description: Round has not been found
     '405':
       $ref: '../components/responses/SelectionsIncomplete.yaml'
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

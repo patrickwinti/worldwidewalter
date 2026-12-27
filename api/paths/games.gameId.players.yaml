@@ -25,5 +25,7 @@ post:
       description: Game has reached max capacity
     '422':
       description: Name is already taken in this game
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

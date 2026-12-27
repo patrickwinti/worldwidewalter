@@ -21,6 +21,7 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
     'GameService',
     [
       'requestNewGame',
+      'joinGame',
       'startGame',
       'getLobby',
       'submitProposition',

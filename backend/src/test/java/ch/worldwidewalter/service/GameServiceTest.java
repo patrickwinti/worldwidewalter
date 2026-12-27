@@ -47,7 +47,7 @@ class GameServiceTest {
     void testAddGameSavesItToRepository() {
         when(randomProvider.getRoomCode()).thenReturn("WXYZ");
         var game = gameService.createGame("Host", Language.DE);
-        verify(entityService).saveNewGame(game);
+        verify(entityService).saveNewGame(eq(game), anyInt());
         assertNotNull(game.getId());
         assertEquals(Language.DE, game.getLanguage());
         assertTrue(game.isHost(game.getHostId()));
@@ -60,7 +60,7 @@ class GameServiceTest {
         doThrow(new GameError.ExistAlready())
                 .doThrow(new GameError.ExistAlready())
                 .doNothing()
-                .when(entityService).saveNewGame(any(Game.class));
+                .when(entityService).saveNewGame(any(Game.class), anyInt());
 
         var game = gameService.createGame("Host", Language.DE);
 
@@ -69,9 +69,19 @@ class GameServiceTest {
     }
 
     @Test
+    void testCreateGameRefusedWhenTheServerIsFull() {
+        when(randomProvider.getRoomCode()).thenReturn("FULL");
+        doThrow(new GameError.TooManyOpenGamesException()).when(entityService).saveNewGame(any(Game.class), anyInt());
+
+        assertThrows(GameError.TooManyOpenGamesException.class, () -> gameService.createGame("Host", Language.DE));
+        // A full server is not a room code collision: no pointless retries.
+        verify(entityService, times(1)).saveNewGame(any(Game.class), anyInt());
+    }
+
+    @Test
     void testCreateGameThrowsWhenNoFreeRoomCodeFound() {
         when(randomProvider.getRoomCode()).thenReturn("TAKN");
-        doThrow(new GameError.ExistAlready()).when(entityService).saveNewGame(any(Game.class));
+        doThrow(new GameError.ExistAlready()).when(entityService).saveNewGame(any(Game.class), anyInt());
 
         assertThrows(GameError.ExistAlready.class, () -> gameService.createGame("Host", Language.DE));
     }

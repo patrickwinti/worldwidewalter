@@ -14,6 +14,9 @@ import static ch.worldwidewalter.TestHelper.createGame;
 import static ch.worldwidewalter.TestHelper.createRound;
 import static ch.worldwidewalter.TestHelper.registerPlayer;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -109,9 +112,25 @@ class EntityServiceTest {
     }
     
     @Test
+    void saveGame_refusedOnceTheMaximumOfOpenGamesIsReached() {
+        var game = createGame();
+        when(gameRepository.count()).thenReturn(3L);
+        assertThrows(GameError.TooManyOpenGamesException.class, () -> entityService.saveNewGame(game, 3));
+        verify(gameRepository, never()).save(any());
+    }
+
+    @Test
+    void saveGame_acceptedBelowTheMaximumOfOpenGames() {
+        var game = createGame();
+        when(gameRepository.count()).thenReturn(2L);
+        entityService.saveNewGame(game, 3);
+        verify(gameRepository).save(game);
+    }
+
+    @Test
     void saveGame_ExistsAlready() {
         var game = createGame();
         when(gameRepository.existsById(game.getId())).thenReturn(true);
-        assertThrows(GameError.ExistAlready.class, () -> entityService.saveNewGame(game));
+        assertThrows(GameError.ExistAlready.class, () -> entityService.saveNewGame(game, Integer.MAX_VALUE));
     }
 }

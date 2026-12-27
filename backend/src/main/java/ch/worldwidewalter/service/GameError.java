@@ -23,6 +23,17 @@ public abstract class GameError extends RuntimeException {
     }
 
     /**
+     * The server already holds {@code game.maximum-open-games} games, so no new one is opened
+     * until idle games have been cleaned up. Answered with 503 and a {@code Retry-After} header.
+     */
+    @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
+    public static class TooManyOpenGamesException extends GameError {
+        public TooManyOpenGamesException() {
+            super("The server has reached its maximum number of open games");
+        }
+    }
+
+    /**
      * Game with given ID already exists
      */
     @ResponseStatus(HttpStatus.CONFLICT)

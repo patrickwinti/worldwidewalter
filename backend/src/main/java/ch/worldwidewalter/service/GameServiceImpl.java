@@ -56,7 +56,7 @@ class GameServiceImpl implements GameService {
             game.registerPlayer(host);
             game.setHostId(host.getId());
             try {
-                entityService.saveNewGame(game);
+                entityService.saveNewGame(game, gameProperties.getMaximumOpenGames());
                 return game;
             } catch (GameError.ExistAlready e) {
                 LOGGER.log(Level.INFO, "Room code {0} already in use, retrying", game.getId());

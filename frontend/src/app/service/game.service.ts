@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpContext } from "@angular/common/http";
-import { RETRY_UNREACHABLE, SKIP_LOADING } from "./http-polling.interceptor";
+import { RETRY_UNREACHABLE, RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
 import { Observable, retry } from "rxjs";
 import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
@@ -65,8 +65,13 @@ export class GameService {
     return this.stateService.getPlayerToken();
   }
 
+  /**
+   * Creates a game. A 429 (too many games from this network) or 503 (server full) is not retried:
+   * the player asked for it, so the welcome page says why it did not work.
+   */
   requestNewGame(playerName: string, language: Language): Observable<GameCreatedDto> {
-    return this.gameApi.createGame({ playerName, language });
+    return this.gameApi.createGame({ playerName, language }, 'body', false,
+      { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false) });
   }
 
   startGame(gameId: string): Observable<void> {
@@ -77,8 +82,12 @@ export class GameService {
     return this.gameApi.getLobby(gameId);
   }
 
+  /**
+   * Joins a game. A 429 is not retried: the join page tells the player to wait instead.
+   */
   joinGame(playerJoinRequestDto: PlayerJoinRequestDto, gameId: string): Observable<PlayerCredentialsDto> {
-    return this.gameApi.enterGame(gameId, playerJoinRequestDto);
+    return this.gameApi.enterGame(gameId, playerJoinRequestDto, 'body', false,
+      { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false) });
   }
 
   enterRound(gameId: string): Observable<void> {

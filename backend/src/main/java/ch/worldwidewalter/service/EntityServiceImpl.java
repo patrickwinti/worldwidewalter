@@ -102,8 +102,11 @@ class EntityServiceImpl implements EntityService {
     }
 
     @Override
-    public void saveNewGame(@NotNull Game game) {
+    public void saveNewGame(@NotNull Game game, int maximumOpenGames) {
         synchronized (gamesRepository) {
+            if (gamesRepository.count() >= maximumOpenGames) {
+                throw new GameError.TooManyOpenGamesException();
+            }
             if (!gamesRepository.existsById(game.getId())) {
                 game.setLastEdit(InstantWrapper.getNow());
                 gamesRepository.save(game);

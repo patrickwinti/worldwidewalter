@@ -171,13 +171,16 @@ Layered MVC: **Controller → Service → Repository → Model**
 
 ```
 ch.worldwidewalter/
-  controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller)
+  controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller),
+                CapacityExceptionHandler (503 + Retry-After when the server is full)
   service/      GameService, RoundService, EntityService, EvaluationService,
                 CleanUpService, LobbyMaintenanceService, GameNotifier (interface),
                 GameError / RoundError / PlayerError / PropositionError hierarchies
   websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
                 PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
   config/       HttpsRedirectFilter, SecurityHeadersFilter, JacksonConfig (UTC timestamp wire format)
+  ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
+                TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Prompt, Language
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt)
@@ -195,6 +198,36 @@ ch.worldwidewalter/
   change under a pessimistic lock and saves — never mutate a `Game` fetched via `getGame`.
 - `CleanUpService` removes games idle > `game.idle-time-before-removal` (scheduled via
   `@EnableScheduling`).
+- **Flood protection** keeps a request flood from exhausting the in-memory state; everything is
+  in-process (no external store) and configured under `rate-limit.*`:
+  - At most `game.maximum-open-games` games exist at once. `EntityService.saveNewGame` checks the
+    count under the same lock as the save; one more creation is answered with **503** and
+    `Retry-After: 60` (`GameError.TooManyOpenGamesException` → `CapacityExceptionHandler`). There
+    is no separate cap on total players: `maximum-open-games × game.maximum-players` bounds it.
+  - `RateLimitFilter` keeps per-client-IP token buckets (hand-written `TokenBucket`, so time comes
+    from `InstantWrapper` and no dependency is needed) and answers **429** with `Retry-After`
+    (whole seconds) and a short text/plain body: tight limits on `POST /api/games` and
+    `POST /api/games/{id}/players`, one loose limit for every other `/api` request, one for the
+    `/ws` handshake. Static files are not limited. Limits are sized for about four full tables
+    behind one Wi-Fi (one IP); IPv6 clients are limited per /64. Paths are matched with Spring's
+    `PathPattern`, like the controllers, so encoded or `;x` variants do not slip past.
+  - The general limit is per IP, not per player token: a token is client-chosen until it has been
+    looked up under the game lock, so made-up tokens would each open a new bucket.
+  - `StompRateLimitInterceptor` limits the STOMP frames per WebSocket session (heartbeats and
+    `DISCONNECT` are never counted or dropped); excess frames are dropped silently.
+  - **Client IP:** `ClientIpResolver` reads the *unwrapped* container request: `X-Forwarded-For`
+    is only believed when the socket peer is in `rate-limit.trusted-proxies` (loopback + private
+    ranges, i.e. Caddy on the `web` network), and is read from the right (the rightmost
+    untrusted hop). Not `getRemoteAddr()` after `ForwardedHeaderFilter`, which takes the leftmost,
+    client-controlled hop from any peer. RFC 7239 `Forwarded` is never read.
+  - **Shared addresses:** a client address that is itself in a trusted range is a gateway hiding
+    many people, so it gets `rate-limit.shared-client-factor` times the per-IP limits (and one
+    warning in the log). In production that is all IPv6 visitors as long as the Docker network
+    `web` is IPv4-only: `docker-proxy` relays them to Caddy as `172.19.0.1`. The fix belongs in
+    `patrickwinti/server` (enable IPv6 on `web`); the factor is then unused.
+  - Buckets that have refilled completely are evicted every `rate-limit.eviction-interval`; each
+    limiter tracks at most `rate-limit.max-tracked-clients` keys and lets new clients through
+    untracked beyond that (the open-games cap still bounds memory).
 - `LobbyMaintenanceService` runs every `lobby.host-check.interval` and, for lobbies only,
   reassigns the host if the current one is gone and re-broadcasts the lobby when presence changed
   (presence expiry produces no request or WS event of its own).
@@ -261,11 +294,14 @@ lock.
   snapshot at the start of each wait) to name the players a round is waiting for.
 
 **HTTP polling:** endpoints that wait for other players answer **425 Too Early**; the frontend
-interceptor retries after 1 s and flags the wait as "waiting for players". A state that waiting
-cannot change is a **409** instead (e.g. asking for the propositions of a finished round).
-Requests of a running round also carry `RETRY_UNREACHABLE`: they are repeated while the backend
-cannot be reached, so they must stay idempotent. Round phases also have
-server-side timers as a backstop.
+interceptor retries after 1 s and flags the wait as "waiting for players". Round phases also have
+server-side timers as a backstop. A state that waiting cannot change is a **409** instead (e.g.
+asking for the propositions of a finished round). A **429** is retried after `Retry-After`
+(1–30 s, at most 5 times in a row), except for creating and joining a game
+(`RETRY_WHEN_THROTTLED` = false), where the page shows `common.tooManyRequests`; a **503** on
+creation shows `common.serverFull`. Requests of a running round also carry `RETRY_UNREACHABLE`:
+they are repeated while the backend cannot be reached (no response, 502–504), so they must stay
+idempotent.
 
 **REST endpoints** (all under `/api`):
 
@@ -298,7 +334,17 @@ server-side timers as a backstop.
 - `round.proposition-submission-duration=5m`, `round.selection-submission-duration=1m`
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
-- `clean-up-service.game-cleanup.interval=PT30M`, `lobby.host-check.interval=PT2S`
+- `game.maximum-open-games=500` (global cap; 503 beyond it)
+- `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`
+- `rate-limit.enabled=true`, `rate-limit.trusted-proxies=127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`,
+  `rate-limit.shared-client-factor=10`, `rate-limit.max-tracked-clients=10000`, `rate-limit.eviction-interval=PT1M`
+- Per client IP, as burst `capacity` refilled completely after `refill-period`:
+  `rate-limit.create-game` 20 / 1h, `rate-limit.join-game` 60 / 10m, `rate-limit.api` 3000 / 1m
+  (50 req/s sustained, everything else under `/api`), `rate-limit.websocket-handshake` 120 / 5m;
+  per WebSocket session `rate-limit.websocket-messages` 30 / 30s
+- The `dev` and `test` profiles raise all of these limits (and `game.maximum-open-games`) far above
+  what a playtest or `GameIntegrationTest` sends; tests that need tight limits set them with
+  `@SpringBootTest(properties = ...)` (see `RateLimitIntegrationTest`).
 - `prompt.deck-en.location=classpath:deck_en.txt`, `prompt.deck-de.location=classpath:deck_de.txt`
 - `app.https-redirect.enabled=true`, `server.request.header.forwarded.strategy=framework`
 - `Game.MIN_PLAYERS_TO_CONTINUE` (3) is a constant in the model, not a property.
@@ -312,7 +358,7 @@ component/
   game/                  GameContainer, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
-  count-down/ error/ info/ language-switch/ notification/ overlay-spinner/
+  count-down/ error/ info/ language-switch/ notification/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             WsService (STOMP), CookieService, NotificationService, LoadingService,
             AppConfigService, HttpPollingInterceptor, LanguageService
@@ -352,7 +398,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.
-- URL param `?gameId=xyz` enables direct joining.
+- URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) to
+  copy and as a QR code, which `QrCodeComponent` draws in the browser with `uqr`.
 
 ## Testing
 

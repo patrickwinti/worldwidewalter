@@ -1,3 +1,4 @@
+import { By } from '@angular/platform-browser';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 
 import { LobbyComponent } from './lobby.component';
@@ -11,6 +12,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
+import { QrCodeComponent } from '../../qr-code/qr-code.component';
 import { Language } from "../../../model/language";
 
 describe('LobbyComponent', () => {
@@ -26,7 +28,7 @@ describe('LobbyComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [LobbyComponent, TranslatePipe],
+      declarations: [LobbyComponent, QrCodeComponent, TranslatePipe],
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
@@ -53,6 +55,16 @@ describe('LobbyComponent', () => {
     expect(gameService.getLobby).toHaveBeenCalledWith('WXYZ');
     expect(component.isHost).toBeTrue();
   }));
+
+  it('shows a QR code with the link to this game', () => {
+    fixture.detectChanges();
+    const qrCode = fixture.debugElement.query(By.directive(QrCodeComponent));
+
+    expect(component.joinUrl).toBe(window.location.origin + '/?gameId=WXYZ');
+    const expected = new QrCodeComponent();
+    expected.value = component.joinUrl;
+    expect(qrCode.componentInstance.path).toBe(expected.path);
+  });
 
   it('shows the interface in the language of the game', () => {
     component['onLobbyUpdate'](lobby({language: Language.de}));

@@ -5,7 +5,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { isNonEmptyString } from "../../../shared/util";
+import { getJoinUrl, isNonEmptyString } from "../../../shared/util";
 import { GAME_ID_LENGTH, MAX_INPUT_LENGTH } from "../../../shared/settings";
 import { TranslationKey } from "../../../i18n/en";
 import { SessionService } from "../../../service/session.service";
@@ -76,6 +76,8 @@ export class JoinComponent implements OnInit {
               this.errorKey = 'join.nameTaken';
             } else if (error.status === HttpStatusCode.Conflict) {
               this.errorKey = 'join.full';
+            } else if (error.status === HttpStatusCode.TooManyRequests) {
+              this.errorKey = 'common.tooManyRequests';
             } else {
               this.errorKey = 'common.unknownError';
             }
@@ -91,7 +93,7 @@ export class JoinComponent implements OnInit {
   }
 
   getTextToBeCopied(): string {
-    return window.location.origin + '?gameId=' + this.gameId;
+    return getJoinUrl(this.gameId);
   }
 
   copyLink(): void {

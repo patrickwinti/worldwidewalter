@@ -20,6 +20,8 @@ get:
       $ref: '../components/responses/GameNotFound.yaml'
     '425':
       description: The round has not started yet, or the player is not part of it
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'
 put:
@@ -44,5 +46,7 @@ put:
       description: Game is at capacity
     '410':
       description: Game has been ended by the host
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

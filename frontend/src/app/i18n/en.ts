@@ -10,6 +10,8 @@ export const en = {
   'common.copyLink': 'Copy link',
   'common.continue': 'Continue',
   'common.unknownError': 'Unknown error',
+  'common.tooManyRequests': 'Too many attempts from your network. Please wait a moment and try again.',
+  'common.serverFull': 'All game rooms are taken right now. Please try again in a few minutes.',
   'common.waitingForOthers': 'Waiting for the other players…',
 
   'language.label': 'Language',
@@ -36,6 +38,8 @@ export const en = {
 
   'lobby.kicker': 'Waiting room',
   'lobby.heading': 'Share the code or the link',
+  'lobby.qrLabel': 'QR code with the link to this game',
+  'lobby.qrHint': 'Scan to join this game',
   'lobby.copied': 'Copied!',
   'lobby.players': 'Players',
   'lobby.freeSeat': 'open',

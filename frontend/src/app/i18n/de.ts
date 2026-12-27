@@ -9,6 +9,8 @@ export const de: Translations = {
   'common.copyLink': 'Link kopieren',
   'common.continue': 'Weiter',
   'common.unknownError': 'Unbekannter Fehler',
+  'common.tooManyRequests': 'Zu viele Versuche aus deinem Netzwerk. Bitte einen Moment warten und nochmals versuchen.',
+  'common.serverFull': 'Gerade sind alle Spielräume belegt. Bitte in ein paar Minuten nochmals versuchen.',
   'common.waitingForOthers': 'Warte auf die anderen Spieler…',
 
   'language.label': 'Sprache',
@@ -35,6 +37,8 @@ export const de: Translations = {
 
   'lobby.kicker': 'Warteraum',
   'lobby.heading': 'Teile den Code oder den Link',
+  'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
+  'lobby.qrHint': 'Scannen und direkt mitspielen',
   'lobby.copied': 'Kopiert!',
   'lobby.players': 'Spieler:innen',
   'lobby.freeSeat': 'frei',

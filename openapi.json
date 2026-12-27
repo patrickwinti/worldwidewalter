@@ -349,7 +349,7 @@
     }
   },
   "info" : {
-    "description" : "Multiplayer party game: players answer a prompt and try to pass their answer off as the sphinx's. Games live in memory only and are cleaned up once idle. The calling player is identified by the secret X-PLAYER-TOKEN header rather than by a session; the public player ids that the lobby and round payloads show are never accepted as proof of identity.",
+    "description" : "Multiplayer party game: players answer a prompt and try to pass their answer off as the sphinx's. Games live in memory only and are cleaned up once idle. The calling player is identified by the secret X-PLAYER-TOKEN header rather than by a session; the public player ids that the lobby and round payloads show are never accepted as proof of identity. Every operation is rate limited per client IP and answers 429 with Retry-After when the limit is exceeded; creating and joining a game have tighter limits of their own.",
     "title" : "Worldwide Walter API",
     "version" : "v0"
   },
@@ -385,8 +385,36 @@
           "409" : {
             "description" : "Game exists with that ID"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
+          },
+          "503" : {
+            "description" : "The server holds its maximum number of open games (game.maximum-open-games); idle games are cleaned up after a while, so try again later",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds after which trying again is worthwhile",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           }
         },
         "summary" : "Creates a new game with the creator as host",
@@ -427,6 +455,20 @@
           "404" : {
             "description" : "Game has not been found"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -462,6 +504,20 @@
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -518,6 +574,20 @@
           "422" : {
             "description" : "Name is already taken in this game"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -570,6 +640,20 @@
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -624,6 +708,20 @@
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -685,6 +783,20 @@
           "404" : {
             "description" : "Game or player not found"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -727,6 +839,20 @@
           "404" : {
             "description" : "Game has not been found"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -765,6 +891,20 @@
           },
           "405" : {
             "description" : "Not all selections have been submitted yet"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -818,6 +958,20 @@
           "425" : {
             "description" : "The round has not started yet, or the player is not part of it"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -864,6 +1018,20 @@
           "410" : {
             "description" : "Game has been ended by the host"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -899,6 +1067,20 @@
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -944,6 +1126,20 @@
           },
           "409" : {
             "description" : "Not enough players to start"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -999,6 +1195,20 @@
           },
           "425" : {
             "description" : "Not all players have sent their proposition"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"
@@ -1059,6 +1269,20 @@
           "425" : {
             "description" : "Round has no sphinx yet"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -1117,6 +1341,20 @@
           "425" : {
             "description" : "Proposition phase is still running"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -1169,6 +1407,20 @@
           "405" : {
             "description" : "Not all selections have been submitted yet"
           },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
           "500" : {
             "description" : "Unknown error"
           }
@@ -1190,6 +1442,20 @@
               }
             },
             "description" : "Version of the running build"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
           },
           "500" : {
             "description" : "Unknown error"

@@ -14,5 +14,7 @@ post:
       $ref: '../components/responses/GameNotFound.yaml'
     '409':
       description: Not enough players to start
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

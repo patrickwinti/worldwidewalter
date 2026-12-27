@@ -18,6 +18,8 @@ info:
     sphinx's. Games live in memory only and are cleaned up once idle. The calling player is
     identified by the secret X-PLAYER-TOKEN header rather than by a session; the public
     player ids that the lobby and round payloads show are never accepted as proof of identity.
+    Every operation is rate limited per client IP and answers 429 with Retry-After when the
+    limit is exceeded; creating and joining a game have tighter limits of their own.
   version: v0
 
 servers:

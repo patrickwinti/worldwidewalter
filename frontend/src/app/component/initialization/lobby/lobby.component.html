@@ -9,6 +9,10 @@
     <button type="button" class="www-btn www-btn--teal" (click)="copyLink()">
       {{ (copied ? 'lobby.copied' : 'common.copyLink') | t }}
     </button>
+    <div class="www-code-card__qr">
+      <www-qr-code [value]="joinUrl" [label]="'lobby.qrLabel' | t"></www-qr-code>
+      <p class="www-center www-muted">{{ 'lobby.qrHint' | t }}</p>
+    </div>
   </div>
 
   <div class="www-field-group">

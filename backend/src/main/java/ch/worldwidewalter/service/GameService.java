@@ -16,8 +16,11 @@ public interface GameService {
      * @param hostName desired name of the host (creator)
      * @param language language the prompts of the game are in
      * @return new game with the host registered
+     * @throws GameError.TooManyOpenGamesException if the server already holds
+     *                                             {@code game.maximum-open-games} games
      */
-    Game createGame(@NotNull String hostName, @NotNull Language language) throws GameError.ExistAlready;
+    Game createGame(@NotNull String hostName, @NotNull Language language)
+            throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
 
     /**
      * Starts the game so the first round can begin. Only the host may start, and only once

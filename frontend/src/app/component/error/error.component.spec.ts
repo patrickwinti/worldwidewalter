@@ -7,6 +7,8 @@ import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { getGameServiceMock, getLoadingServiceMock, getStateServiceMock } from "../../testing/mock-services";
 import { LoadingService } from "../../service/loading.service";
 import { TranslatePipe } from '../../i18n/translate.pipe';
+import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
+import { LanguageService } from "../../service/language.service";
 
 describe('ErrorComponent', () => {
   let component: ErrorComponent;
@@ -33,5 +35,15 @@ describe('ErrorComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('asks to wait after a 429', () => {
+    component.httpError = new HttpErrorResponse({status: HttpStatusCode.TooManyRequests});
+    expect(component.getErrorMessage()).toBe(TestBed.inject(LanguageService).t('common.tooManyRequests'));
+  });
+
+  it('says the server is full after a 503', () => {
+    component.httpError = new HttpErrorResponse({status: HttpStatusCode.ServiceUnavailable});
+    expect(component.getErrorMessage()).toBe(TestBed.inject(LanguageService).t('common.serverFull'));
   });
 });

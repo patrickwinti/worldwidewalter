@@ -1,1 +1,2 @@
-description: Player is not the host
+description: >-
+  Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game

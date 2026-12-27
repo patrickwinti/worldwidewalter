@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.repository.GameRepository;
 import ch.worldwidewalter.utils.GameTransaction;
@@ -11,6 +12,7 @@ import org.springframework.data.util.Pair;
 import org.springframework.stereotype.Service;
 
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.stream.StreamSupport;
 
@@ -81,6 +83,20 @@ class EntityServiceImpl implements EntityService {
         return findGameForRound(roundId).getFirst().getAllPlayers().anyMatch(player -> player.getId().equals(playerId));
     }
     
+    @Override
+    public Optional<Player> findPlayerByToken(@NotNull String gameId, String token) throws GameError.NotFoundException {
+        synchronized (gamesRepository) {
+            return findGame(gameId).findPlayerByToken(token);
+        }
+    }
+
+    @Override
+    public Optional<Player> findPlayerByTokenInGameOfRound(@NotNull String roundId, String token) throws RoundError.NotFoundException {
+        synchronized (gamesRepository) {
+            return findGameForRound(roundId).getFirst().findPlayerByToken(token);
+        }
+    }
+
     @Override
     public void saveNewGame(@NotNull Game game) {
         synchronized (gamesRepository) {

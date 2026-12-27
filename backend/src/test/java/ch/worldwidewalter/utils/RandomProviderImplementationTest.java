@@ -40,5 +40,15 @@ class RandomProviderImplementationTest {
         // Over 1000 draws from a ~194k keyspace we expect almost all to be distinct.
         assertTrue(distinctCodes > 900, "Room codes should be well distributed, got " + distinctCodes);
     }
+
+    @Test
+    void testPlayerTokensAreLongUrlSafeAndUnique() {
+        var tokens = IntStream.range(0, 1_000)
+                .mapToObj(operand -> randomProvider.getPlayerToken())
+                .peek(token -> assertTrue(token.matches("[A-Za-z0-9_-]{43}"), () -> "Unexpected token format: " + token))
+                .distinct()
+                .count();
+        assertEquals(1_000, tokens);
+    }
     
 }

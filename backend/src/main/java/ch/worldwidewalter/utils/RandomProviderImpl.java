@@ -3,6 +3,7 @@ package ch.worldwidewalter.utils;
 import org.springframework.stereotype.Component;
 
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.random.RandomGenerator;
 
 @Component
@@ -17,7 +18,11 @@ public class RandomProviderImpl implements RandomProvider {
     private static final char[] ROOM_CODE_ALPHABET =
             "BCDFGHJKLMNPQRSTVWXYZ".toCharArray();
 
-    private final RandomGenerator random = new SecureRandom();
+    /** 256 bits: far beyond guessing, even with every game's tokens as targets. */
+    private static final int PLAYER_TOKEN_BYTES = 32;
+
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final RandomGenerator random = secureRandom;
 
     @Override
     public int getRandomIndex(int bound) {
@@ -31,6 +36,13 @@ public class RandomProviderImpl implements RandomProvider {
             code.append(ROOM_CODE_ALPHABET[random.nextInt(ROOM_CODE_ALPHABET.length)]);
         }
         return code.toString();
+    }
+
+    @Override
+    public String getPlayerToken() {
+        byte[] bytes = new byte[PLAYER_TOKEN_BYTES];
+        secureRandom.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
 }

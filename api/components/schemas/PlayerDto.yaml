@@ -8,8 +8,10 @@ properties:
   id:
     type: string
     description: >-
-      Opaque player id. Sent back to the server in the X-PLAYER-ID header. Blanked out for
-      the sphinx of a round when the round is handed to anybody but the sphinx themselves.
+      Public player id: safe to show to the other players (lobby, host marking), but no
+      proof of identity - requests authenticate with the secret token from
+      PlayerCredentialsDto instead. Blanked out for the sphinx of a round when the round is
+      handed to anybody but the sphinx themselves.
   playerName:
     type: string
     description: Name the player chose when joining.

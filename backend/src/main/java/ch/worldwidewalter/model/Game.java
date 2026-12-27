@@ -411,6 +411,16 @@ public class Game {
     public Stream<Player> getAllPlayers() {
         return players.stream();
     }
+
+    /**
+     * Finds the player the given secret token belongs to.
+     *
+     * @param token token presented by a client, may be null
+     * @return the player owning the token, or empty if no player of this game does
+     */
+    public Optional<Player> findPlayerByToken(@Nullable String token) {
+        return getAllPlayers().filter(player -> player.hasToken(token)).findFirst();
+    }
     
     /**
      * Fetches the name of a player

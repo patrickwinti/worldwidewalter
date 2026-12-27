@@ -3,6 +3,7 @@ package ch.worldwidewalter.service;
 import ch.worldwidewalter.GameProperties;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
+import ch.worldwidewalter.model.Prompt;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
 import jakarta.validation.constraints.NotNull;
@@ -82,6 +83,9 @@ class RoundServiceImpl implements RoundService {
             if (round.getSphinx() == null) {
                 throw new RoundError.IllegalStateException();
             }
+            // Validated first: a malformed body is a 400 whatever the round's state, and the
+            // retry check below compares gaps, which must not be null.
+            verifyGapsFitPrompt(round.getPrompt(), gaps);
             // Checked before the phase: a retry of the last proposition, which closed the phase,
             // must still succeed.
             var ownProposition = round.findPropositionOf(playerId);
@@ -113,6 +117,26 @@ class RoundServiceImpl implements RoundService {
         notifyRoundChanged(roundId);
     }
     
+    /**
+     * Rejects gaps that cannot be a proposition for this prompt. Each gap is one walter, so a
+     * longer list would smuggle extra text into what every player sees; a shorter one would leave
+     * walters unfilled. An empty gap is allowed as long as another one is filled, which is what
+     * the frontend lets a player send.
+     */
+    private static void verifyGapsFitPrompt(Prompt prompt, List<String> gaps) {
+        int expected = prompt.getWalters().size();
+        if (gaps.size() != expected) {
+            throw new PropositionError.InvalidException(
+                    String.format("expected %d gaps but got %d", expected, gaps.size()));
+        }
+        if (gaps.stream().anyMatch(Objects::isNull)) {
+            throw new PropositionError.InvalidException("a gap is null");
+        }
+        if (gaps.stream().allMatch(String::isBlank)) {
+            throw new PropositionError.InvalidException("all gaps are blank");
+        }
+    }
+
     @Override
     public void selectProposition(@NotNull String roundId, @NotNull String playerId, @NotNull String propositionId) {
         verifyPlayerIsActive(roundId, playerId);

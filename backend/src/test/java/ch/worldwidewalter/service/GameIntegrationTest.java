@@ -2,13 +2,20 @@ package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
 import ch.worldwidewalter.model.Language;
+import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -18,9 +25,19 @@ import java.util.stream.IntStream;
 
 import static ch.worldwidewalter.TimeHelper.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {"game.maximum-players=200", "game.minimum-players=4"})
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
 class GameIntegrationTest {
+    private static final String TOKEN_HEADER = "X-PLAYER-TOKEN";
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private PlayerAuthenticationService authenticationService;
     
     @Autowired
     private GameService gameService;
@@ -71,6 +88,133 @@ class GameIntegrationTest {
     }
     
     @Test
+    void playersGetDistinctUnguessableTokensThatAreNotTheirPublicIds() {
+        var game = gameService.createGame("Host", Language.EN);
+        Player host = game.getHost().orElseThrow();
+        Player anna = gameService.enterGame(game.getId(), "Anna");
+
+        for (Player player : List.of(host, anna)) {
+            // 32 random bytes, URL-safe Base64 without padding
+            assertTrue(player.getToken().matches("[A-Za-z0-9_-]{43}"), player.getToken());
+            assertNotEquals(player.getId(), player.getToken());
+            assertFalse(player.toString().contains(player.getToken()), "toString must not leak the token");
+        }
+        assertNotEquals(host.getToken(), anna.getToken());
+        assertEquals(anna.getId(), authenticationService.authenticate(game.getId(), anna.getToken()).getId());
+        assertThrows(PlayerError.InvalidTokenException.class,
+                () -> authenticationService.authenticate(game.getId(), anna.getId()));
+    }
+
+    /**
+     * Everything another player can learn about Anna - the lobby, the round status, the round
+     * itself - is not enough to act as her, and none of it contains a token.
+     */
+    @Test
+    void impersonationWithPublicIdsOrForeignTokensIsRefused() throws Exception {
+        String created = mvc.perform(post("/api/games").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String gameId = JsonPath.read(created, "$.gameId");
+        String hostId = JsonPath.read(created, "$.host.id");
+        String hostToken = JsonPath.read(created, "$.host.token");
+
+        String joined = mvc.perform(post("/api/games/{gameId}/players", gameId).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"Mallory\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String malloryId = JsonPath.read(joined, "$.id");
+        String malloryToken = JsonPath.read(joined, "$.token");
+
+        // The lobby shows the public ids, but no token.
+        String lobby = mvc.perform(get("/api/games/{gameId}/lobby", gameId))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(hostId, JsonPath.read(lobby, "$.hostId"));
+        assertFalse(lobby.contains(hostToken));
+        assertFalse(lobby.contains(malloryToken));
+        assertFalse(lobby.contains("token"));
+
+        // The public id is no proof of identity: acting as the host with it is refused.
+        for (String hostOnly : List.of("start", "end", "restart")) {
+            mvc.perform(post("/api/games/{gameId}/" + hostOnly, gameId).header(TOKEN_HEADER, hostId))
+                    .andExpect(status().isForbidden());
+            mvc.perform(post("/api/games/{gameId}/" + hostOnly, gameId).header(TOKEN_HEADER, malloryToken))
+                    .andExpect(status().isForbidden());
+        }
+        assertFalse(gameService.getGame(gameId).isEnded());
+
+        // Mallory's own token does not let her remove, mark absent or take over the host's seat.
+        mvc.perform(delete("/api/games/{gameId}/players/{playerId}", gameId, hostId).header(TOKEN_HEADER, malloryToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/games/{gameId}/players/{playerId}", gameId, hostId).header(TOKEN_HEADER, hostId))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/games/{gameId}/players/{playerId}/disconnect", gameId, hostId)
+                        .contentType(MediaType.TEXT_PLAIN).content(malloryToken))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/games/{gameId}/players/{playerId}/rejoin", gameId, hostId).header(TOKEN_HEADER, malloryToken))
+                .andExpect(status().isForbidden());
+        var game = gameService.getGame(gameId);
+        assertTrue(game.isHost(hostId));
+        assertTrue(game.isPlayerConnected(hostId));
+        assertEquals(2, game.getAllPlayers().count());
+
+        // A token of another game is worth nothing here either.
+        String otherGame = mvc.perform(post("/api/games").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"Eve\",\"language\":\"en\"}"))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(put("/api/games/{gameId}/rounds", gameId).header(TOKEN_HEADER, (String) JsonPath.read(otherGame, "$.host.token")))
+                .andExpect(status().isForbidden());
+
+        // Her own seat she does control: marking herself absent, rejoining and leaving work.
+        mvc.perform(post("/api/games/{gameId}/players/{playerId}/disconnect", gameId, malloryId)
+                        .contentType(MediaType.TEXT_PLAIN).content(malloryToken))
+                .andExpect(status().isNoContent());
+        String rejoined = mvc.perform(post("/api/games/{gameId}/players/{playerId}/rejoin", gameId, malloryId)
+                        .header(TOKEN_HEADER, malloryToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(malloryToken, JsonPath.read(rejoined, "$.token"));
+        mvc.perform(delete("/api/games/{gameId}/players/{playerId}", gameId, malloryId).header(TOKEN_HEADER, malloryToken))
+                .andExpect(status().isNoContent());
+        // And the real host still runs the game.
+        mvc.perform(post("/api/games/{gameId}/end", gameId).header(TOKEN_HEADER, hostToken))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void roundActionsCannotBeTakenInSomebodyElsesName() throws Exception {
+        var game = gameService.createGame("Host", Language.EN);
+        game.markStarted();
+        String gameId = game.getId();
+        var players = IntStream.range(1, 5)
+                .mapToObj(value -> gameService.enterGame(gameId, "p" + value))
+                .peek(player -> gameService.enterRound(gameId, player.getId()))
+                .toList();
+        String roundId = Objects.requireNonNull(gameService.getGame(gameId).getCurrentRound()).getId();
+        Player victim = players.get(0);
+        Player attacker = players.get(1);
+
+        // Submitting with the victim's public id is refused, and nothing is recorded for them.
+        mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
+                        .header(TOKEN_HEADER, victim.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"gaps\":[\"forged\"]}"))
+                .andExpect(status().isForbidden());
+        assertTrue(gameService.getGame(gameId).getCurrentRound().getPropositions().isEmpty());
+
+        // With their own token, the attacker submits as themselves - not as the victim.
+        mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
+                        .header(TOKEN_HEADER, attacker.getToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"gaps\":[\"mine\"]}"))
+                .andExpect(status().isNoContent());
+        var propositions = gameService.getGame(gameId).getCurrentRound().getPropositions();
+        assertEquals(1, propositions.size());
+        assertEquals(List.of(attacker.getId()), List.copyOf(propositions.get(0).getPlayerIds()));
+    }
+
+    @Test
     void testStartOfGame() {
         var game = gameService.createGame("Host", Language.EN);
         game.markStarted();
@@ -106,8 +250,8 @@ class GameIntegrationTest {
         gameService.enterRound(gameId, shulamitPlayer.getId());
         
         var round1 = gameService.getRoundOpenForPropositions(gameId, shulamitPlayer.getId());
-        roundService.submitProposition(round1.getId(), caelanPlayer.getId(), List.of(" Perikles"));
-        roundService.submitProposition(round1.getId(), cardeaPlayer.getId(), List.of("Eleonore"));
+        roundService.submitProposition(round1.getId(), caelanPlayer.getId(), answer(round1, " Perikles"));
+        roundService.submitProposition(round1.getId(), cardeaPlayer.getId(), answer(round1, "Eleonore"));
         
         // can't participate in round anymore
         offsetFixedClockBy(gameProperties.getPropositionSubmissionDuration().minus(gameProperties.getRoundEnterLimitDuration()).plus(1, ChronoUnit.SECONDS));
@@ -115,8 +259,8 @@ class GameIntegrationTest {
         assertThrows(RoundError.IllegalOperationException.class, () -> gameService.enterRound(gameId, neusPlayer.getId()));
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
         
-        roundService.submitProposition(round1.getId(), grifudPlayer.getId(), List.of("Lysistrata"));
-        roundService.submitProposition(round1.getId(), shulamitPlayer.getId(), List.of("Yedidia"));
+        roundService.submitProposition(round1.getId(), grifudPlayer.getId(), answer(round1, "Lysistrata"));
+        roundService.submitProposition(round1.getId(), shulamitPlayer.getId(), answer(round1, "Yedidia"));
         
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
         
@@ -161,7 +305,8 @@ class GameIntegrationTest {
                 .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
         String round1Id = Objects.requireNonNull(game.getCurrentRound()).getId();
-        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), List.of("answer")));
+        var gaps = answer(game.getCurrentRound(), "answer");
+        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), gaps));
         var round1 = roundService.getRoundReadyForSelections(round1Id, players.get(0).getId());
         players.forEach(player -> {
             if (!round1.isSphinx(player.getId())) {
@@ -192,7 +337,7 @@ class GameIntegrationTest {
                 .toList();
         String roundId = Objects.requireNonNull(game.getCurrentRound()).getId();
         for (int i = 0; i < players.size(); i++) {
-            var gaps = List.of("answer " + i);
+            var gaps = answer(game.getCurrentRound(), "answer " + i);
             roundService.submitProposition(roundId, players.get(i).getId(), gaps);
             // A retry after a lost response, also for the last one, which closed the phase.
             roundService.submitProposition(roundId, players.get(i).getId(), gaps);
@@ -223,7 +368,8 @@ class GameIntegrationTest {
                 .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
         String round1Id = Objects.requireNonNull(game.getCurrentRound()).getId();
-        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), List.of("one")));
+        var gaps = answer(game.getCurrentRound(), "one");
+        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), gaps));
         Round roundReadyForSelections = roundService.getRoundReadyForSelections(round1Id, players.get(0).getId());
         assertEquals(round1Id, roundReadyForSelections.getId());
         
@@ -242,5 +388,10 @@ class GameIntegrationTest {
         
         var roundCloseForSelection2 = roundService.getRoundClosedForSelections(round1Id, player2);
         assertEquals(round1Id, roundCloseForSelection2.getId());
+    }
+    
+    /** One gap per walter of the round's prompt: the default deck mixes one- and two-walter prompts. */
+    private static List<String> answer(Round round, String text) {
+        return Collections.nCopies(Objects.requireNonNull(round).getPrompt().getWalters().size(), text);
     }
 }

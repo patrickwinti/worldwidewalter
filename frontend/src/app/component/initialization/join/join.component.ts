@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { GameService } from "../../../service/game.service";
-import { PlayerDto, PlayerJoinRequestDto } from "@api";
+import { PlayerCredentialsDto, PlayerJoinRequestDto } from "@api";
 import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
@@ -62,7 +62,7 @@ export class JoinComponent implements OnInit {
         } as PlayerJoinRequestDto,
         this.joinGameId))
         .then(
-          (player: PlayerDto) => {
+          (player: PlayerCredentialsDto) => {
             this.sessionService.start(this.joinGameId, player);
             this.initializationStateEmitter.emit(InitializationState.LOBBY);
             console.log('joining game: ' + this.joinGameId + 'with username: ' + this.playerName);

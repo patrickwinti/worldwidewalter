@@ -11,3 +11,7 @@
 **Deck:** The collection of WALTER statements a game draws from. There is one deck per game language.
 
 **Game language:** German or English, picked by the host when creating the game. Decides the deck and the interface language of everyone in the game.
+
+**Player id:** A player's public identifier. Every client of the game sees it (lobby, host marking, sphinx of a round); it is no proof of identity.
+
+**Player token:** A player's secret, handed out only to their own client when they create, join or rejoin a game. It authenticates every request (`X-PLAYER-TOKEN`) and is never shown to the other players.

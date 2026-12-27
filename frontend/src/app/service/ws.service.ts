@@ -15,7 +15,12 @@ export class WsService implements OnDestroy {
 
   constructor(private appConfigService: AppConfigService) {}
 
-  connect(gameId: string, playerId: string): void {
+  /**
+   * Opens the STOMP connection and, on every (re)connect, registers it for the player owning the
+   * secret token, so the backend knows the player is present. The public player id is not
+   * accepted for this, as anybody in the game can read it.
+   */
+  connect(gameId: string, playerToken: string): void {
     this.disconnect();
     this.client = new Client({
       brokerURL: this.appConfigService.getWsUrl(),
@@ -27,7 +32,7 @@ export class WsService implements OnDestroy {
       onConnect: () => {
         this.client?.publish({
           destination: '/app/presence/register',
-          headers: { gameId, playerId }
+          headers: { gameId, playerToken }
         });
         // Subscriptions of a dropped connection died with it.
         this.active.clear();

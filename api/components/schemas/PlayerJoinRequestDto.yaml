@@ -6,4 +6,10 @@ required:
 properties:
   playerName:
     type: string
-    description: Display name. Leading and trailing whitespace is trimmed by the server.
+    description: >-
+      Display name, at most 42 characters and not blank. Leading and trailing whitespace is
+      trimmed by the server. The limit is MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts;
+      OpenApiSpecTest keeps the two in step.
+    minLength: 1
+    maxLength: 42
+    pattern: '.*\S.*'

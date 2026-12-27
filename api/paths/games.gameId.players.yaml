@@ -12,13 +12,13 @@ post:
           $ref: '../components/schemas/PlayerJoinRequestDto.yaml'
   responses:
     '200':
-      description: Player has joined the game
+      description: Player has joined the game; the response is the only place their token is handed out
       content:
         application/json:
           schema:
-            $ref: '../components/schemas/PlayerDto.yaml'
+            $ref: '../components/schemas/PlayerCredentialsDto.yaml'
     '400':
-      description: Missing player name
+      description: Player name missing, blank or longer than 42 characters
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '409':

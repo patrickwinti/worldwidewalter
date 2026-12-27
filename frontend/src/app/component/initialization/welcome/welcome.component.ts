@@ -8,6 +8,7 @@ import { isNonEmptyString } from "../../../shared/util";
 import { MAX_INPUT_LENGTH } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
 import { SavedSession, SessionService } from "../../../service/session.service";
+import { TranslationKey } from "../../../i18n/en";
 
 @Component({
   selector: 'www-welcome',
@@ -18,7 +19,8 @@ import { SavedSession, SessionService } from "../../../service/session.service";
 export class WelcomeComponent implements OnInit {
   @Output() initializationStateEmitter = new EventEmitter<InitializationState>()
   playerName = '';
-  error = false;
+  /** Why creating the game failed, if it did. */
+  createErrorKey: TranslationKey | null = null;
   /** A game this browser is still part of, offered to resume. */
   savedSession: SavedSession | null = null;
   resumeError = false;
@@ -78,11 +80,26 @@ export class WelcomeComponent implements OnInit {
         this.initializationStateEmitter.emit(InitializationState.LOBBY);
       },
       (error: HttpErrorResponse) => {
-        this.error = true;
+        this.createErrorKey = WelcomeComponent.createErrorKeyFor(error);
         this.cd.markForCheck();
         console.log('error occurred: ' + error.message);
       }
     );
+  }
+
+  /**
+   * A throttled request (429) and a full server (503) are temporary, so they get a message
+   * that says to wait instead of the generic failure.
+   */
+  private static createErrorKeyFor(error: HttpErrorResponse): TranslationKey {
+    switch (error.status) {
+      case HttpStatusCode.TooManyRequests:
+        return 'common.tooManyRequests';
+      case HttpStatusCode.ServiceUnavailable:
+        return 'common.serverFull';
+      default:
+        return 'welcome.createError';
+    }
   }
 
   /**

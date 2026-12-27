@@ -20,5 +20,7 @@ post:
       $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       description: Game or player not found
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

@@ -101,10 +101,15 @@ public interface EntityService {
     <T> T editRound(@NotNull String roundId, RoundTransaction<T> editor) throws RoundError.NotFoundException;
     
     /**
-     * Saves a new game. If game is already saved it will throw an exception.
+     * Saves a new game. If game is already saved it will throw an exception. The capacity check
+     * and the save happen under the same lock, so concurrent creations cannot overshoot the cap.
      *
-     * @param game to be saved
+     * @param game             to be saved
+     * @param maximumOpenGames how many games may exist at most, this one included
+     * @throws GameError.ExistAlready             if a game with this ID exists already
+     * @throws GameError.TooManyOpenGamesException if {@code maximumOpenGames} games exist already
      */
-    void saveNewGame(@NotNull Game game) throws GameError.ExistAlready;
+    void saveNewGame(@NotNull Game game, int maximumOpenGames)
+            throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
     
 }

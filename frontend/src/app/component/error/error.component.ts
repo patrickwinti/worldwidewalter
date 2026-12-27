@@ -59,6 +59,10 @@ export class ErrorComponent implements OnInit, OnDestroy {
           return this.languageService.t('error.ended');
         case HttpStatusCode.TooEarly:
           return this.languageService.t('error.notEnoughPlayers');
+        case HttpStatusCode.TooManyRequests:
+          return this.languageService.t('common.tooManyRequests');
+        case HttpStatusCode.ServiceUnavailable:
+          return this.languageService.t('common.serverFull');
       }
     }
     return this.languageService.t('common.unknownError');

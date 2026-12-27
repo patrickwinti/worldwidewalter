@@ -19,5 +19,9 @@ post:
       description: Host name missing, blank or longer than 42 characters, or missing or unsupported language
     '409':
       description: Game exists with that ID
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '503':
+      $ref: '../components/responses/TooManyOpenGames.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

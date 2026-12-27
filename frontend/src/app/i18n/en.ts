@@ -10,6 +10,8 @@ export const en = {
   'common.copyLink': 'Copy link',
   'common.continue': 'Continue',
   'common.unknownError': 'Unknown error',
+  'common.tooManyRequests': 'Too many attempts from your network. Please wait a moment and try again.',
+  'common.serverFull': 'All game rooms are taken right now. Please try again in a few minutes.',
   'common.waitingForOthers': 'Waiting for the other players…',
 
   'language.label': 'Language',

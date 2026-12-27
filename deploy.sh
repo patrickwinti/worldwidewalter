@@ -10,10 +10,12 @@ set -euo pipefail
 #   DEPLOY_HOST  ssh target of the server (required); put user and port in ~/.ssh/config
 #   DEPLOY_DIR   folder on the server, relative to the login's home (default worldwidewalter)
 #
-# deploy/compose.yaml and deploy/Caddyfile are copied there on every deploy, so the repo is
-# the source of truth for the server setup. One-time server setup: Docker with the compose
-# plugin, the login user in the docker group, and `docker login ghcr.io` with a read:packages
-# token unless the package is public.
+# deploy/compose.yaml is copied there on every deploy, so the repo is the source of truth for
+# the app's setup. TLS and routing live in patrickwinti/server (the server's one Caddy, which
+# reaches the app on the Docker network "web"). One-time server setup: Docker with the compose
+# plugin, the login user in the docker group, the network "web" (patrickwinti/server's
+# bootstrap.sh), and `docker login ghcr.io` with a read:packages token unless the package is
+# public.
 #
 # All game state is in memory: restarting the app container ends every running game.
 
@@ -68,20 +70,17 @@ echo "Deploying $VERSION to $DEPLOY_HOST:$DEPLOY_DIR"
 ssh "$DEPLOY_HOST" "set -e
   mkdir -p '$DEPLOY_DIR'
   cd '$DEPLOY_DIR'
-  for f in compose.yaml Caddyfile; do
+  for f in compose.yaml; do
     if [ -e \"\$f\" ] && [ ! -e \"\$f.orig\" ]; then cp \"\$f\" \"\$f.orig\"; fi
   done"
-scp -q deploy/compose.yaml deploy/Caddyfile "$DEPLOY_HOST:$DEPLOY_DIR/"
+scp -q deploy/compose.yaml "$DEPLOY_HOST:$DEPLOY_DIR/"
 ssh "$DEPLOY_HOST" "set -e
   cd '$DEPLOY_DIR'
   echo 'IMAGE_TAG=$VERSION' > .env
   docker compose pull --quiet
-  # --remove-orphans drops containers of services that are no longer in compose.yaml.
+  # --remove-orphans drops containers of services that are no longer in compose.yaml
+  # (e.g. the Caddy that used to run here before it moved to patrickwinti/server).
   docker compose up -d --remove-orphans
-  # The Caddyfile is a bind mount: Caddy keeps the old config until it is told to reload.
-  # A Caddy that was just (re)created has read it already, so a failed reload is only a warning.
-  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile \
-    || echo 'Warning: Caddy reload failed; check: docker compose logs caddy' >&2
   docker image prune -f > /dev/null
   # Any HTTP answer means the app is up (the prod profile answers plain HTTP with a redirect).
   for i in \$(seq 1 30); do

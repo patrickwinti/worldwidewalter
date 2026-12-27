@@ -49,9 +49,9 @@ DEPLOY_HOST=walter ./deploy.sh 1.0.4            # build for the server, push, de
 ```
 
 `DEPLOY_HOST` is an ssh target, e.g. a `Host walter` entry in `~/.ssh/config` with the
-server's address, user and port. `deploy.sh` copies `deploy/compose.yaml` and
-`deploy/Caddyfile` to `~/worldwidewalter` on the server, so the server setup lives in
-this repo. All game state is in memory, so a deploy ends every running game.
+server's address, user and port. `deploy.sh` copies `deploy/compose.yaml` to
+`~/worldwidewalter` on the server, so the app's setup lives in this repo. TLS and routing
+(the server's one Caddyfile) live in `patrickwinti/server`. All game state is in memory, so a deploy ends every running game.
 
 ### API contract
 

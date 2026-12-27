@@ -42,9 +42,8 @@ automatically).
 
 [deploy.sh](../../../deploy.sh) asks the server for its CPU architecture, builds and
 pushes the image for it, copies [deploy/compose.yaml](../../../deploy/compose.yaml)
-and [deploy/Caddyfile](../../../deploy/Caddyfile) to `~/worldwidewalter` on the
-server, pins the version in the `.env` there, pulls and restarts the containers,
-reloads Caddy, and waits until the app answers.
+to `~/worldwidewalter` on the server, pins the version in the `.env` there, pulls and
+restarts the app, and waits until it answers.
 
 ```bash
 DEPLOY_HOST=walter ./deploy.sh 1.0.4             # build, push, deploy
@@ -55,14 +54,15 @@ DEPLOY_HOST=walter ./deploy.sh 1.0.3 --no-build  # rollback to an existing tag
 entry of `~/.ssh/config` (here `Host walter`) rather than in the command.
 `DEPLOY_DIR` defaults to `worldwidewalter` in the login's home.
 
-The server runs two services from that compose file: Caddy on 80/443, which
-terminates TLS, and the app, whose port 8080 is bound to localhost only. **The repo is
-the source of truth** — a change made by hand on the server is overwritten by the next
-deploy (the setup from before the first deploy is kept once as `*.orig`). Keep the
-folder and service names: Caddy's certificate volumes are named after the folder.
+That compose file runs only the app (port 8080 bound to localhost). TLS is terminated
+by the server's one Caddy from `patrickwinti/server` (`~/proxy`), which reaches the app on
+the Docker network `web` by the alias `worldwidewalter` — keep that alias. A new domain
+or route is a change to that repo's Caddyfile, not to this one. **The repo is the source
+of truth** — a change made by hand on the server is overwritten by the next deploy (the
+setup from before the first deploy is kept once as `*.orig`).
 
 One-time server setup: Docker with the compose plugin, the login user in the
-`docker` group, and `docker login ghcr.io` with a `read:packages` token unless the
+`docker` group, the Docker network `web` (`bootstrap.sh` in `patrickwinti/server`), and `docker login ghcr.io` with a `read:packages` token unless the
 package is public.
 
 **Every deploy ends all running games** — state is in memory only. Deploy when

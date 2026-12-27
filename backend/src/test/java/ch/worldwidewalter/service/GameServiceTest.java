@@ -503,4 +503,95 @@ class GameServiceTest {
         assertSame(round, gameService.getRoundForPlayer(GAME_ID, returning));
         assertSame(round, game.getCurrentRound());
     }
+
+    @Test
+    void pollsLeaveTheGameUntouchedWhileTooFewPlayersArePresent() {
+        enableFixedClocked();
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, MIN_NUMBER_OF_PLAYERS).mapToObj(i -> registerPlayer(game)).toList();
+        mockNextRoundEnteredByAllButLast(game, players);
+        players.subList(1, players.size()).forEach(player -> game.markPlayerDisconnected(player.getId()));
+        offsetFixedClockBy(Duration.ofMinutes(20));
+
+        pollFiveTimes(players.getFirst());
+
+        // An edit is what moves lastEdit, so without one the idle cleanup can remove the game.
+        verify(entityService, never()).editGame(any(), any());
+        verifyNoInteractions(gameNotifier);
+    }
+
+    @Test
+    void pollsLeaveTheGameUntouchedWhileTheFirstRoundLacksPlayers() {
+        var game = mockGameInRepository();
+        var player = registerPlayer(game);
+        game.addRound(createRound());
+        game.moveToActivePlayers(player);
+
+        pollFiveTimes(player);
+
+        verify(entityService, never()).editGame(any(), any());
+        verifyNoInteractions(gameNotifier);
+    }
+
+    @Test
+    void roundStartsOnceAtTheNextPollWhenEnoughPlayersAreBack() {
+        enableFixedClocked();
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, MIN_NUMBER_OF_PLAYERS + 1).mapToObj(i -> registerPlayer(game)).toList();
+        mockNextRoundEnteredByAllButLast(game, players);
+        var returning = players.subList(1, MIN_NUMBER_OF_PLAYERS);
+        returning.forEach(player -> game.markPlayerDisconnected(player.getId()));
+        offsetFixedClockBy(DEFAULT_CONTINUE_WAIT_DURATION);
+        var polling = players.getFirst().getId();
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(GAME_ID, polling));
+
+        returning.forEach(player -> game.markPlayerConnected(player.getId()));
+        var round = gameService.getRoundForPlayer(GAME_ID, polling);
+        var sphinx = round.getSphinx();
+        gameService.getRoundForPlayer(GAME_ID, polling);
+
+        assertNotNull(sphinx);
+        assertSame(sphinx, round.getSphinx());
+        verify(entityService, times(1)).editGame(any(), any());
+        verify(gameNotifier, times(1)).notifyRoundChanged(game);
+    }
+
+    @Test
+    void pollThatLosesTheRaceToStartTheRoundDoesNotBroadcast() {
+        enableFixedClocked();
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, MIN_NUMBER_OF_PLAYERS + 1).mapToObj(i -> registerPlayer(game)).toList();
+        var round = mockNextRoundEnteredByAllButLast(game, players);
+        offsetFixedClockBy(DEFAULT_CONTINUE_WAIT_DURATION);
+        var winner = players.get(1);
+        // The other poll starts the round after this one has read the game, but before it gets the lock.
+        when(entityService.editGame(eq(GAME_ID), any())).thenAnswer(invocation -> {
+            round.setSphinx(winner);
+            var lambda = invocation.getArgument(1, GameTransaction.class);
+            //noinspection unchecked
+            return lambda.transactionalChange(game);
+        });
+
+        assertSame(round, gameService.getRoundForPlayer(GAME_ID, players.getFirst().getId()));
+
+        assertSame(winner, round.getSphinx());
+        verifyNoInteractions(gameNotifier);
+    }
+
+    /**
+     * Puts the game into its second round, which everybody but the last player has continued into.
+     */
+    private Round mockNextRoundEnteredByAllButLast(Game game, List<Player> players) {
+        game.addRound(createRound());
+        players.forEach(game::moveToActivePlayers);
+        Round next = createRound();
+        game.addRound(next);
+        players.subList(0, players.size() - 1).forEach(game::moveToActivePlayers);
+        return next;
+    }
+
+    private void pollFiveTimes(Player player) {
+        IntStream.range(0, 5).forEach(i -> assertThrows(RoundError.IllegalStateException.class,
+                () -> gameService.getRoundForPlayer(GAME_ID, player.getId())));
+    }
 }

@@ -1,9 +1,9 @@
 <div class="www-screen">
   <ng-container *ngIf="result$ | async as result; else waitingForSelections">
     <div class="www-reveal">
-      <p class="www-kicker">{{ 'results.sphinxAnswer' | t }}</p>
+      <p class="www-kicker">{{ (getSphinxProposition(result) ? 'results.sphinxAnswer' : 'results.noSphinxAnswer') | t }}</p>
       <www-prompt-display [prompt]="prompt"
-                          [proposition]="getSphinxProposition(result)">
+                          [proposition]="getSphinxProposition(result) ?? []">
       </www-prompt-display>
     </div>
 

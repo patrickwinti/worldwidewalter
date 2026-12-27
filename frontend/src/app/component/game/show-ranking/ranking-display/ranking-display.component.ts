@@ -27,7 +27,11 @@ export class RankingDisplayComponent {
     return (this.sortedResults ?? []).slice(3);
   }
 
+  /**
+   * Standard competition ranking: equal points share a rank and the following one is skipped
+   * (1, 1, 3), so the order of tied players in the list does not look like a placing.
+   */
   rankOf(entry: RankingDto): number {
-    return (this.sortedResults ?? []).indexOf(entry) + 1;
+    return (this.sortedResults ?? []).filter(other => other.points > entry.points).length + 1;
   }
 }

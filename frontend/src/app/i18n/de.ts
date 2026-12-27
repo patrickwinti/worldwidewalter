@@ -92,6 +92,7 @@ export const de: Translations = {
   'selection.sendError': 'Deine Auswahl konnte nicht gesendet werden.',
 
   'results.sphinxAnswer': 'Die Sphinx-Antwort war',
+  'results.noSphinxAnswer': 'Die Sphinx hat keine Antwort gegeben',
   'results.ranking': 'Ranking',
   'results.allSuggestions': 'Alle Vorschläge & wer wen getippt hat',
   'results.by': 'Von',

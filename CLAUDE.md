@@ -174,7 +174,8 @@ ch.worldwidewalter/
   controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller),
                 CapacityExceptionHandler (503 + Retry-After when the server is full)
   service/      GameService, RoundService, EntityService, EvaluationService,
-                CleanUpService, LobbyMaintenanceService, GameNotifier (interface),
+                CleanUpService, LobbyMaintenanceService, RoundMaintenanceService,
+                GameNotifier (interface),
                 GameError / RoundError / PlayerError / PropositionError hierarchies
   websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
                 PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
@@ -261,6 +262,14 @@ stay in the round but do not replace those of present ones. The collections in `
 `Proposition` are concurrent/copy-on-write, because mappers and broadcasts read them outside the
 lock.
 
+When the last player who owes something drops out or leaves, no submission closes the phase:
+`Game.closeCompletedPhase` does, called by `RoundMaintenanceService` (every
+`round.phase-check.interval`), by the requests that read the propositions or results, by a vote, and
+before a returning player counts as present again. So voting always gets its full time and a closed
+phase never reopens; a player who returns after the propositions closed may still vote, their late
+answer gets a **409**. `RoundMaintenanceService` also re-broadcasts the round status, without editing
+the game, when the present players of a running game changed.
+
 **Presence and host handling:**
 - Players are **connected**, or **disconnected but still present** for a 10 s grace period
   (`Game.DISCONNECT_GRACE`) — a short hiccup must not drop them from a round or the
@@ -335,7 +344,8 @@ idempotent.
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
-- `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`
+- `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`,
+  `round.phase-check.interval=PT2S`
 - `rate-limit.enabled=true`, `rate-limit.trusted-proxies=127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`,
   `rate-limit.shared-client-factor=10`, `rate-limit.max-tracked-clients=10000`, `rate-limit.eviction-interval=PT1M`
 - Per client IP, as burst `capacity` refilled completely after `refill-period`:

@@ -270,6 +270,7 @@ class GameServiceImpl implements GameService {
     @Override
     public void connectPlayer(@NotNull String gameId, @NotNull String playerId) {
         try {
+            closePhaseCompletedWhileAbsent(gameId);
             Game game = entityService.editGame(gameId, g -> {
                 g.markPlayerConnected(playerId);
                 return g;
@@ -278,6 +279,16 @@ class GameServiceImpl implements GameService {
         } catch (GameError.NotFoundException e) {
             LOGGER.log(Level.WARNING, "Game {0} not found on player connect", gameId);
         }
+    }
+
+    /**
+     * Closes a phase that the absence of a player completed, before they count as present again:
+     * otherwise a return just before the next periodic check would leave the phase waiting for them.
+     *
+     * @param gameId the game a player returns to
+     */
+    private void closePhaseCompletedWhileAbsent(String gameId) {
+        roundService.closeCompletedPhase(gameId);
     }
 
     /**
@@ -307,6 +318,7 @@ class GameServiceImpl implements GameService {
 
     @Override
     public Player rejoinGame(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException {
+        closePhaseCompletedWhileAbsent(gameId);
         return entityService.editGame(gameId, game -> {
             Player player = checkPlayerInGame(game, playerId);
             game.markPlayerConnected(playerId);

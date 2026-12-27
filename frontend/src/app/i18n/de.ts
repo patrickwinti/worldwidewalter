@@ -35,6 +35,8 @@ export const de: Translations = {
 
   'lobby.kicker': 'Warteraum',
   'lobby.heading': 'Teile den Code oder den Link',
+  'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
+  'lobby.qrHint': 'Scannen und direkt mitspielen',
   'lobby.copied': 'Kopiert!',
   'lobby.players': 'Spieler:innen',
   'lobby.freeSeat': 'frei',

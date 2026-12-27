@@ -10,3 +10,10 @@ export function containsNonEmptyString(listOfStrings: string[]): boolean {
   }
   return false;
 }
+
+/**
+ * Link that takes another player directly to joining the given game.
+ */
+export function getJoinUrl(gameId: string): string {
+  return window.location.origin + '/?gameId=' + encodeURIComponent(gameId);
+}

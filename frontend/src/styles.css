@@ -390,6 +390,7 @@ img, svg { max-width: 100%; }
 /* lobby */
 .www-code-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-3);
@@ -399,6 +400,23 @@ img, svg { max-width: 100%; }
   font-weight: 700;
   font-size: var(--step-3);
   letter-spacing: .22em;
+}
+.www-code-card__qr {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.www-code-card__qr p { margin: 0; }
+/* Always dark on white, in both themes: many scanners cannot read an inverted code. */
+.www-qr {
+  display: block;
+  width: 200px;
+  max-width: 100%;
+  background: #FFFFFF;
+  fill: #000000;
+  border-radius: var(--radius);
 }
 .www-resume-card {
   display: flex;

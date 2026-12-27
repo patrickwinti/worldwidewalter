@@ -2,14 +2,14 @@
   "components" : {
     "schemas" : {
       "GameCreatedDto" : {
-        "description" : "The freshly created game: its id, and the host player, who is registered as the first player.",
+        "description" : "The freshly created game: its id, and the host player, who is registered as the first player. Only the creator receives this, so the host's credentials (with the secret token) are safe here.",
         "properties" : {
           "gameId" : {
             "description" : "Id of the new game. Also usable as the ?gameId= URL parameter for direct joining.",
             "type" : "string"
           },
           "host" : {
-            "$ref" : "#/components/schemas/PlayerDto"
+            "$ref" : "#/components/schemas/PlayerCredentialsDto"
           }
         },
         "required" : [ "gameId", "host" ],
@@ -25,7 +25,10 @@
             "type" : "string"
           },
           "playerName" : {
-            "description" : "Display name of the host. Leading and trailing whitespace is trimmed by the server.",
+            "description" : "Display name of the host, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.",
+            "maxLength" : 42,
+            "minLength" : 1,
+            "pattern" : ".*\\S.*",
             "type" : "string"
           }
         },
@@ -70,11 +73,30 @@
         "required" : [ "hostId", "language", "minimumPlayers", "players", "started" ],
         "title" : "LobbyDto"
       },
+      "PlayerCredentialsDto" : {
+        "description" : "The calling player's own identity, handed out only to them when they create, join or rejoin a game. Unlike PlayerDto it carries the secret token, so it is never broadcast or shown to anybody else.",
+        "properties" : {
+          "id" : {
+            "description" : "Public player id, the same one the other players see in the lobby (PlayerDto.id). Used in the {playerId} path parameters and to recognise oneself in lobby and round payloads.",
+            "type" : "string"
+          },
+          "playerName" : {
+            "description" : "Name the player chose when joining.",
+            "type" : "string"
+          },
+          "token" : {
+            "description" : "Secret token that proves this player's identity. Sent back in the X-PLAYER-TOKEN header on every request (and as the body of the disconnect beacon); keep it private.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "playerName", "token" ],
+        "title" : "PlayerCredentialsDto"
+      },
       "PlayerDto" : {
         "description" : "A player as the clients know them - their id and their display name.",
         "properties" : {
           "id" : {
-            "description" : "Opaque player id. Sent back to the server in the X-PLAYER-ID header. Blanked out for the sphinx of a round when the round is handed to anybody but the sphinx themselves.",
+            "description" : "Public player id: safe to show to the other players (lobby, host marking), but no proof of identity - requests authenticate with the secret token from PlayerCredentialsDto instead. Blanked out for the sphinx of a round when the round is handed to anybody but the sphinx themselves.",
             "type" : "string"
           },
           "playerName" : {
@@ -89,7 +111,10 @@
         "description" : "The name a player wants to join a game under.",
         "properties" : {
           "playerName" : {
-            "description" : "Display name. Leading and trailing whitespace is trimmed by the server.",
+            "description" : "Display name, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. The limit is MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts; OpenApiSpecTest keeps the two in step.",
+            "maxLength" : 42,
+            "minLength" : 1,
+            "pattern" : ".*\\S.*",
             "type" : "string"
           }
         },
@@ -150,10 +175,12 @@
         "properties" : {
           "gaps" : {
             "default" : null,
-            "description" : "One word per gap in the prompt, in order. Each entry is trimmed by the server.",
+            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them not blank. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
             "items" : {
+              "maxLength" : 42,
               "type" : "string"
             },
+            "minItems" : 1,
             "type" : "array"
           }
         },
@@ -317,7 +344,7 @@
     }
   },
   "info" : {
-    "description" : "Multiplayer party game: players answer a prompt and try to pass their answer off as the sphinx's. Games live in memory only and are cleaned up once idle. The calling player is identified by the X-PLAYER-ID header rather than by a session.",
+    "description" : "Multiplayer party game: players answer a prompt and try to pass their answer off as the sphinx's. Games live in memory only and are cleaned up once idle. The calling player is identified by the secret X-PLAYER-TOKEN header rather than by a session; the public player ids that the lobby and round payloads show are never accepted as proof of identity.",
     "title" : "Worldwide Walter API",
     "version" : "v0"
   },
@@ -348,7 +375,7 @@
             "description" : "Game created"
           },
           "400" : {
-            "description" : "Missing host name, or missing or unsupported language"
+            "description" : "Host name missing, blank or longer than 42 characters, or missing or unsupported language"
           },
           "409" : {
             "description" : "Game exists with that ID"
@@ -375,10 +402,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -390,7 +417,7 @@
             "description" : "Game ended"
           },
           "403" : {
-            "description" : "Player is not the host"
+            "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -468,14 +495,14 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
+                  "$ref" : "#/components/schemas/PlayerCredentialsDto"
                 }
               }
             },
-            "description" : "Player has joined the game"
+            "description" : "Player has joined the game; the response is the only place their token is handed out"
           },
           "400" : {
-            "description" : "Missing player name"
+            "description" : "Player name missing, blank or longer than 42 characters"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -496,6 +523,7 @@
     },
     "/api/games/{gameId}/players/{playerId}" : {
       "delete" : {
+        "description" : "Players can only remove themselves - the token must belong to the player the path names.",
         "operationId" : "leaveGame",
         "parameters" : [ {
           "description" : "Id of the game.",
@@ -517,10 +545,23 @@
             "type" : "string"
           },
           "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "204" : {
             "description" : "Player left game"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -535,7 +576,7 @@
     },
     "/api/games/{gameId}/players/{playerId}/disconnect" : {
       "post" : {
-        "description" : "Deliberately not a leave: the player keeps their seat and their points so they can come back after a reload. The disconnect grace period stops them blocking the round. Sent with the Beacon API on page unload, so it takes no body and no player header. Ignored while the player still has a live WebSocket session in the game; the session's close then marks them disconnected.",
+        "description" : "Deliberately not a leave: the player keeps their seat and their points so they can come back after a reload. The disconnect grace period stops them blocking the round. Sent with the Beacon API on page unload, which cannot set headers: the player's secret token travels as the plain-text body instead of in X-PLAYER-TOKEN, and must belong to the player the path names. Ignored while the player still has a live WebSocket session in the game; the session's close then marks them disconnected.",
         "operationId" : "markPlayerAbsent",
         "parameters" : [ {
           "description" : "Id of the game.",
@@ -558,9 +599,26 @@
           },
           "style" : "simple"
         } ],
+        "requestBody" : {
+          "content" : {
+            "text/plain" : {
+              "schema" : {
+                "description" : "The calling player's secret token (PlayerCredentialsDto.token).",
+                "type" : "string"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "204" : {
             "description" : "Player marked as absent"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
+          },
+          "404" : {
+            "description" : "Game has not been found"
           },
           "500" : {
             "description" : "Unknown error"
@@ -572,6 +630,7 @@
     },
     "/api/games/{gameId}/players/{playerId}/rejoin" : {
       "post" : {
+        "description" : "Used after a reload: the client remembers the player's public id and secret token, and the token must belong to the player the path names.",
         "operationId" : "rejoinGame",
         "parameters" : [ {
           "description" : "Id of the game.",
@@ -593,17 +652,30 @@
             "type" : "string"
           },
           "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
         } ],
         "responses" : {
           "200" : {
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PlayerDto"
+                  "$ref" : "#/components/schemas/PlayerCredentialsDto"
                 }
               }
             },
             "description" : "Player rejoined the game"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Game or player not found"
@@ -630,10 +702,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -645,7 +717,7 @@
             "description" : "Game restarted"
           },
           "403" : {
-            "description" : "Player is not the host"
+            "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -711,10 +783,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -731,6 +803,9 @@
               }
             },
             "description" : "New round started"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -758,10 +833,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -773,7 +848,7 @@
             "description" : "New round started, added to round or acknowledge as part of game"
           },
           "403" : {
-            "description" : "Player cannot enter this round because it's either already running"
+            "description" : "Player cannot enter this round because it's either already running, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -842,10 +917,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -857,7 +932,7 @@
             "description" : "Game started"
           },
           "403" : {
-            "description" : "Player is not the host"
+            "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -887,10 +962,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -907,6 +982,9 @@
               }
             },
             "description" : "Propositions in round to be selected by players"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Either round or player has not been found"
@@ -934,10 +1012,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -959,7 +1037,10 @@
             "description" : "Proposition submitted to round"
           },
           "400" : {
-            "description" : "Missing proposition"
+            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or every gap blank"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Either round or player has not been found"
@@ -1002,10 +1083,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -1017,7 +1098,7 @@
             "description" : "Proposition choice saved"
           },
           "403" : {
-            "description" : "Player is the sphinx, or selects their own unique proposition"
+            "description" : "Player is the sphinx, or selects their own unique proposition, or the X-PLAYER-TOKEN header does not belong to a player of this round's game"
           },
           "404" : {
             "description" : "Either round, proposition or player has not been found"
@@ -1050,10 +1131,10 @@
           },
           "style" : "simple"
         }, {
-          "description" : "Id of the calling player, as handed out when they created or joined the game.",
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
           "explode" : false,
           "in" : "header",
-          "name" : "X-PLAYER-ID",
+          "name" : "X-PLAYER-TOKEN",
           "required" : true,
           "schema" : {
             "type" : "string"
@@ -1070,6 +1151,9 @@
               }
             },
             "description" : "Results table with player names and their point value"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Round has not been found"

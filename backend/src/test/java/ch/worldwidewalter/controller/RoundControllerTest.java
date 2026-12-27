@@ -5,11 +5,14 @@ import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.service.GameError;
+import ch.worldwidewalter.service.PlayerAuthenticationService;
 import ch.worldwidewalter.service.PlayerError;
 import ch.worldwidewalter.service.RoundError;
 import ch.worldwidewalter.service.RoundService;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import ch.worldwidewalter.service.PropositionError;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +27,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +35,7 @@ import java.util.Map;
 import static ch.worldwidewalter.TestHelper.*;
 import static ch.worldwidewalter.TimeHelper.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -44,12 +49,26 @@ class RoundControllerTest {
     private static final String GAME_ID = "123";
     private static final String PLAYER_ID = "456";
     private static final String ROUND_ID = "789";
-    private static final String HEADER_PLAYER = "X-PLAYER-ID";
+    private static final String PLAYER_TOKEN = "secret-456";
+    private static final String OTHER_TOKEN = "secret-of-nobody";
+    private static final String HEADER_PLAYER = "X-PLAYER-TOKEN";
     
     @Autowired
     private MockMvc mvc;
     @MockitoBean
     private RoundService roundService;
+    @MockitoBean
+    private PlayerAuthenticationService authenticationService;
+
+    /**
+     * Only PLAYER_TOKEN authenticates, as player PLAYER_ID, in any round; any other token is
+     * refused. The token rules themselves are covered by PlayerAuthenticationServiceTest.
+     */
+    @BeforeEach
+    void setUpAuthentication() {
+        doThrow(new PlayerError.InvalidTokenException()).when(authenticationService).authenticateForRound(any(), any());
+        doReturn(new Player(PLAYER_ID, PLAYER_TOKEN, "Caller")).when(authenticationService).authenticateForRound(any(), eq(PLAYER_TOKEN));
+    }
     
     @AfterEach
     void tearDown() {
@@ -61,7 +80,7 @@ class RoundControllerTest {
         doNothing().when(roundService).submitProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
                         .content("{\"gaps\":[\"one\"]}")
-                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNoContent());
         verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, List.of("one"));
@@ -72,7 +91,7 @@ class RoundControllerTest {
         doThrow(new RoundError.NotFoundException(ROUND_ID)).when(roundService).submitProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
                         .content("{\"gaps\":[\"one\"]}")
-                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
         verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, List.of("one"));
@@ -82,7 +101,7 @@ class RoundControllerTest {
     void testSelectProposition_204() throws Exception {
         doNothing().when(roundService).selectProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions/{propositionId}", ROUND_ID, PROPOSITION_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNoContent());
         
         verify(roundService).selectProposition(ROUND_ID, PLAYER_ID, PROPOSITION_ID);
@@ -92,7 +111,7 @@ class RoundControllerTest {
     void testSelectProposition_404_round() throws Exception {
         doThrow(new RoundError.NotFoundException(ROUND_ID)).when(roundService).selectProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions/{propositionId}", ROUND_ID, PROPOSITION_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNotFound());
         verify(roundService).selectProposition(ROUND_ID, PLAYER_ID, PROPOSITION_ID);
     }
@@ -101,7 +120,7 @@ class RoundControllerTest {
     void testSelectProposition_404_player() throws Exception {
         doThrow(new GameError.NotFoundException(GAME_ID)).when(roundService).selectProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions/{propositionId}", ROUND_ID, PROPOSITION_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNotFound());
     }
     
@@ -110,7 +129,7 @@ class RoundControllerTest {
         doThrow(new PlayerError.NotFoundException(PLAYER_ID)).when(roundService).submitProposition(any(), any(), any());
         mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
                         .content("{\"gaps\":[\"one\"]}")
-                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isNotFound());
         verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, List.of("one"));
@@ -127,7 +146,7 @@ class RoundControllerTest {
         List<Proposition> propositions = round.getPropositions();
         when(roundService.getRoundReadyForSelections(any(), any())).thenReturn(round);
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().json(String.format("{\"roundId\":\"%s\",\"propositions\":" +
                                 "[{\"id\":\"%s\",\"gaps\":[\"prop 1\"],\"readOnly\":false},{\"id\":\"%s\"," +
@@ -148,8 +167,9 @@ class RoundControllerTest {
         round.addProposition(createProposition(PLAYER_ID, "prop 2", "prop 3"));
         List<Proposition> propositions = round.getPropositions();
         when(roundService.getRoundReadyForSelections(any(), any())).thenReturn(round);
+        doReturn(sphinx).when(authenticationService).authenticateForRound(ROUND_ID, sphinx.getToken());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
-                        .header(HEADER_PLAYER, sphinx.getId()))
+                        .header(HEADER_PLAYER, sphinx.getToken()))
                 .andExpect(status().isOk())
                 .andExpect(content().json(String.format("{\"roundId\":\"%s\",\"propositions\":" +
                                 "[{\"id\":\"%s\",\"gaps\":[\"prop 1\"],\"readOnly\":true},{\"id\":\"%s\"," +
@@ -163,7 +183,7 @@ class RoundControllerTest {
     void testGetAllPropositionForRound_404_round() throws Exception {
         doThrow(new RoundError.NotFoundException(ROUND_ID)).when(roundService).getRoundReadyForSelections(any(), any());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNotFound());
         verify(roundService).getRoundReadyForSelections(ROUND_ID, PLAYER_ID);
     }
@@ -172,7 +192,7 @@ class RoundControllerTest {
     void testGetAllPropositionForRound_404_player() throws Exception {
         doThrow(new PlayerError.NotFoundException(ROUND_ID)).when(roundService).getRoundReadyForSelections(any(), any());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNotFound());
         verify(roundService).getRoundReadyForSelections(ROUND_ID, PLAYER_ID);
     }
@@ -181,7 +201,7 @@ class RoundControllerTest {
     void testGetAllPropositionForRound_425() throws Exception {
         doThrow(new RoundError.IllegalStateException()).when(roundService).getRoundReadyForSelections(any(), any());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isTooEarly());
         verify(roundService).getRoundReadyForSelections(ROUND_ID, PLAYER_ID);
     }
@@ -219,7 +239,7 @@ class RoundControllerTest {
         when(game.getPlayerNameFromId(p2Id)).thenReturn(p2Name);
         
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/results", GAME_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().json(
                         "{\"ranking\":[{\"playerName\":\"player1\",\"points\":3},{\"playerName\":\"player2\",\"points\":1}]," +
@@ -232,7 +252,7 @@ class RoundControllerTest {
     void testFetchResults_404_game() throws Exception {
         doThrow(new GameError.NotFoundException(ROUND_ID)).when(roundService).getRoundClosedForSelections(any(), any());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/results", GAME_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isNotFound());
         verify(roundService).getRoundClosedForSelections(GAME_ID, PLAYER_ID);
     }
@@ -241,14 +261,94 @@ class RoundControllerTest {
     void testFetchResults_425() throws Exception {
         doThrow(new RoundError.IllegalStateException()).when(roundService).getRoundClosedForSelections(any(), any());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/results", GAME_ID)
-                        .header(HEADER_PLAYER, PLAYER_ID))
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isTooEarly());
         verify(roundService).getRoundClosedForSelections(GAME_ID, PLAYER_ID);
     }
     
+    @Test
+    void testSubmitProposition_403_invalidToken() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"one\"]}")
+                        .header(HEADER_PLAYER, OTHER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isForbidden());
+        verify(roundService, never()).submitProposition(any(), any(), any());
+    }
+
+    @Test
+    void testSelectProposition_403_publicIdIsNoToken() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions/{propositionId}", ROUND_ID, PROPOSITION_ID)
+                        .header(HEADER_PLAYER, PLAYER_ID))
+                .andExpect(status().isForbidden());
+        verify(roundService, never()).selectProposition(any(), any(), any());
+    }
+
+    @Test
+    void testSelectProposition_400_oldPlayerIdHeader() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions/{propositionId}", ROUND_ID, PROPOSITION_ID)
+                        .header("X-PLAYER-ID", PLAYER_ID))
+                .andExpect(status().isBadRequest());
+        verify(roundService, never()).selectProposition(any(), any(), any());
+    }
+
     private static String getExpectedDateInTheFuture(Duration duration) {
         enableFixedClocked();
         return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
                 .withZone(ZoneId.of("UTC")).format(getFixedClockInstant().plus(duration));
     }
+
+    //region input limits (maxLength / minItems from api/components/schemas/PropositionSubmissionDto.yaml)
+    @Test
+    void testSubmitProposition_204_gapAtLimit() throws Exception {
+        String gap = "a".repeat(42);
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"" + gap + "\"]}")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, List.of(gap));
+    }
+    
+    @Test
+    void testSubmitProposition_400_gapTooLong() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"ok\", \"" + "a".repeat(43) + "\"]}")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(roundService);
+    }
+    
+    @Test
+    void testSubmitProposition_400_noGaps() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[]}")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(roundService);
+    }
+    
+    @Test
+    void testSubmitProposition_400_nullGapReachesServiceUntrimmed() throws Exception {
+        doThrow(new PropositionError.InvalidException("a gap is null")).when(roundService).submitProposition(any(), any(), any());
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\" one \", null]}")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, Arrays.asList("one", null));
+    }
+    
+    @Test
+    void testSubmitProposition_400_invalidForPrompt() throws Exception {
+        doThrow(new PropositionError.InvalidException("expected 1 gaps but got 2")).when(roundService).submitProposition(any(), any(), any());
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"one\", \"two\"]}")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+    //endregion
 }

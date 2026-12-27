@@ -5,26 +5,57 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.ToString;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 
 /**
  * Model class with basic
- * information of the player
+ * information of the player.
+ *
+ * <p>A player has two identifiers: the public {@code id}, which every client of the game may see
+ * (lobby, host marking, sphinx of a round), and the secret {@code token}, which only the player's
+ * own client receives and which authenticates their requests. The token is left out of
+ * {@code toString} so that logging a player never leaks it.
  */
 @Data
 public class Player {
     @NotNull
     private String id;
+    @NotNull
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private String token;
     private String name;
     private boolean connected = true;
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private Instant disconnectedSince;
 
-    public Player(String id, String name) {
+    /**
+     * @param id    public player id, safe to show to the other players
+     * @param token secret token that authenticates the player's own requests
+     * @param name  display name
+     */
+    public Player(String id, String token, String name) {
         this.id = id;
+        this.token = token;
         this.name = name;
+    }
+
+    /**
+     * Whether the given token is this player's secret token. Compared in constant time, so the
+     * response time does not tell an attacker how much of a guessed token was right.
+     *
+     * @param candidate the token presented by a client, may be null
+     * @return true if it is this player's token
+     */
+    public boolean hasToken(String candidate) {
+        if (candidate == null || token == null) {
+            return false;
+        }
+        return MessageDigest.isEqual(token.getBytes(StandardCharsets.UTF_8), candidate.getBytes(StandardCharsets.UTF_8));
     }
 
     /**

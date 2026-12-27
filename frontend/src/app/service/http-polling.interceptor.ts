@@ -19,6 +19,9 @@ import { LoadingService } from "./loading.service";
  */
 export const SKIP_LOADING = new HttpContextToken<boolean>(() => false);
 
+/** Carries the player's secret token, which authenticates every request (see api/openapi.yaml). */
+export const PLAYER_TOKEN_HEADER = 'X-PLAYER-TOKEN';
+
 @Injectable()
 export class HttpPollingInterceptor implements HttpInterceptor {
   private activeRequests: number = 0;
@@ -29,7 +32,7 @@ export class HttpPollingInterceptor implements HttpInterceptor {
 
   intercept(request: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
 
-    const requestWithHeader = this.addPlayerIdToHeader(request);
+    const requestWithHeader = this.addPlayerTokenToHeader(request);
     const skipLoading = request.context.get(SKIP_LOADING);
 
     if (!skipLoading) {
@@ -68,9 +71,18 @@ export class HttpPollingInterceptor implements HttpInterceptor {
     throw response;
   }
 
-  private addPlayerIdToHeader(request: HttpRequest<unknown>): HttpRequest<unknown> {
+  /**
+   * Adds the current player's secret token, unless the request already carries one: leaving a
+   * previously remembered game sends that game's token, which must not be overwritten with the
+   * current one.
+   */
+  private addPlayerTokenToHeader(request: HttpRequest<unknown>): HttpRequest<unknown> {
+    const token = this.stateService.getPlayerToken();
+    if (request.headers.has(PLAYER_TOKEN_HEADER) || !token) {
+      return request;
+    }
     return request.clone({
-      headers: request.headers.set('X-PLAYER-ID', this.stateService.getPlayerId())
+      headers: request.headers.set(PLAYER_TOKEN_HEADER, token)
     });
   }
 }

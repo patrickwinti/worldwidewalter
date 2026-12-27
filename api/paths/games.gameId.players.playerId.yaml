@@ -2,12 +2,16 @@ delete:
   tags: [game-controller]
   operationId: leaveGame
   summary: Player leaves game gracefully
+  description: Players can only remove themselves - the token must belong to the player the path names.
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
     - $ref: '../components/parameters/PlayerIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
       description: Player left game
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '500':

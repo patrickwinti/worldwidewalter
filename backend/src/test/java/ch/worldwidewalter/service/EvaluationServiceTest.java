@@ -29,7 +29,7 @@ class EvaluationServiceTest {
                 createProposition(sphinxId, "blue")
         ));
         
-        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "Sphinx-Name"));
+        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "sphinx-token", "Sphinx-Name"));
         when(roundMock.isHasNonSphinxPropositionBeenSelected()).thenReturn(atLeastOneNoneSphinxPropositionHasBeenSelected);
         when(roundMock.getTempSphinxPoints()).thenReturn(tempSphinxPoints);
         
@@ -46,7 +46,7 @@ class EvaluationServiceTest {
         
         ));
         
-        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "Sphinx-Name"));
+        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "sphinx-token", "Sphinx-Name"));
         when(roundMock.isHasNonSphinxPropositionBeenSelected()).thenReturn(atLeastOneNoneSphinxPropositionHasBeenSelected);
         when(roundMock.getTempSphinxPoints()).thenReturn(tempSphinxPoints);
         
@@ -63,7 +63,7 @@ class EvaluationServiceTest {
         
         ));
         
-        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "Sphinx-Name"));
+        when(roundMock.getSphinx()).thenReturn(new Player(sphinxId, "sphinx-token", "Sphinx-Name"));
         when(roundMock.isHasNonSphinxPropositionBeenSelected()).thenReturn(atLeastOneNoneSphinxPropositionHasBeenSelected);
         when(roundMock.getTempSphinxPoints()).thenReturn(tempSphinxPoints);
         

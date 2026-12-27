@@ -16,7 +16,8 @@ info:
   description: >-
     Multiplayer party game: players answer a prompt and try to pass their answer off as the
     sphinx's. Games live in memory only and are cleaned up once idle. The calling player is
-    identified by the X-PLAYER-ID header rather than by a session.
+    identified by the secret X-PLAYER-TOKEN header rather than by a session; the public
+    player ids that the lobby and round payloads show are never accepted as proof of identity.
   version: v0
 
 servers:

@@ -25,6 +25,7 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
       'getLobby',
       'submitProposition',
       'getRoundStatus',
+      'markAbsentAfterDestruction',
       'getVersion'
     ]
   )
@@ -53,6 +54,8 @@ export function getStateServiceMock(): jasmine.SpyObj<StateService> {
       'getGameId',
       'setPlayerId',
       'getPlayerId',
+      'setPlayerToken',
+      'getPlayerToken',
       'setPlayerName',
       'getPlayerName',
       'setRound',
@@ -65,7 +68,8 @@ export function getAppConfigServiceMock(): jasmine.SpyObj<AppConfigService> {
   return jasmine.createSpyObj(
     'AppConfigService',
     [
-      'getBaseUrl'
+      'getBaseUrl',
+      'getWsUrl'
     ]
   )
 }

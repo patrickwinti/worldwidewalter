@@ -46,7 +46,7 @@ describe('TestComponent', () => {
     // arrange
     gameService.requestNewGame.and.returnValue(of({
       gameId: 'gameId',
-      host: {id: 'hostId', playerName: 'Host'}
+      host: {id: 'hostId', playerName: 'Host', token: 'host-secret'}
     } as GameCreatedDto));
     component.playerName = 'Host';
     TestBed.inject(LanguageService).followGame(Language.de);
@@ -57,11 +57,11 @@ describe('TestComponent', () => {
 
     // assert
     expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de);
-    expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host'});
+    expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host', token: 'host-secret'});
   }))
 
   describe('saved session', () => {
-    const saved = {gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'};
+    const saved = {gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-1', playerName: 'Anna'};
     const lobby = (over: Partial<LobbyDto>): LobbyDto =>
       ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
 

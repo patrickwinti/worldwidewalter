@@ -85,7 +85,7 @@ host + 3 joiners fits, host + 5 does not.
 
 ## Gotcha: shared cookies
 
-`gameId`, `playerId` and `playerName` are stored in **cookies**, which every tab in
+`gameId`, `playerId`, `playerToken` and `playerName` are stored in **cookies**, which every tab in
 the same Safari profile shares. Each tab keeps its own player in `StateService` (in
 memory), so during a session that is mostly harmless:
 

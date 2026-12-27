@@ -4,10 +4,12 @@ get:
   summary: Retrieves the points for each player in a round
   parameters:
     - $ref: '../components/parameters/RoundIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '200':
       $ref: '../components/responses/Results.yaml'
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       description: Round has not been found
     '405':

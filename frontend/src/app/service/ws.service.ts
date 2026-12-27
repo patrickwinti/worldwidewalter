@@ -20,6 +20,10 @@ export class WsService implements OnDestroy {
     this.client = new Client({
       brokerURL: this.appConfigService.getWsUrl(),
       reconnectDelay: 5000,
+      // Must match WebSocketConfig on the backend: the server pings every 10 s and drops a
+      // session it has not heard from for 3 x 5 s, which starts the player's disconnect grace.
+      heartbeatIncoming: 10000,
+      heartbeatOutgoing: 5000,
       onConnect: () => {
         this.client?.publish({
           destination: '/app/presence/register',

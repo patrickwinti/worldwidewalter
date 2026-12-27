@@ -181,6 +181,38 @@ class GameIntegrationTest {
     }
 
     @Test
+    void retriedSubmissionsAndSelectionsDoNotScoreTwice() {
+        var game = gameService.createGame("Host");
+        game.markStarted();
+        var gameId = game.getId();
+        var players = IntStream.range(1, 5)
+                .mapToObj(value -> gameService.enterGame(gameId, "p" + value))
+                .peek(player -> gameService.enterRound(gameId, player.getId()))
+                .toList();
+        String roundId = Objects.requireNonNull(game.getCurrentRound()).getId();
+        for (int i = 0; i < players.size(); i++) {
+            var gaps = List.of("answer " + i);
+            roundService.submitProposition(roundId, players.get(i).getId(), gaps);
+            // A retry after a lost response, also for the last one, which closed the phase.
+            roundService.submitProposition(roundId, players.get(i).getId(), gaps);
+        }
+        var round = roundService.getRoundReadyForSelections(roundId, players.get(0).getId());
+        assertEquals(players.size(), round.getPropositions().size());
+        var sphinxId = Objects.requireNonNull(round.getSphinx()).getId();
+        var sphinxPropositionId = round.findPropositionOf(sphinxId).orElseThrow().getId();
+        
+        players.stream().filter(player -> !round.isSphinx(player.getId())).forEach(player -> {
+            roundService.selectProposition(roundId, player.getId(), sphinxPropositionId);
+            roundService.selectProposition(roundId, player.getId(), sphinxPropositionId);
+        });
+        
+        var finished = roundService.getRoundClosedForSelections(roundId, players.get(0).getId());
+        players.stream().filter(player -> !round.isSphinx(player.getId()))
+                .forEach(player -> assertEquals(1, finished.getPointsAwarded().get(player.getId())));
+        assertNull(finished.getPointsAwarded().get(sphinxId));
+    }
+    
+    @Test
     void testRacingConditionAtEndOfRound() {
         var game = gameService.createGame("Host");
         game.markStarted();

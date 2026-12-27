@@ -15,6 +15,7 @@ import ch.worldwidewalter.mapper.RoundStatusMapper;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.service.GameService;
+import ch.worldwidewalter.websocket.PlayerSessionRegistry;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -36,9 +37,11 @@ import java.util.logging.Logger;
 public class GameController implements GameControllerApi {
     private final Logger logger = Logger.getLogger(GameController.class.getSimpleName());
     private final GameService gameService;
+    private final PlayerSessionRegistry sessionRegistry;
 
-    GameController(GameService gameService) {
+    GameController(GameService gameService, PlayerSessionRegistry sessionRegistry) {
         this.gameService = gameService;
+        this.sessionRegistry = sessionRegistry;
     }
 
     @Override
@@ -120,6 +123,14 @@ public class GameController implements GameControllerApi {
     public ResponseEntity<Void> markPlayerAbsent(String gameId, String playerId) {
         // Deliberately not a leave: the player keeps their seat and their points so they can
         // come back after a reload. The disconnect grace period stops them blocking the round.
+        // A player who still has a live WebSocket session (another tab, or the unloading tab's
+        // own socket that has not closed yet) is left to the session tracking: the socket's
+        // close event marks them disconnected once their last session is gone.
+        if (sessionRegistry.hasSession(gameId, playerId)) {
+            logger.log(Level.INFO, "ignored absence of player {0} in game {1}: live session remains",
+                    new Object[]{playerId, gameId});
+            return ResponseEntity.noContent().build();
+        }
         gameService.disconnectPlayer(gameId, playerId);
         logger.log(Level.INFO, "player {0} went absent in game {1}", new Object[]{playerId, gameId});
         return ResponseEntity.noContent().build();

@@ -5,7 +5,9 @@ post:
   description: >-
     Deliberately not a leave: the player keeps their seat and their points so they can come back
     after a reload. The disconnect grace period stops them blocking the round. Sent with the
-    Beacon API on page unload, so it takes no body and no player header.
+    Beacon API on page unload, so it takes no body and no player header. Ignored while the
+    player still has a live WebSocket session in the game; the session's close then marks
+    them disconnected.
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
     - $ref: '../components/parameters/PlayerIdPath.yaml'

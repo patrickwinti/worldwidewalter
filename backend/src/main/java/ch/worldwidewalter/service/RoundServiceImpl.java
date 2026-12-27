@@ -82,6 +82,18 @@ class RoundServiceImpl implements RoundService {
             if (round.getSphinx() == null) {
                 throw new RoundError.IllegalStateException();
             }
+            // Checked before the phase: a retry of the last proposition, which closed the phase,
+            // must still succeed.
+            var ownProposition = round.findPropositionOf(playerId);
+            if (ownProposition.isPresent()) {
+                if (ownProposition.get().hasSameGaps(gaps)) {
+                    return round;
+                }
+                throw new RoundError.ConflictException("Player has already submitted a different proposition");
+            }
+            if (!game.canAcceptPropositionsForRound(round)) {
+                throw new RoundError.ConflictException("Round no longer accepts propositions");
+            }
             round.getPropositions()
                     .stream()
                     .filter(proposition -> proposition.hasSameGaps(gaps))
@@ -106,16 +118,31 @@ class RoundServiceImpl implements RoundService {
         verifyPlayerIsActive(roundId, playerId);
         verifyPropositionExists(roundId, propositionId);
         entityService.editRound(roundId, (game, round) -> {
-            if (!round.isSphinx(playerId)) {
-                round.addSelection(playerId, propositionId);
-                var evaluation = evaluationService.evaluateSelection(round, propositionId, playerId);
-                evaluation.entrySet().removeIf(entry -> !game.hasActivePlayer(entry.getKey()));
-                game.addPoints(evaluation);
-                round.addPoints(evaluation);
-                return game;
-            } else {
+            if (round.isSphinx(playerId) || round.isOwnUniqueProposition(playerId, propositionId)) {
                 throw new RoundError.IllegalOperationException();
             }
+            // Checked before the phase: a retry of the last selection, which closed the round,
+            // must still succeed — and must not score a second time.
+            var previousSelection = round.findSelectionOf(playerId);
+            if (previousSelection.isPresent()) {
+                if (previousSelection.get().equals(propositionId)) {
+                    return game;
+                }
+                throw new RoundError.ConflictException("Player has already selected a different proposition");
+            }
+            if (!game.canAcceptSelectionForRound(round)) {
+                if (game.canAcceptPropositionsForRound(round)) {
+                    // Still collecting propositions: the selection phase is yet to come.
+                    throw new RoundError.IllegalStateException();
+                }
+                throw new RoundError.ConflictException("Round no longer accepts selections");
+            }
+            round.addSelection(playerId, propositionId);
+            var evaluation = evaluationService.evaluateSelection(round, propositionId, playerId);
+            evaluation.entrySet().removeIf(entry -> !game.hasActivePlayer(entry.getKey()));
+            game.addPoints(evaluation);
+            round.addPoints(evaluation);
+            return game;
         });
         notifyRoundChanged(roundId);
     }

@@ -29,6 +29,14 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      */
     static final long CLIENT_HEARTBEAT_MS = 5_000;
 
+    /**
+     * Origins that may open the WebSocket besides the app's own, which Spring always accepts (so
+     * the packaged app works on any host and port). The same list as {@code @CrossOrigin} on the
+     * controllers.
+     */
+    static final String[] ALLOWED_ORIGINS = {"http://localhost:4200", "http://worldwidewalter.ch",
+            "https://worldwidewalter.ch", "https://www.worldwidewalter.ch"};
+
     private TaskScheduler messageBrokerTaskScheduler;
 
     /**
@@ -46,7 +54,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*");
+                .setAllowedOrigins(ALLOWED_ORIGINS);
     }
 
     /**

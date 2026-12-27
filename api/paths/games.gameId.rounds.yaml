@@ -4,7 +4,7 @@ get:
   summary: Player requested current round
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '200':
       description: New round started
@@ -12,6 +12,8 @@ get:
         application/json:
           schema:
             $ref: '../components/schemas/RoundDto.yaml'
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '425':
@@ -24,12 +26,14 @@ put:
   summary: Player requested to enter round
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
       description: New round started, added to round or acknowledge as part of game
     '403':
-      description: Player cannot enter this round because it's either already running
+      description: >-
+        Player cannot enter this round because it's either already running, or the
+        X-PLAYER-TOKEN header does not belong to a player of this game
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '409':

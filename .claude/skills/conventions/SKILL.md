@@ -46,7 +46,7 @@ never touches a repository, a model never reaches out to a service.
 - **No router for game flow.** The `GameState` enum in `StateService` decides which
   container is rendered; `InitializationState` does the same inside the welcome /
   join / lobby flow. Do not add routes for game screens.
-- **`StateService` is the single source of truth** for player id, game id, player
+- **`StateService` is the single source of truth** for player id, player token, game id, player
   name and current state. Components read it, they do not keep their own copy.
 - **HTTP goes through `GameService`** (the facade), never through the generated
   `@api` services directly, and never through a bare `HttpClient`.

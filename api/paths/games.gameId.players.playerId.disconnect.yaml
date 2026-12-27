@@ -5,14 +5,26 @@ post:
   description: >-
     Deliberately not a leave: the player keeps their seat and their points so they can come back
     after a reload. The disconnect grace period stops them blocking the round. Sent with the
-    Beacon API on page unload, so it takes no body and no player header. Ignored while the
-    player still has a live WebSocket session in the game; the session's close then marks
-    them disconnected.
+    Beacon API on page unload, which cannot set headers: the player's secret token travels as
+    the plain-text body instead of in X-PLAYER-TOKEN, and must belong to the player the path
+    names. Ignored while the player still has a live WebSocket session in the game; the
+    session's close then marks them disconnected.
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
     - $ref: '../components/parameters/PlayerIdPath.yaml'
+  requestBody:
+    required: true
+    content:
+      text/plain:
+        schema:
+          type: string
+          description: The calling player's secret token (PlayerCredentialsDto.token).
   responses:
     '204':
       description: Player marked as absent
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

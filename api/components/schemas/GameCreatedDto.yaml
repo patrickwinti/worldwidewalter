@@ -1,6 +1,7 @@
 title: GameCreatedDto
 description: >-
   The freshly created game: its id, and the host player, who is registered as the first player.
+  Only the creator receives this, so the host's credentials (with the secret token) are safe here.
 type: object
 required:
   - gameId
@@ -10,4 +11,4 @@ properties:
     type: string
     description: Id of the new game. Also usable as the ?gameId= URL parameter for direct joining.
   host:
-    $ref: './PlayerDto.yaml'
+    $ref: './PlayerCredentialsDto.yaml'

@@ -2,6 +2,7 @@ package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
+import ch.worldwidewalter.model.Prompt;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.RoundTransaction;
 import org.junit.jupiter.api.AfterEach;
@@ -43,7 +44,7 @@ class RoundServiceTest {
     
     @Test
     void addPropositionThatAlreadyExists() {
-        var game = mockRoundInRepository();
+        var game = mockRoundInRepository(TWO_WALTER_PROMPT);
         var players = List.of(createPlayer(), createPlayer(), createPlayer());
         when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
         players.forEach(player -> {
@@ -65,7 +66,7 @@ class RoundServiceTest {
     @Test
     void submitProposition_identicalResubmissionIsIdempotent() {
         enableFixedClocked();
-        var game = mockRoundInRepository();
+        var game = mockRoundInRepository(TWO_WALTER_PROMPT);
         var round = Objects.requireNonNull(game.getCurrentRound());
         var players = registerActivePlayers(game, 3);
         
@@ -425,7 +426,7 @@ class RoundServiceTest {
     
     @Test
     void selectProposition_isSphinx() {
-        var game = mockRoundInRepository();
+        var game = mockRoundInRepository(TWO_WALTER_PROMPT);
         var players = List.of(createPlayer(), createPlayer(), createPlayer());
         when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
         players.forEach(player -> {
@@ -442,7 +443,7 @@ class RoundServiceTest {
     
     @Test
     void selectProposition_notExistingProposition() {
-        var game = mockRoundInRepository();
+        var game = mockRoundInRepository(TWO_WALTER_PROMPT);
         var players = List.of(createPlayer(), createPlayer(), createPlayer());
         when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
         players.forEach(player -> {
@@ -589,8 +590,13 @@ class RoundServiceTest {
     }
     
     private Game mockRoundInRepository() {
+        return mockRoundInRepository(createRound().getPrompt());
+    }
+    
+    /** The prompt decides how many gaps a submission must have; see RoundServiceImpl#submitProposition. */
+    private Game mockRoundInRepository(Prompt prompt) {
         var game = createGame(GAME_ID);
-        var round = createRound();
+        var round = createRound(prompt);
         var sphinx = createPlayer();
         game.addRound(round);
         game.moveToActivePlayers(sphinx);
@@ -603,5 +609,68 @@ class RoundServiceTest {
         when(entityService.getGameForRound(round.getId())).thenReturn(game);
         return game;
     }
+
+    //region gaps must fit the prompt
+    @Test
+    void submitProposition_tooManyGaps() {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, List.of("a", "b", "c")));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
     
+    @Test
+    void submitProposition_tooFewGaps() {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, List.of("a")));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
+    
+    @Test
+    void submitProposition_allGapsBlank() {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, List.of("", "  ")));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
+    
+    @Test
+    void submitProposition_nullGap() {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, Arrays.asList("a", null)));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
+    
+    @Test
+    void submitProposition_oneBlankGapIsAccepted() {
+        // The frontend lets a player send as soon as one walter is filled.
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        roundService.submitProposition(round.id(), playerId, List.of("Wasser", ""));
+        assertEquals(1, round.round().getPropositions().size());
+    }
+    
+    private record ActiveRound(Round round, List<Player> players) {
+        String id() {
+            return round.getId();
+        }
+    }
+    
+    private ActiveRound roundWithActivePlayers() {
+        var game = mockRoundInRepository(TWO_WALTER_PROMPT);
+        var players = List.of(createPlayer(), createPlayer(), createPlayer());
+        when(entityService.isPlayerActiveInRound(any(), any())).thenReturn(true);
+        players.forEach(player -> {
+            game.registerPlayer(player);
+            game.moveToActivePlayers(player);
+        });
+        return new ActiveRound(Objects.requireNonNull(game.getCurrentRound()), players);
+    }
+    //endregion
 }

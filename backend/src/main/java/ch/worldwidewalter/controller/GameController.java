@@ -4,7 +4,7 @@ import ch.worldwidewalter.api.GameControllerApi;
 import ch.worldwidewalter.dto.GameCreatedDto;
 import ch.worldwidewalter.dto.GameCreationRequestDto;
 import ch.worldwidewalter.dto.LobbyDto;
-import ch.worldwidewalter.dto.PlayerDto;
+import ch.worldwidewalter.dto.PlayerCredentialsDto;
 import ch.worldwidewalter.dto.PlayerJoinRequestDto;
 import ch.worldwidewalter.dto.ResultDto;
 import ch.worldwidewalter.dto.RoundDto;
@@ -17,6 +17,7 @@ import ch.worldwidewalter.mapper.RoundStatusMapper;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.service.GameService;
+import ch.worldwidewalter.service.PlayerAuthenticationService;
 import ch.worldwidewalter.websocket.PlayerSessionRegistry;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
@@ -32,6 +33,11 @@ import java.util.logging.Logger;
  * <p>Implements {@link GameControllerApi}, which is generated from {@code api/openapi.yaml}:
  * paths, status codes and payload types come from the contract, so a controller that drifts
  * from it no longer compiles.
+ *
+ * <p>The caller is identified by the secret {@code X-PLAYER-TOKEN} header, which is turned into
+ * the player's public id by {@link PlayerAuthenticationService} before anything else happens. The
+ * services, the logs and every payload only ever see the public id; the token is handed out
+ * solely in the creator's, joiner's or rejoiner's own response.
  **/
 @RestController
 @Validated
@@ -40,10 +46,13 @@ public class GameController implements GameControllerApi {
     private final Logger logger = Logger.getLogger(GameController.class.getSimpleName());
     private final GameService gameService;
     private final PlayerSessionRegistry sessionRegistry;
+    private final PlayerAuthenticationService authenticationService;
 
-    GameController(GameService gameService, PlayerSessionRegistry sessionRegistry) {
+    GameController(GameService gameService, PlayerSessionRegistry sessionRegistry,
+                   PlayerAuthenticationService authenticationService) {
         this.gameService = gameService;
         this.sessionRegistry = sessionRegistry;
+        this.authenticationService = authenticationService;
     }
 
     @Override
@@ -52,25 +61,28 @@ public class GameController implements GameControllerApi {
                 LanguageMapper.toModel(requestDto.getLanguage()));
         Player host = newGame.getHost().orElseThrow();
         logger.log(Level.INFO, "created game {0} with host {1}", new Object[]{newGame.getId(), host.getId()});
-        return ResponseEntity.ok(new GameCreatedDto(newGame.getId(), new PlayerDto(host.getId(), host.getName())));
+        return ResponseEntity.ok(new GameCreatedDto(newGame.getId(), credentials(host)));
     }
 
     @Override
-    public ResponseEntity<Void> startGame(String gameId, String playerId) {
+    public ResponseEntity<Void> startGame(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         gameService.startGame(gameId, playerId);
         logger.log(Level.INFO, "game {0} started by {1}", new Object[]{gameId, playerId});
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> endGame(String gameId, String playerId) {
+    public ResponseEntity<Void> endGame(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         gameService.endGame(gameId, playerId);
         logger.log(Level.INFO, "game {0} ended by {1}", new Object[]{gameId, playerId});
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> restartGame(String gameId, String playerId) {
+    public ResponseEntity<Void> restartGame(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         gameService.restartGame(gameId, playerId);
         logger.log(Level.INFO, "game {0} restarted by {1}", new Object[]{gameId, playerId});
         return ResponseEntity.noContent().build();
@@ -88,16 +100,17 @@ public class GameController implements GameControllerApi {
 
     //region Game-Player endpoints
     @Override
-    public ResponseEntity<PlayerDto> enterGame(String gameId, PlayerJoinRequestDto playerDto) {
+    public ResponseEntity<PlayerCredentialsDto> enterGame(String gameId, PlayerJoinRequestDto playerDto) {
         Player player = gameService.enterGame(gameId, playerDto.getPlayerName().trim());
         logger.log(Level.INFO, () -> String.format("%s entered game %s", player, gameId));
-        return ResponseEntity.ok(new PlayerDto(player.getId(), player.getName()));
+        return ResponseEntity.ok(credentials(player));
     }
 
     @Override
-    public ResponseEntity<Void> leaveGame(String gameId, String playerId) {
+    public ResponseEntity<Void> leaveGame(String gameId, String playerId, String playerToken) {
+        authenticationService.authenticateAs(gameId, playerId, playerToken);
         gameService.leaveGame(gameId, playerId);
-        logger.log(Level.INFO, "left game successfully");
+        logger.log(Level.INFO, "player {0} left game {1}", new Object[]{playerId, gameId});
         return ResponseEntity.noContent().build();
     }
 
@@ -109,21 +122,25 @@ public class GameController implements GameControllerApi {
     }
 
     @Override
-    public ResponseEntity<RoundDto> getRound(String gameId, String playerId) {
+    public ResponseEntity<RoundDto> getRound(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         var round = gameService.getRoundOpenForPropositions(gameId, playerId);
         logger.log(Level.INFO, "get current round {0}", round);
         return ResponseEntity.ok(RoundMapper.toDto(round, playerId));
     }
 
     @Override
-    public ResponseEntity<Void> enterRound(String gameId, String playerId) {
+    public ResponseEntity<Void> enterRound(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         gameService.enterRound(gameId, playerId);
         logger.log(Level.INFO, "{0} will participate next round", playerId);
         return ResponseEntity.noContent().build();
     }
 
     @Override
-    public ResponseEntity<Void> markPlayerAbsent(String gameId, String playerId) {
+    public ResponseEntity<Void> markPlayerAbsent(String gameId, String playerId, String playerToken) {
+        // The Beacon API cannot set headers, so the token arrives as the plain-text body.
+        authenticationService.authenticateAs(gameId, playerId, playerToken == null ? null : playerToken.trim());
         // Deliberately not a leave: the player keeps their seat and their points so they can
         // come back after a reload. The disconnect grace period stops them blocking the round.
         // A player who still has a live WebSocket session (another tab, or the unloading tab's
@@ -140,9 +157,17 @@ public class GameController implements GameControllerApi {
     }
 
     @Override
-    public ResponseEntity<PlayerDto> rejoinGame(String gameId, String playerId) {
+    public ResponseEntity<PlayerCredentialsDto> rejoinGame(String gameId, String playerId, String playerToken) {
+        authenticationService.authenticateAs(gameId, playerId, playerToken);
         Player player = gameService.rejoinGame(gameId, playerId);
         logger.log(Level.INFO, "Player {0} rejoined game {1}", new Object[]{playerId, gameId});
-        return ResponseEntity.ok(new PlayerDto(player.getId(), player.getName()));
+        return ResponseEntity.ok(credentials(player));
+    }
+
+    /**
+     * The player's own view of themselves, token included. Only ever returned to that player.
+     */
+    private static PlayerCredentialsDto credentials(Player player) {
+        return new PlayerCredentialsDto(player.getId(), player.getName(), player.getToken());
     }
 }

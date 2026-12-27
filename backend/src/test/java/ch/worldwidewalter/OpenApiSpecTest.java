@@ -20,6 +20,8 @@ import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -37,7 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * <ul>
  *   <li>{@code openapi.json} at the repo root &mdash; the single-file bundle of that tree,
  *       committed for Swagger UI and other tools &mdash; is still up to date;</li>
- *   <li>the application actually serves the operations the contract declares, and no others.</li>
+ *   <li>the application actually serves the operations the contract declares, and no others;</li>
+ *   <li>the input length limit in the contract matches {@code MAX_INPUT_LENGTH} in the frontend.</li>
  * </ul>
  *
  * <p>Regenerate the bundle with:
@@ -54,6 +57,9 @@ class OpenApiSpecTest {
     private static final String GENERATE_PROPERTY = "openapi.generate";
     /** Where the openapi-generator-maven-plugin resolves api/openapi.yaml into one file. */
     private static final String BUNDLE_PATH = "target/openapi-bundle/" + SPEC_FILE_NAME;
+    private static final String FRONTEND_SETTINGS = "frontend/src/app/shared/settings.ts";
+    private static final Pattern MAX_INPUT_LENGTH =
+            Pattern.compile("export\\s+const\\s+MAX_INPUT_LENGTH\\s*=\\s*(\\d+)");
 
     @Autowired
     private MockMvc mvc;
@@ -96,6 +102,32 @@ class OpenApiSpecTest {
 
         assertEquals(contract, served,
                 "The operations the application serves have drifted from api/openapi.yaml.");
+    }
+
+    /**
+     * The 42-character input limit exists twice: as {@code maxLength} in the contract, which the
+     * backend enforces through Bean Validation on the generated DTOs, and as
+     * {@code MAX_INPUT_LENGTH} in the frontend, which sizes the input fields. The generated
+     * TypeScript client carries no constraints, so nothing else notices when the two disagree
+     * and players start getting 400s for text the UI let them type.
+     */
+    @Test
+    void inputLimitsMatchTheFrontend() throws Exception {
+        Path settings = repoRoot().resolve(FRONTEND_SETTINGS);
+        Matcher matcher = MAX_INPUT_LENGTH.matcher(Files.readString(settings, StandardCharsets.UTF_8));
+        assertTrue(matcher.find(), "MAX_INPUT_LENGTH not found in " + settings);
+        int frontendLimit = Integer.parseInt(matcher.group(1));
+
+        JsonNode schemas = new ObjectMapper()
+                .readTree(Files.readString(Path.of(BUNDLE_PATH).toAbsolutePath(), StandardCharsets.UTF_8))
+                .path("components").path("schemas");
+        Map<String, JsonNode> limits = Map.of(
+                "PlayerJoinRequestDto.playerName",
+                schemas.path("PlayerJoinRequestDto").path("properties").path("playerName").path("maxLength"),
+                "PropositionSubmissionDto.gaps[]",
+                schemas.path("PropositionSubmissionDto").path("properties").path("gaps").path("items").path("maxLength"));
+        limits.forEach((field, maxLength) -> assertEquals(frontendLimit, maxLength.asInt(-1),
+                field + " maxLength in api/ must equal MAX_INPUT_LENGTH in " + FRONTEND_SETTINGS));
     }
 
     /** "POST /api/games" for every operation of an OpenAPI document, sorted. */

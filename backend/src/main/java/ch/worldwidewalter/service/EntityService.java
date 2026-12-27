@@ -1,10 +1,13 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.GameTransaction;
 import ch.worldwidewalter.utils.RoundTransaction;
 import jakarta.validation.constraints.NotNull;
+
+import java.util.Optional;
 
 /**
  * Game repository with protected access to game instances
@@ -65,6 +68,29 @@ public interface EntityService {
      */
     boolean isPlayerRegisteredInGameOfRound(@NotNull String roundId, @NotNull String playerId) throws RoundError.NotFoundException;
     
+    /**
+     * Finds the player of the given game that owns the secret token. Read under the same lock as
+     * the edits, so it never sees a half-changed player list, and without touching the game's
+     * last edit: an authenticated poll alone must not keep an abandoned game alive.
+     *
+     * @param gameId game identifier
+     * @param token  secret player token presented by a client, may be null
+     * @return the owning player, or empty if no player of the game has that token
+     * @throws GameError.NotFoundException if game does not exist
+     */
+    Optional<Player> findPlayerByToken(@NotNull String gameId, String token) throws GameError.NotFoundException;
+
+    /**
+     * Finds the player owning the secret token in the game that the given round belongs to.
+     * Same locking and last-edit semantics as {@link #findPlayerByToken(String, String)}.
+     *
+     * @param roundId round identifier
+     * @param token   secret player token presented by a client, may be null
+     * @return the owning player, or empty if no player of the game has that token
+     * @throws RoundError.NotFoundException if no round is found matching the ID
+     */
+    Optional<Player> findPlayerByTokenInGameOfRound(@NotNull String roundId, String token) throws RoundError.NotFoundException;
+
     /**
      * Edits round with given round ID
      *

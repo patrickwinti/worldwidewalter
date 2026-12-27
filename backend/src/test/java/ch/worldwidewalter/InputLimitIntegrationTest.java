@@ -1,0 +1,121 @@
+package ch.worldwidewalter;
+
+import ch.worldwidewalter.model.Language;
+import ch.worldwidewalter.model.Player;
+import ch.worldwidewalter.model.Round;
+import ch.worldwidewalter.service.GameService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.web.WebAppConfiguration;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Sends over-long, blank and mis-shaped input through the real HTTP stack and the real services,
+ * without mocks: the limits come from {@code api/} (Bean Validation on the generated DTOs) and
+ * from {@code RoundService} (gap count against the prompt), and must end in a 400 before
+ * anything reaches the game state other players see.
+ */
+@SpringBootTest
+@ActiveProfiles("test")
+@AutoConfigureMockMvc
+@WebAppConfiguration
+class InputLimitIntegrationTest {
+    private static final String HEADER_PLAYER = "X-PLAYER-TOKEN";
+    private static final int LIMIT = 42;
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private GameService gameService;
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void createGame_rejectsOverlongAndBlankNames() throws Exception {
+        createGame("x".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
+        createGame("x".repeat(100_000)).andExpect(status().isBadRequest());
+        createGame("   ").andExpect(status().isBadRequest());
+        createGame("x".repeat(LIMIT)).andExpect(status().isOk());
+    }
+
+    @Test
+    void joinGame_rejectsOverlongAndBlankNames_andKeepsTheLobbyClean() throws Exception {
+        String gameId = gameService.createGame("Host", Language.EN).getId();
+
+        join(gameId, "y".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
+        join(gameId, "").andExpect(status().isBadRequest());
+        join(gameId, "Maria").andExpect(status().isOk());
+
+        assertEquals(List.of("Host", "Maria"),
+                gameService.getGame(gameId).getAllPlayers().map(p -> p.getName()).sorted().toList());
+    }
+
+    @Test
+    void submitProposition_rejectsInputThatDoesNotFitThePrompt() throws Exception {
+        String gameId = gameService.createGame("Host", Language.EN).getId();
+        gameService.getGame(gameId).markStarted(); // bypass the lobby, as GameIntegrationTest does
+        List<Player> players = IntStream.range(0, 4)
+                .mapToObj(i -> gameService.enterGame(gameId, "p" + i))
+                .peek(player -> gameService.enterRound(gameId, player.getId()))
+                .toList();
+        Round round = Objects.requireNonNull(gameService.getGame(gameId).getCurrentRound());
+        int walters = round.getPrompt().getWalters().size();
+        // The request authenticates with the player's secret token, not their public id.
+        String player = players.stream()
+                .filter(p -> !round.isSphinx(p.getId()))
+                .map(Player::getToken)
+                .findFirst()
+                .orElseThrow();
+
+        List<String> tooMany = new ArrayList<>(Collections.nCopies(walters, "a"));
+        tooMany.add("smuggled");
+        submit(round.getId(), player, tooMany).andExpect(status().isBadRequest());
+        submit(round.getId(), player, Collections.nCopies(walters + 50, "a")).andExpect(status().isBadRequest());
+        submit(round.getId(), player, Collections.nCopies(walters, "z".repeat(LIMIT + 1)))
+                .andExpect(status().isBadRequest());
+        submit(round.getId(), player, Collections.nCopies(walters, " ")).andExpect(status().isBadRequest());
+        submit(round.getId(), player, List.of()).andExpect(status().isBadRequest());
+        assertTrue(gameService.getGame(gameId).getCurrentRound().getPropositions().isEmpty(),
+                "a rejected proposition must not reach the round");
+
+        submit(round.getId(), player, Collections.nCopies(walters, "z".repeat(LIMIT)))
+                .andExpect(status().isNoContent());
+        assertEquals(1, gameService.getGame(gameId).getCurrentRound().getPropositions().size());
+    }
+
+    private ResultActions createGame(String name) throws Exception {
+        return mvc.perform(post("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("playerName", name, "language", "de"))));
+    }
+
+    private ResultActions join(String gameId, String name) throws Exception {
+        return mvc.perform(post("/api/games/{gameId}/players", gameId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("playerName", name))));
+    }
+
+    private ResultActions submit(String roundId, String playerToken, List<String> gaps) throws Exception {
+        return mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
+                .header(HEADER_PLAYER, playerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("gaps", gaps))));
+    }
+}

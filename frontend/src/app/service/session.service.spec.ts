@@ -7,7 +7,7 @@ import { LanguageService } from "./language.service";
 import { StateService } from "./state.service";
 import { CookieService } from "./cookie.service";
 import { WsService } from "./ws.service";
-import { LobbyDto, PlayerDto } from "@api";
+import { LobbyDto, PlayerCredentialsDto } from "@api";
 import { GameState } from "../model/game-state";
 import { Language } from "../model/language";
 
@@ -43,23 +43,32 @@ describe('SessionService', () => {
     stateService = TestBed.inject(StateService);
   });
 
-  const player = (id: string): PlayerDto => ({id, playerName: 'Anna'});
+  const player = (id: string): PlayerCredentialsDto => ({id, playerName: 'Anna', token: 'secret-' + id});
 
-  it('start remembers the player and connects the websocket', () => {
+  it('start remembers the player and connects the websocket with the secret token', () => {
     service.start('ABCD', player('p1'));
 
-    expect(service.getSavedSession()).toEqual({gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'});
+    expect(service.getSavedSession())
+      .toEqual({gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'});
     expect(stateService.getGameId()).toBe('ABCD');
     expect(stateService.getPlayerId()).toBe('p1');
-    expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'p1');
+    expect(stateService.getPlayerToken()).toBe('secret-p1');
+    expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'secret-p1');
     expect(gameService.leaveGame).not.toHaveBeenCalled();
   });
 
-  it('start leaves a different game remembered before', () => {
+  it('does not offer a remembered game without a token, which could not be rejoined', () => {
+    cookies.set('gameId', 'ABCD');
+    cookies.set('playerId', 'p1');
+
+    expect(service.getSavedSession()).toBeNull();
+  });
+
+  it('start leaves a different game remembered before, with that game\'s token', () => {
     service.start('ABCD', player('p1'));
     service.start('WXYZ', player('p2'));
 
-    expect(gameService.leaveGame).toHaveBeenCalledOnceWith('p1', 'ABCD');
+    expect(gameService.leaveGame).toHaveBeenCalledOnceWith('p1', 'ABCD', 'secret-p1');
     expect(service.getSavedSession()?.gameId).toBe('WXYZ');
   });
 
@@ -78,9 +87,11 @@ describe('SessionService', () => {
     service.leave();
     tick();
 
-    expect(gameService.leaveGame).toHaveBeenCalledOnceWith('p1', 'ABCD');
+    expect(gameService.leaveGame).toHaveBeenCalledOnceWith('p1', 'ABCD', 'secret-p1');
     expect(service.getSavedSession()).toBeNull();
+    expect(cookies.has('playerToken')).toBeFalse();
     expect(stateService.getGameId()).toBe('');
+    expect(stateService.getPlayerToken()).toBe('');
     expect(wsService.disconnect).toHaveBeenCalled();
     expect(stateService.isInitializing()).toBeTrue();
   }));
@@ -101,29 +112,33 @@ describe('SessionService', () => {
     gameService.getLobby.and.returnValue(of(lobby({started: true, language: Language.de})));
     const languageService = TestBed.inject(LanguageService);
 
-    await service.resume({gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'});
+    await service.resume({gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'});
     expect(languageService.language()).toBe(Language.de);
 
     await service.leave();
     expect(languageService.language()).toBe(Language.en);
   });
 
-  it('resume reports whether the game has started', async () => {
+  it('resume rejoins with the remembered token and reports whether the game has started', async () => {
     gameService.rejoinGame.and.returnValue(of(player('p1')));
     gameService.getLobby.and.returnValue(of(lobby({started: true})));
 
-    const started = await service.resume({gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'});
+    const started = await service.resume({gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'});
 
     expect(started).toBeTrue();
-    expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'p1');
+    expect(gameService.rejoinGame).toHaveBeenCalledOnceWith('ABCD', 'p1', 'secret-p1');
+    expect(stateService.getPlayerToken()).toBe('secret-p1');
+    expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'secret-p1');
   });
 
   it('resume forgets the session if the player is gone', async () => {
     cookies.set('gameId', 'ABCD');
     cookies.set('playerId', 'p1');
+    cookies.set('playerToken', 'secret-p1');
     gameService.rejoinGame.and.returnValue(throwError(() => new Error('not found')));
 
-    await expectAsync(service.resume({gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'})).toBeRejected();
+    await expectAsync(service.resume({gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'}))
+      .toBeRejected();
     expect(service.getSavedSession()).toBeNull();
   });
 });

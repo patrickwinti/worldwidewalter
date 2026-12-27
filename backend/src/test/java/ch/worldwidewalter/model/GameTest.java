@@ -16,6 +16,33 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class GameTest {
+    @Test
+    void findPlayerByTokenFindsOnlyTheOwner() {
+        var game = createGame();
+        var anna = registerPlayer(game);
+        var bert = registerPlayer(game);
+
+        assertEquals(anna, game.findPlayerByToken(anna.getToken()).orElseThrow());
+        assertEquals(bert, game.findPlayerByToken(bert.getToken()).orElseThrow());
+        // the public id is no token
+        assertTrue(game.findPlayerByToken(anna.getId()).isEmpty());
+        assertTrue(game.findPlayerByToken(null).isEmpty());
+        assertTrue(game.findPlayerByToken("").isEmpty());
+    }
+
+    @Test
+    void playerHasTokenComparesExactly() {
+        var player = new Player("id", "secret", "Anna");
+
+        assertTrue(player.hasToken("secret"));
+        assertFalse(player.hasToken("secre"));
+        assertFalse(player.hasToken("secret "));
+        assertFalse(player.hasToken("id"));
+        assertFalse(player.hasToken(null));
+        assertFalse(new Player("id", null, "Anna").hasToken(null));
+        assertFalse(player.toString().contains("secret"));
+    }
+
     @AfterEach
     void tearDown() {
         disableFixedClocked();

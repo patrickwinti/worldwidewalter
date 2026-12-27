@@ -8,7 +8,10 @@ import { GameState } from "../model/game-state";
 export class StateService {
   private gameState = new BehaviorSubject<GameState>(GameState.INITIALIZATION);
   private gameId: string = '';
+  /** Public id: the one the lobby and round payloads show, used to recognise oneself. */
   private playerId: string = '';
+  /** Secret token: proves who this client is; never shown, only sent to the backend. */
+  private playerToken: string = '';
   private playerName: string = '';
   private prompt: string = '';
 
@@ -26,6 +29,14 @@ export class StateService {
 
   setPlayerId(value: string) {
     this.playerId = value;
+  }
+
+  getPlayerToken(): string {
+    return this.playerToken ?? '';
+  }
+
+  setPlayerToken(value: string) {
+    this.playerToken = value;
   }
 
   getCurrentState(): GameState {

@@ -11,6 +11,8 @@ import java.util.UUID;
 public class TestHelper {
     public static final String WALTER_MARKER = "<<walter>>";
     private static final Prompt PROMPT = new Prompt("I am " + WALTER_MARKER, Collections.singletonList("WALTER"));
+    /** A prompt with two walters, for tests that submit two gaps. */
+    public static final Prompt TWO_WALTER_PROMPT = new Prompt(WALTER_MARKER + " und " + WALTER_MARKER, List.of("WALTER", "WALTER"));
     public static final Duration DEFAULT_PROPOSITION_DURATION = Duration.of(5, ChronoUnit.MINUTES);
     public static final Duration DEFAULT_PROPOSITION_END_DURATION = Duration.of(1, ChronoUnit.MINUTES);
     public static final Duration DEFAULT_SUBMISSION_DURATION = Duration.of(1, ChronoUnit.MINUTES);
@@ -27,11 +29,11 @@ public class TestHelper {
     }
     
     public static Player createPlayer() {
-        return new Player(getId(), "Chris");
+        return new Player(getId(), getToken(), "Chris");
     }
     
     public static Player createPlayer(String playerName) {
-        return new Player(getId(), playerName);
+        return new Player(getId(), getToken(), playerName);
     }
     
     public static Player getRandomPlayer(Game game) {
@@ -72,6 +74,11 @@ public class TestHelper {
         return createRound(DEFAULT_PROPOSITION_DURATION);
     }
     
+    public static Round createRound(Prompt prompt) {
+        return new Round(getId(), prompt, DEFAULT_PROPOSITION_DURATION, DEFAULT_PROPOSITION_END_DURATION,
+                DEFAULT_SUBMISSION_DURATION, DEFAULT_CONTINUE_WAIT_DURATION);
+    }
+    
     public static Game createGame() {
         return createGame(UUID.randomUUID().toString());
     }
@@ -86,6 +93,10 @@ public class TestHelper {
     
     private static String getId() {
         return UUID.randomUUID().toString();
+    }
+
+    private static String getToken() {
+        return "token-" + UUID.randomUUID();
     }
     
 }

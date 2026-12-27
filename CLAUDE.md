@@ -198,8 +198,19 @@ ch.worldwidewalter/
 - `LobbyMaintenanceService` runs every `lobby.host-check.interval` and, for lobbies only,
   reassigns the host if the current one is gone and re-broadcasts the lobby when presence changed
   (presence expiry produces no request or WS event of its own).
-- Player identity is passed via the `X-PLAYER-ID` request header (the frontend interceptor adds
-  it to every request).
+- **Player identity** has two halves. The **public player id** (`PlayerDto.id`) is safe to
+  broadcast: the lobby, the host marking, the sphinx of a round and the `{playerId}` path segments
+  use it. The **secret player token** (32 `SecureRandom` bytes, URL-safe Base64, from
+  `RandomProvider.getPlayerToken`) is handed out only in the owner's own `PlayerCredentialsDto`
+  (create, join, rejoin) and authenticates every request: the `X-PLAYER-TOKEN` header (the
+  frontend interceptor adds it), the text/plain body of the disconnect beacon, and the
+  `playerToken` header of `/app/presence/register` over STOMP.
+- Controllers resolve the token to the player first (`PlayerAuthenticationService`, lookup via
+  `EntityService` under the game lock, constant-time compare in `Player.hasToken`) and pass only
+  the public id on — services, logs and payloads never see the token (`Player.toString` excludes
+  it). An unknown token, or one that belongs to another player than the `{playerId}` in the path,
+  is answered with **403** (`PlayerError.InvalidTokenException`); a player may only leave, rejoin
+  or mark absent themselves.
 - `EvaluationService` computes points after each selection: selecting the sphinx's proposition
   scores the selector; the sphinx scores only if some non-sphinx proposition was also selected;
   the sole submitter of a chosen non-sphinx proposition scores; the sphinx may not select, and a
@@ -217,10 +228,12 @@ ch.worldwidewalter/
   minimum-player check.
 - Disconnect is detected two ways: the STOMP `SessionDisconnectEvent`
   (`WebSocketEventListener` → `PlayerSessionRegistry`) and a Beacon `POST
-  /games/{id}/players/{playerId}/disconnect` on page unload. A (re)connecting socket registers via
-  `/app/presence/register` and clears the grace timer. `PlayerSessionRegistry` tracks live
-  sessions per player: a socket close only disconnects the player when it was their last session
-  for the game, and the Beacon is ignored while any session is still live.
+  /games/{id}/players/{playerId}/disconnect` (token as body) on `pagehide`. A (re)connecting
+  socket registers via `/app/presence/register` with its token and clears the grace timer; a
+  registration with an unknown token is ignored. `PlayerSessionRegistry` tracks live sessions per
+  player (keyed on the public id the token resolved to): a socket close only disconnects the
+  player when it was their last session for the game, and the Beacon is ignored while any
+  session is still live.
 - Leaving (`DELETE .../players/{id}`) removes the player and their points; marking absent keeps
   their seat so a reload can rejoin. The frontend deliberately marks absent, never leaves, on
   unload.
@@ -252,7 +265,7 @@ server-side timers as a backstop.
 | POST | `/games` | Create game, register creator as host |
 | POST | `/games/{gameId}/players` | Join |
 | DELETE | `/games/{gameId}/players/{playerId}` | Leave (removes player + points) |
-| POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on unload) |
+| POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on `pagehide`) |
 | POST | `/games/{gameId}/players/{playerId}/rejoin` | Rejoin after reload |
 | GET | `/games/{gameId}/lobby` | Lobby snapshot |
 | POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
@@ -309,12 +322,17 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   it is a wait for others, the round status says *who* is missing and how far the phase has got.
   The interceptor re-raises that flag on every retry, so consumers must react to transitions
   (`distinctUntilChanged`) rather than to each emission.
-- `StateService` is the single source of truth for player ID, game ID, player name and state.
+- `StateService` is the single source of truth for player ID (public), player token (secret),
+  game ID, player name and state. Components compare against the public id (host, sphinx); only
+  `GameService`, the interceptor and `WsService` use the token.
 - `SessionService` owns the player's seat: it keeps `StateService`, the `gameId` / `playerId` /
-  `playerName` cookies and the WebSocket in sync. After a reload the welcome page offers to
+  `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS) and the WebSocket in
+  sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
   resume the remembered game (lobby if not started yet); the app bar and the lobby offer to
   leave it. Entering a different game leaves the previous one.
-- On page unload the Beacon API marks the player **absent** (not "leave"), preserving seat and points.
+- When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
+  marks the player **absent** (not "leave"), preserving seat and points. Not sent on
+  `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.
 - `NotificationService` surfaces submissions that never reached the backend; `GameService` retries
   a player's own proposition/selection twice before giving up.
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which

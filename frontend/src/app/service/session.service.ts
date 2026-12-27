@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom } from "rxjs";
-import { PlayerDto } from "@api";
+import { PlayerCredentialsDto } from "@api";
 import { CookieService } from "./cookie.service";
 import { GameService } from "./game.service";
 import { LanguageService } from "./language.service";
@@ -8,15 +8,20 @@ import { StateService } from "./state.service";
 import { WsService } from "./ws.service";
 import { isNonEmptyString } from "../shared/util";
 
-/** A game this browser has joined, remembered in cookies so a reload can return to it. */
+/**
+ * A game this browser has joined, remembered in cookies so a reload can return to it. The token is
+ * what proves to the backend that the seat is ours; the public player id alone proves nothing.
+ */
 export interface SavedSession {
   gameId: string;
   playerId: string;
+  playerToken: string;
   playerName: string;
 }
 
 const GAME_ID_COOKIE = 'gameId';
 const PLAYER_ID_COOKIE = 'playerId';
+const PLAYER_TOKEN_COOKIE = 'playerToken';
 const PLAYER_NAME_COOKIE = 'playerName';
 
 /**
@@ -42,10 +47,11 @@ export class SessionService {
   getSavedSession(): SavedSession | null {
     const gameId = this.cookieService.get(GAME_ID_COOKIE);
     const playerId = this.cookieService.get(PLAYER_ID_COOKIE);
-    if (!isNonEmptyString(gameId) || !isNonEmptyString(playerId)) {
+    const playerToken = this.cookieService.get(PLAYER_TOKEN_COOKIE);
+    if (!isNonEmptyString(gameId) || !isNonEmptyString(playerId) || !isNonEmptyString(playerToken)) {
       return null;
     }
-    return { gameId, playerId, playerName: this.cookieService.get(PLAYER_NAME_COOKIE) };
+    return { gameId, playerId, playerToken, playerName: this.cookieService.get(PLAYER_NAME_COOKIE) };
   }
 
   /**
@@ -58,20 +64,22 @@ export class SessionService {
    * still playing.
    *
    * @param gameId game the player has entered
-   * @param player the player as returned by the backend
+   * @param player the player's own credentials as returned by the backend (create, join, rejoin)
    */
-  start(gameId: string, player: PlayerDto): void {
+  start(gameId: string, player: PlayerCredentialsDto): void {
     const previous = this.getSavedSession();
     if (previous && previous.gameId !== gameId) {
-      this.leaveOnServer(previous.gameId, previous.playerId);
+      this.leaveOnServer(previous.gameId, previous.playerId, previous.playerToken);
     }
     this.stateService.setGameId(gameId);
     this.stateService.setPlayerId(player.id);
+    this.stateService.setPlayerToken(player.token);
     this.stateService.setPlayerName(player.playerName);
     this.cookieService.set(GAME_ID_COOKIE, gameId);
     this.cookieService.set(PLAYER_ID_COOKIE, player.id);
+    this.cookieService.set(PLAYER_TOKEN_COOKIE, player.token);
     this.cookieService.set(PLAYER_NAME_COOKIE, player.playerName);
-    this.wsService.connect(gameId, player.id);
+    this.wsService.connect(gameId, player.token);
   }
 
   /**
@@ -83,8 +91,9 @@ export class SessionService {
    */
   async resume(saved: SavedSession): Promise<boolean> {
     try {
-      const player = await firstValueFrom(this.gameService.rejoinGame(saved.gameId, saved.playerId));
-      this.start(saved.gameId, { id: player.id, playerName: player.playerName ?? saved.playerName });
+      const player = await firstValueFrom(
+        this.gameService.rejoinGame(saved.gameId, saved.playerId, saved.playerToken));
+      this.start(saved.gameId, { ...player, playerName: player.playerName ?? saved.playerName });
       const lobby = await firstValueFrom(this.gameService.getLobby(saved.gameId)).catch(() => null);
       if (lobby) {
         this.languageService.followGame(lobby.language);
@@ -105,8 +114,9 @@ export class SessionService {
     const saved = this.getSavedSession();
     const gameId = this.stateService.getGameId() || saved?.gameId || '';
     const playerId = this.stateService.getPlayerId() || saved?.playerId || '';
-    if (isNonEmptyString(gameId) && isNonEmptyString(playerId)) {
-      await this.leaveOnServer(gameId, playerId);
+    const playerToken = this.stateService.getPlayerToken() || saved?.playerToken || '';
+    if (isNonEmptyString(gameId) && isNonEmptyString(playerId) && isNonEmptyString(playerToken)) {
+      await this.leaveOnServer(gameId, playerId, playerToken);
     }
     this.forget();
     this.stateService.leaveGame();
@@ -119,14 +129,16 @@ export class SessionService {
   forget(): void {
     this.cookieService.delete(GAME_ID_COOKIE);
     this.cookieService.delete(PLAYER_ID_COOKIE);
+    this.cookieService.delete(PLAYER_TOKEN_COOKIE);
     this.cookieService.delete(PLAYER_NAME_COOKIE);
     this.wsService.disconnect();
     this.stateService.setGameId('');
     this.stateService.setPlayerId('');
+    this.stateService.setPlayerToken('');
     this.languageService.usePreferred();
   }
 
-  private leaveOnServer(gameId: string, playerId: string): Promise<void> {
-    return firstValueFrom(this.gameService.leaveGame(playerId, gameId)).catch(() => undefined);
+  private leaveOnServer(gameId: string, playerId: string, playerToken: string): Promise<void> {
+    return firstValueFrom(this.gameService.leaveGame(playerId, gameId, playerToken)).catch(() => undefined);
   }
 }

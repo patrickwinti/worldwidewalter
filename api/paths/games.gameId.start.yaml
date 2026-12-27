@@ -4,7 +4,7 @@ post:
   summary: Host starts the game so the first round can begin
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
       description: Game started

@@ -17,6 +17,10 @@ import java.util.Set;
  * (game, player) and only reports a player as gone once their <em>last</em> session for that
  * game has been removed.
  * <p>
+ * Players are keyed by their public player id only: a socket has been authenticated with the
+ * player's secret token by {@link PresenceController} before it is registered here, so the token
+ * itself is never held or logged by the registry.
+ * <p>
  * Both indexes are updated together under the registry's monitor; presence events are rare,
  * so a single lock is simpler than coordinating two concurrent maps.
  */

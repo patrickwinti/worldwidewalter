@@ -4,7 +4,7 @@ post:
   summary: Host puts the game back into the lobby for another match, scores reset
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
       description: Game restarted

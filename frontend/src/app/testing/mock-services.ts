@@ -24,6 +24,7 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
       'joinGame',
       'startGame',
       'getLobby',
+      'refreshLobby',
       'submitProposition',
       'submitPropositionSelection',
       'getAllPropositions',
@@ -42,6 +43,7 @@ export function getWsServiceMock(): jasmine.SpyObj<WsService> {
     'WsService',
     [
       'connect',
+      'getConnectedObservable',
       'subscribe',
       'unsubscribe',
       'disconnect'

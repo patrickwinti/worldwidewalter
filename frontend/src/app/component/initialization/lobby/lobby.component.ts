@@ -6,7 +6,7 @@ import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
 import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
-import { firstValueFrom } from "rxjs";
+import { catchError, EMPTY, firstValueFrom, map, Observable, startWith, Subject, Subscription, switchMap, takeUntil } from "rxjs";
 import { avatarHue, initials } from "../../../shared/avatar";
 import { getJoinUrl } from "../../../shared/util";
 
@@ -20,6 +20,8 @@ export class LobbyComponent implements OnInit, OnDestroy {
   @Output() initializationStateEmitter = new EventEmitter<InitializationState>();
   lobby: LobbyDto | null = null;
   private topic = '';
+  private snapshots = new Subscription();
+  private pushed = new Subject<void>();
 
   constructor(private gameService: GameService,
               private stateService: StateService,
@@ -33,15 +35,22 @@ export class LobbyComponent implements OnInit, OnDestroy {
     const gameId = this.stateService.getGameId();
     this.topic = '/topic/games/' + gameId + '/lobby';
     // Push updates as players join/leave and when the host starts.
-    this.wsService.subscribe<LobbyDto>(this.topic, lobby => this.onLobbyUpdate(lobby));
-    // Initial snapshot: a fresh WebSocket subscription only receives future changes.
-    firstValueFrom(this.gameService.getLobby(gameId)).then(
-      lobby => this.onLobbyUpdate(lobby),
-      () => { /* ignore; a WebSocket update will follow */ }
-    );
+    this.wsService.subscribe<LobbyDto>(this.topic, lobby => {
+      this.pushed.next();
+      this.onLobbyUpdate(lobby);
+    });
+    // A WebSocket subscription only receives future changes. So load a snapshot now, and again
+    // each time the socket has (re)connected: the start may have been missed while it was down,
+    // e.g. on a locked phone, and is not broadcast again.
+    this.snapshots = this.wsService.getConnectedObservable().pipe(
+      map(() => this.gameService.refreshLobby(gameId)),
+      startWith(this.gameService.getLobby(gameId)),
+      switchMap(snapshot => this.untilPushed(snapshot))
+    ).subscribe(lobby => this.onLobbyUpdate(lobby));
   }
 
   ngOnDestroy(): void {
+    this.snapshots.unsubscribe();
     if (this.topic) {
       this.wsService.unsubscribe(this.topic);
     }
@@ -109,6 +118,15 @@ export class LobbyComponent implements OnInit, OnDestroy {
       },
       () => { /* clipboard unavailable; the code is shown regardless */ }
     );
+  }
+
+  /**
+   * Drops a snapshot that is still loading when an update is pushed: the push may be newer, and
+   * the live subscription delivers everything after it. A failed snapshot is ignored; the next
+   * push or reconnect brings the state.
+   */
+  private untilPushed(snapshot: Observable<LobbyDto>): Observable<LobbyDto> {
+    return snapshot.pipe(takeUntil(this.pushed), catchError(() => EMPTY));
   }
 
   private onLobbyUpdate(lobby: LobbyDto): void {

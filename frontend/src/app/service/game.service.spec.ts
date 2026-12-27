@@ -79,6 +79,16 @@ describe('GameService', () => {
     expect(gameApi.getLobby.calls.mostRecent().args.length).toBe(1);
   });
 
+  it('refreshes the lobby in the background and outlasts a network drop', () => {
+    gameApi.getLobby.and.returnValue(of(undefined) as any);
+
+    service.refreshLobby('ABCD');
+
+    const options = gameApi.getLobby.calls.mostRecent().args[3] as any;
+    expect(options.context.get(SKIP_LOADING)).toBeTrue();
+    expect(options.context.get(RETRY_UNREACHABLE)).toBeTrue();
+  });
+
   it('should load the version in the background, without the loading spinner', () => {
     appInfoApi.getVersion.and.returnValue(of({ version: '1.0.5', revision: 'abc1234' }) as any);
 

@@ -2,8 +2,8 @@ import { By } from '@angular/platform-browser';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 
 import { LobbyComponent } from './lobby.component';
-import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services";
-import { of } from "rxjs";
+import { getGameServiceMock, getStateServiceMock, getWsServiceMock } from "../../../testing/mock-services";
+import { of, Subject, throwError } from "rxjs";
 import { GameService } from "../../../service/game.service";
 import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
@@ -20,13 +20,20 @@ describe('LobbyComponent', () => {
   let fixture: ComponentFixture<LobbyComponent>;
   let gameService = getGameServiceMock();
   let stateService = getStateServiceMock();
-  let wsService = jasmine.createSpyObj('WsService', ['subscribe', 'unsubscribe', 'connect', 'disconnect']);
+  let wsService = getWsServiceMock();
+  let connected: Subject<void>;
   let sessionService = jasmine.createSpyObj('SessionService', ['leave']);
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
     ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
 
+  /** Delivers a message on the lobby topic. */
+  const push = (body: LobbyDto) => wsService.subscribe.calls.mostRecent().args[1](body);
+
   beforeEach(async () => {
+    connected = new Subject<void>();
+    wsService.getConnectedObservable.and.returnValue(connected);
+    gameService.refreshLobby.calls.reset();
     await TestBed.configureTestingModule({
       declarations: [LobbyComponent, QrCodeComponent, TranslatePipe],
       providers: [
@@ -55,6 +62,59 @@ describe('LobbyComponent', () => {
     expect(gameService.getLobby).toHaveBeenCalledWith('WXYZ');
     expect(component.isHost).toBeTrue();
   }));
+
+  it('picks up a start it missed while the WebSocket was down', () => {
+    const emit = spyOn(component.initializationStateEmitter, 'emit');
+    fixture.detectChanges();
+    expect(emit).not.toHaveBeenCalled();
+    gameService.refreshLobby.and.returnValue(of(lobby({started: true})));
+
+    connected.next();
+
+    expect(gameService.refreshLobby).toHaveBeenCalledOnceWith('WXYZ');
+    expect(emit).toHaveBeenCalledOnceWith(InitializationState.DONE);
+  });
+
+  it('catches up on the next reconnect even if snapshots failed before', () => {
+    gameService.getLobby.and.returnValue(throwError(() => new Error('offline')));
+    fixture.detectChanges();
+    gameService.refreshLobby.and.returnValue(throwError(() => new Error('offline')));
+    connected.next();
+    expect(component.lobby).toBeNull();
+    gameService.refreshLobby.and.returnValue(of(lobby({hostId: 'host-2'})));
+
+    connected.next();
+
+    expect(component.lobby?.hostId).toBe('host-2');
+  });
+
+  it('does not let an older snapshot overwrite a pushed update', () => {
+    const snapshot = new Subject<LobbyDto>();
+    gameService.getLobby.and.returnValue(snapshot);
+    fixture.detectChanges();
+
+    push(lobby({hostId: 'new-host'}));
+    snapshot.next(lobby({hostId: 'old-host'}));
+
+    expect(component.lobby?.hostId).toBe('new-host');
+  });
+
+  it('ignores reconnects and late snapshots once destroyed', () => {
+    const emit = spyOn(component.initializationStateEmitter, 'emit');
+    const snapshot = new Subject<LobbyDto>();
+    gameService.refreshLobby.and.returnValue(snapshot);
+    fixture.detectChanges();
+    connected.next();
+
+    fixture.destroy();
+    snapshot.next(lobby({started: true}));
+    connected.next();
+
+    expect(wsService.unsubscribe).toHaveBeenCalledWith('/topic/games/WXYZ/lobby');
+    expect(gameService.refreshLobby).toHaveBeenCalledTimes(1);
+    expect(connected.observed).toBeFalse();
+    expect(emit).not.toHaveBeenCalled();
+  });
 
   it('shows a QR code with the link to this game', () => {
     fixture.detectChanges();

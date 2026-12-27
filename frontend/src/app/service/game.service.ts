@@ -26,7 +26,7 @@ const SUBMIT_RETRIES = 2;
 const SUBMIT_RETRY_DELAY_MS = 500;
 
 /**
- * Options of the requests that carry a player through a round. All of them can be repeated safely,
+ * Options of the requests that carry a player through a round, or into it from the lobby. All of them can be repeated safely,
  * so they outlast a network drop instead of leaving the player stranded in the middle of the round.
  */
 function roundRequest(skipLoading = false) {
@@ -80,6 +80,15 @@ export class GameService {
 
   getLobby(gameId: string): Observable<LobbyDto> {
     return this.gameApi.getLobby(gameId);
+  }
+
+  /**
+   * Same as {@link getLobby}, but in the background, for catching up after a WebSocket reconnect:
+   * no loading spinner over the lobby, and repeated while the backend cannot be reached, as the
+   * network is often still shaky at that moment.
+   */
+  refreshLobby(gameId: string): Observable<LobbyDto> {
+    return this.gameApi.getLobby(gameId, 'body', false, roundRequest(true));
   }
 
   /**

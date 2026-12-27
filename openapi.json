@@ -277,7 +277,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "version", "revision" ],
+        "required" : [ "revision", "version" ],
         "title" : "VersionDto"
       }
     }

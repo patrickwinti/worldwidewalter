@@ -13,4 +13,12 @@ describe('StateService', () => {
   it('should be created', () => {
     expect(service).toBeTruthy();
   });
+
+  it('keeps the public id and the secret token apart', () => {
+    service.setPlayerId('public-id');
+    service.setPlayerToken('secret-token');
+
+    expect(service.getPlayerId()).toBe('public-id');
+    expect(service.getPlayerToken()).toBe('secret-token');
+  });
 });

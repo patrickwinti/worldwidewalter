@@ -9,7 +9,7 @@ import {
   GameControllerService,
   GameCreatedDto,
   LobbyDto,
-  PlayerDto,
+  PlayerCredentialsDto,
   PlayerJoinRequestDto,
   PropositionSelectionDto,
   PropositionSubmissionDto,
@@ -29,8 +29,8 @@ const SUBMIT_RETRY_DELAY_MS = 500;
  * Thin facade over the OpenAPI-generated {@link GameControllerService} /
  * {@link RoundControllerService} (generated from {@code ../openapi.json}).
  *
- * It keeps the call sites in the components unchanged, injects the current player id for the
- * {@code X-PLAYER-ID} header parameter, and preserves the two behaviours the generated code
+ * It keeps the call sites in the components unchanged, injects the current player's secret token
+ * for the {@code X-PLAYER-TOKEN} header parameter, and preserves the behaviours the generated code
  * does not know about:
  * <ul>
  *   <li>the 425 "Too Early" polling retry &mdash; handled by {@code HttpPollingInterceptor}
@@ -53,8 +53,8 @@ export class GameService {
               private appConfigService: AppConfigService) {
   }
 
-  private get playerId(): string {
-    return this.stateService.getPlayerId();
+  private get playerToken(): string {
+    return this.stateService.getPlayerToken();
   }
 
   requestNewGame(playerName: string, language: Language): Observable<GameCreatedDto> {
@@ -62,41 +62,41 @@ export class GameService {
   }
 
   startGame(gameId: string): Observable<void> {
-    return this.gameApi.startGame(gameId, this.playerId);
+    return this.gameApi.startGame(gameId, this.playerToken);
   }
 
   getLobby(gameId: string): Observable<LobbyDto> {
     return this.gameApi.getLobby(gameId);
   }
 
-  joinGame(playerJoinRequestDto: PlayerJoinRequestDto, gameId: string): Observable<PlayerDto> {
+  joinGame(playerJoinRequestDto: PlayerJoinRequestDto, gameId: string): Observable<PlayerCredentialsDto> {
     return this.gameApi.enterGame(gameId, playerJoinRequestDto);
   }
 
   enterRound(gameId: string): Observable<void> {
-    return this.gameApi.enterRound(gameId, this.playerId);
+    return this.gameApi.enterRound(gameId, this.playerToken);
   }
 
   getRound(gameId: string): Observable<RoundDto> {
-    return this.gameApi.getRound(gameId, this.playerId);
+    return this.gameApi.getRound(gameId, this.playerToken);
   }
 
   submitProposition(roundId: string, proposition: PropositionSubmissionDto): Observable<void> {
-    return this.roundApi.submitProposition(roundId, this.playerId, proposition)
+    return this.roundApi.submitProposition(roundId, this.playerToken, proposition)
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
   }
 
   getAllPropositions(roundId: string): Observable<PropositionSelectionDto> {
-    return this.roundApi.getAllPropositionForRound(roundId, this.playerId);
+    return this.roundApi.getAllPropositionForRound(roundId, this.playerToken);
   }
 
   submitPropositionSelection(roundId: string, id: string): Observable<void> {
-    return this.roundApi.selectProposition(roundId, id, this.playerId)
+    return this.roundApi.selectProposition(roundId, id, this.playerToken)
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
   }
 
   getResultsForRound(roundId: string, skipLoading = false): Observable<ResultDto> {
-    return this.roundApi.getRoundResults(roundId, this.playerId, 'body', false,
+    return this.roundApi.getRoundResults(roundId, this.playerToken, 'body', false,
       { context: new HttpContext().set(SKIP_LOADING, skipLoading) });
   }
 
@@ -104,26 +104,35 @@ export class GameService {
     return this.gameApi.getGameResults(gameId);
   }
 
-  leaveGame(playerId: string, gameId: string): Observable<void> {
-    return this.gameApi.leaveGame(gameId, playerId);
+  /**
+   * Removes the given player from the given game. Takes the token explicitly rather than from
+   * {@link StateService}, because a previously remembered game may be left while another one is
+   * already the current one.
+   */
+  leaveGame(playerId: string, gameId: string, playerToken: string): Observable<void> {
+    return this.gameApi.leaveGame(gameId, playerId, playerToken);
   }
 
   /**
    * Tells the backend that this client is going away (tab closed or reloaded). This only marks
    * the player as absent: they keep their seat and their points, so a reload can rejoin the
    * running game instead of losing it.
+   *
+   * <p>The Beacon API cannot set headers, so the secret token is the (text/plain) body instead
+   * of the {@code X-PLAYER-TOKEN} header. It is never put into the URL, which ends up in logs.
    */
-  markAbsentAfterDestruction(playerId: string, gameId: string): boolean {
+  markAbsentAfterDestruction(playerId: string, playerToken: string, gameId: string): boolean {
     return navigator.sendBeacon(
-      this.appConfigService.getBaseUrl() + '/games/' + gameId + '/players/' + playerId + '/disconnect');
+      this.appConfigService.getBaseUrl() + '/games/' + gameId + '/players/' + playerId + '/disconnect',
+      playerToken);
   }
 
   endGame(gameId: string): Observable<void> {
-    return this.gameApi.endGame(gameId, this.playerId);
+    return this.gameApi.endGame(gameId, this.playerToken);
   }
 
   restartGame(gameId: string): Observable<void> {
-    return this.gameApi.restartGame(gameId, this.playerId);
+    return this.gameApi.restartGame(gameId, this.playerToken);
   }
 
   /**
@@ -135,8 +144,11 @@ export class GameService {
       { context: new HttpContext().set(SKIP_LOADING, true) });
   }
 
-  rejoinGame(gameId: string, playerId: string): Observable<PlayerDto> {
-    return this.gameApi.rejoinGame(gameId, playerId);
+  /**
+   * Takes a remembered seat back after a reload; the token from the cookie proves it is ours.
+   */
+  rejoinGame(gameId: string, playerId: string, playerToken: string): Observable<PlayerCredentialsDto> {
+    return this.gameApi.rejoinGame(gameId, playerId, playerToken);
   }
 
   /**

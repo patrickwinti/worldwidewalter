@@ -4,7 +4,7 @@ get:
   summary: Get all propositions sent by the players in current round
   parameters:
     - $ref: '../components/parameters/RoundIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '200':
       description: Propositions in round to be selected by players
@@ -12,6 +12,8 @@ get:
         application/json:
           schema:
             $ref: '../components/schemas/PropositionSelectionDto.yaml'
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       description: Either round or player has not been found
     '405':
@@ -24,7 +26,7 @@ post:
   summary: Player submits propositions
   parameters:
     - $ref: '../components/parameters/RoundIdPath.yaml'
-    - $ref: '../components/parameters/PlayerIdHeader.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   requestBody:
     required: true
     content:
@@ -38,6 +40,8 @@ post:
       description: >-
         Proposition missing, a gap longer than 42 characters, a number of gaps that does not
         match the prompt, or every gap blank
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       description: Either round or player has not been found
     '409':

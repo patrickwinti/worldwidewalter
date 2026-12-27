@@ -30,7 +30,7 @@ api/openapi.yaml + api/paths/ + api/components/
    `api/openapi.yaml`. Write the `summary`, the `description`s and every status code
    the endpoint can produce — they are the documentation shown in Swagger UI.
    Reuse `components/responses/` (`GameNotFound`, `InternalServerError`, …) and
-   `components/parameters/` (`GameIdPath`, `PlayerIdHeader`, …) instead of repeating
+   `components/parameters/` (`GameIdPath`, `PlayerTokenHeader`, …) instead of repeating
    them.
 
 2. **Follow the compiler on the backend.**
@@ -65,7 +65,7 @@ api/openapi.yaml + api/paths/ + api/components/
    [game.service.ts](../../../frontend/src/app/service/game.service.ts) rather than
    injecting a generated service into a component. The facade keeps what the
    generated code does not know about:
-   - the `X-PLAYER-ID` header, injected from `StateService`;
+   - the secret `X-PLAYER-TOKEN` header, injected from `StateService`;
    - the 425 *Too Early* polling retry from `HttpPollingInterceptor`, plus
      `SKIP_LOADING` for background polls that must not show the spinner;
    - `markAbsentAfterDestruction`, which uses the Beacon API on page unload, and
@@ -93,5 +93,8 @@ api/openapi.yaml + api/paths/ + api/components/
   one commit.
 - WebSocket payloads (`/topic/games/{id}/lobby`, `/round`) reuse the same DTOs but
   are not part of the OpenAPI contract — check the STOMP subscribers too.
-- Player identity always travels in the `X-PLAYER-ID` header, never in the body or
-  the path.
+- The caller proves who they are with the secret `X-PLAYER-TOKEN` header (the
+  disconnect beacon, which cannot set headers, sends it as its text/plain body) — never
+  in the path or a query string, which end up in logs. Path segments and payloads only
+  ever carry the public player id; resolve the token with `PlayerAuthenticationService`
+  in the controller, and never put the token into a DTO other players can receive.

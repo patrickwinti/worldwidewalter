@@ -24,4 +24,13 @@ public interface RandomProvider {
      * @return a room code string
      */
     String getRoomCode();
+
+    /**
+     * Generates a secret player token: 32 bytes from a {@link java.security.SecureRandom},
+     * URL-safe Base64 without padding (43 characters). Unlike the public player id it proves who
+     * is calling, so it must be unguessable.
+     *
+     * @return a new random token
+     */
+    String getPlayerToken();
 }

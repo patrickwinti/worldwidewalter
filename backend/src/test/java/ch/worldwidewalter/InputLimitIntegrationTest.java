@@ -1,6 +1,7 @@
 package ch.worldwidewalter;
 
 import ch.worldwidewalter.model.Language;
+import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.service.GameService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,7 +38,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @WebAppConfiguration
 class InputLimitIntegrationTest {
-    private static final String HEADER_PLAYER = "X-PLAYER-ID";
+    private static final String HEADER_PLAYER = "X-PLAYER-TOKEN";
     private static final int LIMIT = 42;
 
     @Autowired
@@ -70,14 +71,16 @@ class InputLimitIntegrationTest {
     void submitProposition_rejectsInputThatDoesNotFitThePrompt() throws Exception {
         String gameId = gameService.createGame("Host", Language.EN).getId();
         gameService.getGame(gameId).markStarted(); // bypass the lobby, as GameIntegrationTest does
-        List<String> playerIds = IntStream.range(0, 4)
-                .mapToObj(i -> gameService.enterGame(gameId, "p" + i).getId())
-                .peek(playerId -> gameService.enterRound(gameId, playerId))
+        List<Player> players = IntStream.range(0, 4)
+                .mapToObj(i -> gameService.enterGame(gameId, "p" + i))
+                .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
         Round round = Objects.requireNonNull(gameService.getGame(gameId).getCurrentRound());
         int walters = round.getPrompt().getWalters().size();
-        String player = playerIds.stream()
-                .filter(id -> !round.isSphinx(id))
+        // The request authenticates with the player's secret token, not their public id.
+        String player = players.stream()
+                .filter(p -> !round.isSphinx(p.getId()))
+                .map(Player::getToken)
                 .findFirst()
                 .orElseThrow();
 
@@ -109,9 +112,9 @@ class InputLimitIntegrationTest {
                 .content(json.writeValueAsString(Map.of("playerName", name))));
     }
 
-    private ResultActions submit(String roundId, String playerId, List<String> gaps) throws Exception {
+    private ResultActions submit(String roundId, String playerToken, List<String> gaps) throws Exception {
         return mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
-                .header(HEADER_PLAYER, playerId)
+                .header(HEADER_PLAYER, playerToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("gaps", gaps))));
     }

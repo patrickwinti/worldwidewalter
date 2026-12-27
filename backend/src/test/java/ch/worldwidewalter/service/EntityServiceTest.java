@@ -8,9 +8,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.List;
+import java.util.Optional;
 
 import static ch.worldwidewalter.TestHelper.createGame;
 import static ch.worldwidewalter.TestHelper.createRound;
+import static ch.worldwidewalter.TestHelper.registerPlayer;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 
@@ -22,6 +24,33 @@ class EntityServiceTest {
     @Autowired
     private EntityService entityService;
     
+    @Test
+    void findPlayerByTokenInGame() {
+        var game = createGame("WXYZ");
+        var anna = registerPlayer(game);
+        when(gameRepository.findById("WXYZ")).thenReturn(Optional.of(game));
+
+        assertEquals(anna, entityService.findPlayerByToken("wxyz", anna.getToken()).orElseThrow());
+        assertTrue(entityService.findPlayerByToken("WXYZ", anna.getId()).isEmpty());
+        assertThrows(GameError.NotFoundException.class, () -> entityService.findPlayerByToken("NONE", anna.getToken()));
+    }
+
+    @Test
+    void findPlayerByTokenInGameOfRound() {
+        var round = createRound();
+        var game = createGame();
+        game.addRound(round);
+        var anna = registerPlayer(game);
+        var other = createGame();
+        var outsider = registerPlayer(other);
+        when(gameRepository.findAll()).thenReturn(List.of(other, game));
+
+        assertEquals(anna, entityService.findPlayerByTokenInGameOfRound(round.getId(), anna.getToken()).orElseThrow());
+        assertTrue(entityService.findPlayerByTokenInGameOfRound(round.getId(), outsider.getToken()).isEmpty());
+        assertThrows(RoundError.NotFoundException.class,
+                () -> entityService.findPlayerByTokenInGameOfRound("no-round", anna.getToken()));
+    }
+
     @Test
     void findRoundIfExits() {
         var roundToBeFound = createRound();

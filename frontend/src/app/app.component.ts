@@ -56,8 +56,10 @@ export class AppComponent implements OnInit {
    * disconnect grace period stops them from blocking the round in the meantime.
    */
   private markAbsent() {
-    if (isNonEmptyString(this.stateService.getPlayerId()) && isNonEmptyString(this.stateService.getGameId())) {
-      this.gameService.markAbsentAfterDestruction(this.stateService.getPlayerId(), this.stateService.getGameId());
+    if (isNonEmptyString(this.stateService.getPlayerId()) && isNonEmptyString(this.stateService.getPlayerToken())
+      && isNonEmptyString(this.stateService.getGameId())) {
+      this.gameService.markAbsentAfterDestruction(
+        this.stateService.getPlayerId(), this.stateService.getPlayerToken(), this.stateService.getGameId());
     }
   }
 

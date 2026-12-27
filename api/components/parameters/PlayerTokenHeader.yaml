@@ -1,0 +1,9 @@
+name: X-PLAYER-TOKEN
+in: header
+required: true
+description: >-
+  Secret token of the calling player, as handed out only to them when they created, joined or
+  rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is
+  never shown to the other players; the public player id is not accepted here.
+schema:
+  type: string

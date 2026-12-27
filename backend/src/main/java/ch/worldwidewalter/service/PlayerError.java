@@ -26,4 +26,16 @@ public abstract class PlayerError extends RuntimeException {
             super(String.format("Player with ID = %s could not be found", playerId));
         }
     }
+
+    /**
+     * The presented player token does not belong to a player of the game, or not to the player
+     * the request names. Deliberately says nothing about the token itself, so it never ends up
+     * in a log or a response.
+     */
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public static class InvalidTokenException extends PlayerError {
+        public InvalidTokenException() {
+            super("Player token is not valid for this request");
+        }
+    }
 }

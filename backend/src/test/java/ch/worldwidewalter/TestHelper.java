@@ -29,11 +29,11 @@ public class TestHelper {
     }
     
     public static Player createPlayer() {
-        return new Player(getId(), "Chris");
+        return new Player(getId(), getToken(), "Chris");
     }
     
     public static Player createPlayer(String playerName) {
-        return new Player(getId(), playerName);
+        return new Player(getId(), getToken(), playerName);
     }
     
     public static Player getRandomPlayer(Game game) {
@@ -93,6 +93,10 @@ public class TestHelper {
     
     private static String getId() {
         return UUID.randomUUID().toString();
+    }
+
+    private static String getToken() {
+        return "token-" + UUID.randomUUID();
     }
     
 }

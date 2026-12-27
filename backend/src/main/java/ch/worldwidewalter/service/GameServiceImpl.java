@@ -45,7 +45,7 @@ class GameServiceImpl implements GameService {
     
     @Override
     public Game createGame(@NotNull String hostName, @NotNull Language language) throws GameError.ExistAlready {
-        Player host = new Player(UUID.randomUUID().toString(), hostName.trim());
+        Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), hostName.trim());
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
             var game = new Game(randomProvider.getRoomCode(),
                     gameProperties.getMinimumAmountOfActivePlayersPerGame(),
@@ -155,7 +155,7 @@ class GameServiceImpl implements GameService {
             if (g.getAllPlayers().anyMatch(player -> name.equalsIgnoreCase(player.getName()))) {
                 throw new GameError.NameTakenException(name);
             }
-            Player tempPlayer = new Player(UUID.randomUUID().toString(), name);
+            Player tempPlayer = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), name);
             g.registerPlayer(tempPlayer);
             joined[0] = tempPlayer;
             return g;

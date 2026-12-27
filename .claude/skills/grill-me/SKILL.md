@@ -51,8 +51,9 @@ Good grilling material, because they are where this codebase actually bites:
   restart? What happens to a running game when the pod is replaced?
 - **Transactions.** `GameTransaction` / `RoundTransaction` and `EntityService`
   coordinate updates. What happens if two players submit at the same instant?
-- **Player identity.** `X-PLAYER-ID` header, plus `gameId`/`playerId`/`playerName`
-  cookies in the frontend. What stops a player from replaying someone else's id?
+- **Player identity.** Public player id vs. secret `X-PLAYER-TOKEN`, plus the
+  `gameId`/`playerId`/`playerToken`/`playerName` cookies in the frontend. Where may the
+  token appear, and what stops a player from acting with someone else's public id?
 - **Presence.** WebSocket `PlayerSessionRegistry`, the disconnect grace period, and
   `markAbsentAfterDestruction` on unload. Why *absent* rather than *leave*?
 - **Timers.** `round.proposition-submission-duration`,

@@ -293,6 +293,40 @@ class GameServiceTest {
     }
     
     @Test
+    void leavingTheLobbyBroadcastsOnlyTheLobby() {
+        var game = mockLobbyGameInRepository(MIN_NUMBER_OF_PLAYERS);
+        var leaving = game.getAllPlayers().map(Player::getId)
+                .filter(id -> !game.isHost(id)).findFirst().orElseThrow();
+
+        gameService.leaveGame(GAME_ID, leaving);
+
+        verify(gameNotifier).notifyLobbyChanged(game);
+        verify(gameNotifier, never()).notifyRoundChanged(any());
+    }
+
+    @Test
+    void leavingMidRoundBroadcastsTheRoundWithoutThePlayerWhoLeft() {
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, 4).mapToObj(i -> registerPlayer(game)).toList();
+        players.forEach(player -> gameService.enterRound(GAME_ID, player.getId()));
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var leaving = players.get(1);
+        assertTrue(game.getPlayersMissingProposition(round).contains(leaving));
+        clearInvocations(gameNotifier);
+        // The status is built while broadcasting, so the player has to be gone by then.
+        doAnswer(invocation -> {
+            assertFalse(game.getPlayersMissingProposition(round).contains(leaving));
+            return null;
+        }).when(gameNotifier).notifyRoundChanged(game);
+
+        gameService.leaveGame(GAME_ID, leaving.getId());
+
+        verify(gameNotifier).notifyRoundChanged(game);
+        // Clients that missed the start are still on the lobby screen and need this one.
+        verify(gameNotifier).notifyLobbyChanged(game);
+    }
+
+    @Test
     void createNewRound_AtCapacity() {
         var game = mockGameInRepository();
         int nrOfPlayer = MAX_NUMBER_OF_PLAYERS + MAX_NUMBER_OF_PLAYERS / 2;

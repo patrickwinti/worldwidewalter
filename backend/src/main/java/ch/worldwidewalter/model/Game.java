@@ -60,6 +60,8 @@ public class Game {
     @Setter
     private Map<Player, Integer> sphinxCandidates = new HashMap<>();
     private final List<Prompt> prompts;
+    // Prompts used up by matches before the last restart, whose rounds are no longer kept.
+    private int promptsUsedInEarlierMatches = 0;
     @Getter
     private final Map<String, Integer> points = new HashMap<>();
     @Setter
@@ -297,10 +299,13 @@ public class Game {
 
     /**
      * Puts the game back into the lobby for another match with the same players: scores are
-     * reset and the sphinx rotation starts over. The played rounds are kept so that the prompt
+     * reset and the sphinx rotation starts over. The rounds of the old match are dropped, so that
+     * one that was still running is neither continued nor scored in the next match. The prompt
      * deck continues where it left off instead of repeating the same prompts.
      */
     public void restart() {
+        promptsUsedInEarlierMatches += rounds.size();
+        rounds.clear();
         points.replaceAll((playerId, value) -> 0);
         activePlayers.clear();
         sphinxCandidates.clear();
@@ -359,14 +364,13 @@ public class Game {
     }
     
     /**
-     * Returns the first prompt in the list of prompts and removes it from the list.
-     * <p>
-     * Note: The implementation currently returns the same prompt every time, as the deck has not yet been implemented.
+     * Returns the prompt for the next round to be added. Every round, also those played before a
+     * restart, moves the deck on by one; after the last prompt it starts over.
      *
-     * @return the first prompt in the list of prompts
+     * @return the next prompt of the deck
      */
     public Prompt consumePrompt() {
-        return prompts.get(rounds.size() % prompts.size());
+        return prompts.get((promptsUsedInEarlierMatches + rounds.size()) % prompts.size());
     }
     
     /**

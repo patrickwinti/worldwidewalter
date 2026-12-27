@@ -3,13 +3,16 @@ name: release
 description: Use when building, tagging, or publishing a Worldwide Walter Docker image, bumping the app version, or deploying — "build the image", "push to ghcr", "cut a release", "how do I deploy this".
 ---
 
-# Building and publishing the image
+# Releasing, building and deploying
 
-There is no CI: images are built locally with
-[build-image.sh](../../../build-image.sh) and pushed to
-`ghcr.io/patrickwinti/worldwidewalter`.
+Releases run in GitHub Actions and go through a pull request (`main` accepts nothing else).
+`./release.sh patch|minor|major` (or Actions → **Release**) opens a release PR; merging it
+starts the **Deploy** workflow, which builds the image
+with [build-image.sh](../../../build-image.sh), pushes it to
+`ghcr.io/patrickwinti/worldwidewalter`, deploys it and tags `v<version>`. Building locally is for trying an
+image out.
 
-## Build
+## Build locally
 
 ```bash
 ./build-image.sh                        # worldwidewalter:local (+ :latest), no push
@@ -35,50 +38,86 @@ HTTP the container answers `301 → https://…`. That is correct behind the TLS
 add `--spring.profiles.active=dev`, or expect the redirect.
 
 An Apple Silicon Mac builds an arm64 image by default. Set
-`DOCKER_PLATFORM=linux/amd64` to build for an x86 server (`deploy.sh` does this
-automatically).
+`DOCKER_PLATFORM=linux/amd64` to build for another CPU (the Deploy workflow sets
+`linux/arm64` for the CAX11).
 
-## Deploy to the Hetzner server
-
-[deploy.sh](../../../deploy.sh) asks the server for its CPU architecture, builds and
-pushes the image for it, copies [deploy/compose.yaml](../../../deploy/compose.yaml)
-and [deploy/Caddyfile](../../../deploy/Caddyfile) to `~/worldwidewalter` on the
-server, pins the version in the `.env` there, pulls and restarts the containers,
-reloads Caddy, and waits until the app answers.
+## Release and deploy
 
 ```bash
-DEPLOY_HOST=walter ./deploy.sh 1.0.4             # build, push, deploy
-DEPLOY_HOST=walter ./deploy.sh 1.0.3 --no-build  # rollback to an existing tag
+./release.sh patch     # fixes      1.0.5 -> 1.0.6
+./release.sh minor     # features   1.0.5 -> 1.1.0
+./release.sh major     # breaking changes to how the game is played or hosted
 ```
 
-`DEPLOY_HOST` is an ssh target; keep the server's address, user and port in an
-entry of `~/.ssh/config` (here `Host walter`) rather than in the command.
-`DEPLOY_DIR` defaults to `worldwidewalter` in the login's home.
+`release.sh` refuses a dirty tree, a branch other than `main`, a `main` out of step with
+`origin/main`, a version that is already tagged or a `release/<version>` branch that already
+exists. It bumps every version file (see Versioning) on `release/<version>`, commits
+`Release x.y.z`, pushes the branch and opens the PR (with `gh`, or prints the link). It builds
+and tags nothing. From the phone: Actions → **Release** (runs the same script on `main`; needs
+Settings → Actions → "Allow GitHub Actions to create and approve pull requests").
 
-The server runs two services from that compose file: Caddy on 80/443, which
-terminates TLS, and the app, whose port 8080 is bound to localhost only. **The repo is
-the source of truth** — a change made by hand on the server is overwritten by the next
-deploy (the setup from before the first deploy is kept once as `*.orig`). Keep the
-folder and service names: Caddy's certificate volumes are named after the folder.
+Merging the PR pushes to `main`, which starts
+[.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml). On every push to `main`
+it reads the `pom.xml` version; when `v<version>` is already tagged it stops (an ordinary
+merge). Otherwise:
 
-One-time server setup: Docker with the compose plugin, the login user in the
-`docker` group, and `docker login ghcr.io` with a `read:packages` token unless the
+1. `build-image.sh` on an x86 runner: `mvn clean package` with all tests (Chrome for Karma
+   is preinstalled there), image for `linux/arm64`, push `<version>` and `latest`;
+2. copies [deploy/compose.yaml](../../../deploy/compose.yaml) and
+   [deploy/remote-deploy.sh](../../../deploy/remote-deploy.sh) to `~/worldwidewalter` and
+   runs the script: pins `IMAGE_TAG` in `.env`, pulls, `up -d --remove-orphans`, waits until
+   the app answers;
+3. reads `https://worldwidewalter.ch/api/version` into the run summary;
+4. tags the commit `v<version>` — only a version that really ran gets a tag. A failed run
+   leaves it untagged: re-run the workflow, or fix it in a PR (the next push retries).
+
+**Rollback:** Actions → **Deploy** → Run workflow → a released (tagged) version, "build" unticked.
+Without GitHub: `scp deploy/compose.yaml deploy/remote-deploy.sh walter:worldwidewalter/`
+and `ssh walter 'bash worldwidewalter/remote-deploy.sh 1.0.5'`.
+
+Deploys never run in parallel (concurrency group `deploy-production`).
+
+Repository setup the workflow needs: secrets `HETZNER_HOST`, `HETZNER_USER`,
+`HETZNER_SSH_KEY` (the deploy key, not a personal one), `HETZNER_PORT`; the GHCR package must
+give this repository write access (package settings → Manage Actions access).
+
+That compose file runs only the app (port 8080 bound to localhost). TLS is terminated
+by the server's one Caddy from `patrickwinti/server` (`~/proxy`), which reaches the app on
+the Docker network `web` by the alias `worldwidewalter` — keep that alias. A new domain
+or route is a change to that repo's Caddyfile, not to this one. **The repo is the source
+of truth** — a change made by hand on the server is overwritten by the next deploy (the
+setup from before the first deploy is kept once as `*.orig`).
+
+One-time server setup: Docker with the compose plugin and `curl`, the login user in the
+`docker` group, the Docker network `web` (`bootstrap.sh` in `patrickwinti/server`), and `docker login ghcr.io` with a `read:packages` token unless the
 package is public.
 
 **Every deploy ends all running games** — state is in memory only. Deploy when
 nobody is playing, and confirm with the user before running it: it is outward-facing.
 
-## Version bump
+## Versioning
 
-The version (currently `1.0.2`) is repeated in three places and they must stay in
-sync: the root `pom.xml`, the `<parent>` block of `backend/pom.xml`, and
-`frontend/package.json`. Bump all three in the same commit as the change that
-warrants it, and use that number as the image tag so a running container can be
-traced back to a commit.
+`pom.xml` is the **single source** of the version. It is repeated in the `<parent>`
+blocks of `backend/pom.xml` and `frontend/pom.xml` and in `frontend/package.json`
+(+ its lock file); `release.sh` keeps them in step:
 
-## Before pushing an image
+```bash
+mvn versions:set -DnewVersion=1.0.6 -DgenerateBackupPoms=false -DprocessAllModules=true
+cd frontend && npm version 1.0.6 --no-git-tag-version              # package.json + lock
+```
+
+Bump with `release.sh`, not by hand: it runs exactly those two commands. SemVer: patch for
+fixes, minor for features, major for breaking changes to how the game is played or hosted.
+
+Where to see which version runs:
+- the footer of the page (`v1.0.5 · abc1234`), from `GET /api/version`;
+- `cat ~/worldwidewalter/.env` on the server (`IMAGE_TAG`);
+- `docker inspect --format '{{json .Config.Labels}}' <container>` — the
+  `org.opencontainers.image.version` and `.revision` labels set by `build-image.sh`.
+
+## Before releasing
 
 - `mvn clean test package` is green (the `pr-ready` skill covers the full chain).
 - The change has actually been played, not only unit tested (`playtest` skill).
-- The user asked for the push. Publishing an image is outward-facing — confirm the
-  tag and that `--push` is wanted before running it.
+- The user asked for the release. `release.sh` and the Release/Deploy workflows push to
+  `main`, publish an image and restart the live app — confirm the bump before running them.

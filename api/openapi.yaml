@@ -28,6 +28,8 @@ tags:
     description: Creating, joining, running and scoring a game.
   - name: round-controller
     description: Submitting propositions, selecting one, and the round's result.
+  - name: app-info-controller
+    description: Information about the running application itself.
 
 paths:
   /api/games:
@@ -60,3 +62,5 @@ paths:
     $ref: './paths/rounds.roundId.propositions.propositionId.yaml'
   /api/rounds/{roundId}/results:
     $ref: './paths/rounds.roundId.results.yaml'
+  /api/version:
+    $ref: './paths/version.yaml'

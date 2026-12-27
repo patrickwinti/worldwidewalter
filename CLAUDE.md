@@ -18,8 +18,9 @@ single fat jar (the built Angular app is copied into the backend's `static/`).
 **Stack:** Java 25, Spring Boot 4.1.1, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
 in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
 
-There is **no CI pipeline** (the Jenkins files were removed); builds are run locally, images via
-`./build-image.sh`.
+**CI/CD is GitHub Actions** (`.github/workflows/`): `ci.yml` tests every PR and push to `main`,
+`release.yml` / `release.sh` open a release PR, `deploy.yml` builds, deploys and tags it once
+that PR is merged. See "Release" below.
 
 ## Commands
 
@@ -37,7 +38,7 @@ mvn clean package              # Runs backend + frontend tests, then packages
 Run the packaged app:
 
 ```bash
-java -jar backend/target/backend-1.0.2.jar
+java -jar backend/target/backend-1.0.5.jar
 ```
 
 ### Backend only
@@ -72,14 +73,42 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
-DEPLOY_HOST=walter ./deploy.sh 1.0.4          # build for the server's CPU, push, deploy
 ```
 
-`deploy.sh` copies `deploy/compose.yaml` and `deploy/Caddyfile` to `~/worldwidewalter` on
-the Hetzner server (Caddy for TLS in front of the app) and restarts the containers there
-(`--no-build` redeploys an existing tag, e.g. for a rollback). The repo is the source of
-truth for that setup; hand edits on the server are overwritten. Every deploy ends the games
-in progress, since all state is in memory. See the `release` skill.
+### Release (GitHub Actions)
+
+```bash
+./release.sh patch|minor|major   # bump on release/<version>, open PR "Release <version>"
+```
+
+`main` only takes changes through pull requests, so a release is a PR too. Same from the
+phone: Actions → **Release** → patch/minor/major. **Merging the release PR releases it.**
+Rollback: Actions → **Deploy** → an existing version (no rebuild).
+
+- `ci.yml`: `mvn verify` on every PR and push to `main` (x86 runner, Chrome for Karma).
+- `release.yml`: runs `release.sh` on `main` (needs "Allow GitHub Actions to create and approve
+  pull requests"). A PR opened with the workflow token gets no CI run; the Deploy build runs
+  all tests anyway.
+- `deploy.yml`: on every push to `main` it reads the `pom.xml` version; if `v<version>` is not
+  tagged yet (a release PR was merged) it builds the jar with all tests on x86, the image for
+  `linux/arm64` (the CAX11) via `build-image.sh`, pushes `<version>` + `latest` to GHCR, copies
+  `deploy/compose.yaml` + `deploy/remote-deploy.sh` to `~/worldwidewalter` and runs the script
+  there (pins `IMAGE_TAG` in `.env`, pulls, restarts, waits for the app), reads `/api/version`,
+  and only then tags the commit `v<version>`. Started by hand it deploys an existing tag.
+  Needs the repo secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`, `HETZNER_PORT`.
+
+TLS and routing are **not** in this repo: the server's one Caddy (and its single Caddyfile)
+lives in `patrickwinti/server` and reaches the app on the shared Docker network `web` by the
+alias `worldwidewalter`. The repo is the source of truth for the app's setup; hand edits on
+the server are overwritten. Every deploy ends the games in progress, since all state is in
+memory. See the `release` skill.
+
+**Versioning:** `pom.xml` is the single source of the version (kept in sync with the module
+parents and `frontend/package.json`); only `release.sh` changes it. It refuses a dirty tree, a
+branch other than `main`, a `main` out of step with `origin/main`, an already-released version
+or an open release branch. Tags `v<version>` are set by the Deploy workflow after a deploy. The running version is served at
+`GET /api/version` (from Spring Boot's build-info, revision passed in by `build-image.sh`) and
+shown in the footer; images carry `org.opencontainers.image.version` / `.revision` labels.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
 (`build-image.sh` does this for you).

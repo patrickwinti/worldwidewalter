@@ -216,6 +216,16 @@ img, svg { max-width: 100%; }
   margin-inline: auto;
 }
 
+/* Build version at the very bottom: there to look up, not to be noticed. */
+.www-version {
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-dim);
+  opacity: 0.7;
+}
+
 /* ============================================================
    Screen layout
    ============================================================ */

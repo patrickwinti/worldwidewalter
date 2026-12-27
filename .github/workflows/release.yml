@@ -1,0 +1,58 @@
+# Opens a release PR from the Actions tab (also from the GitHub app): runs release.sh, which
+# bumps the version on a branch release/<version> and opens "Release <version>" against main.
+# Merging that PR releases it (see deploy.yml).
+#
+# Needs Settings → Actions → General → "Allow GitHub Actions to create and approve pull requests".
+# A PR opened with the workflow token starts no CI run; the Deploy build runs all tests anyway.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: patch (fixes), minor (features) or major
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-pr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start the Release workflow on main (it ran on ${{ github.ref_name }})."
+          exit 1
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Bump and open the release PR
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./release.sh "${{ inputs.bump }}"
+      - name: Summary
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          URL: ${{ steps.release.outputs.url }}
+        run: echo "Release PR for **$VERSION**, merge it to deploy - $URL" >> "$GITHUB_STEP_SUMMARY"

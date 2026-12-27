@@ -1,0 +1,192 @@
+# Builds the image, pushes it to GHCR and deploys it to the Hetzner server.
+#
+# - push to main (a merged PR): if pom.xml has a version without a v<version> tag - i.e. a
+#   release PR was merged - build, deploy, then tag that commit v<version>. Any other push
+#   to main does nothing here.
+# - started by hand from the Actions tab: deploy an existing release, e.g. a rollback;
+#   tick "build" only to rebuild a release whose image is missing
+#
+# Every deploy restarts the app and so ends every running game (state is in memory).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version to deploy, e.g. 1.0.6 (needs its v<version> tag)
+        type: string
+        required: true
+      build:
+        description: Rebuild the image from the tag first (not needed for a rollback)
+        type: boolean
+        default: false
+
+# One deploy at a time; a second one waits rather than racing the first.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/patrickwinti/worldwidewalter
+  # The Hetzner CAX11 is arm64. The jar is built and tested on x86 (Chrome for Karma is
+  # preinstalled there); only the image is assembled for arm64.
+  PLATFORM: linux/arm64
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.v.outputs.release }}
+      version: ${{ steps.v.outputs.version }}
+      ref: ${{ steps.v.outputs.ref }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        if: github.event_name == 'push'
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+      - id: v
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_BUILD: ${{ inputs.build }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            VERSION="$(mvn -q -N help:evaluate -Dexpression=project.version -DforceStdout)"
+            if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+              echo "v$VERSION is already released: nothing to deploy for this push."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            REF="$GITHUB_SHA"
+            BUILD=true
+          else
+            VERSION="${INPUT_VERSION#v}"
+            if ! git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+              echo "::error::There is no tag v$VERSION: only released versions can be deployed."
+              exit 1
+            fi
+            REF="v$VERSION"
+            BUILD="$INPUT_BUILD"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$VERSION' is not a MAJOR.MINOR.PATCH version."
+            exit 1
+          fi
+          {
+            echo "release=true"
+            echo "version=$VERSION"
+            echo "ref=$REF"
+            echo "build=$BUILD"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploying $VERSION from $REF (build: $BUILD)"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.release == 'true' && needs.prepare.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (with all tests) and push
+        env:
+          DOCKER_PLATFORM: ${{ env.PLATFORM }}
+          MAVEN_ARGS: -B -ntp
+        run: ./build-image.sh "worldwidewalter:${{ needs.prepare.outputs.version }}" --push
+
+  deploy:
+    needs: [prepare, build]
+    # Runs after a successful build, or straight away when no build was asked for.
+    if: >-
+      always() && needs.prepare.result == 'success' && needs.prepare.outputs.release == 'true'
+      && (needs.build.result == 'success' || needs.build.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://worldwidewalter.ch
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image exists
+        run: docker manifest inspect "$IMAGE:${{ needs.prepare.outputs.version }}" > /dev/null
+      - name: Copy compose file and deploy script
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_PORT || 22 }}
+          source: deploy/compose.yaml,deploy/remote-deploy.sh
+          target: ~/worldwidewalter
+          strip_components: 1
+      - name: Switch the server to the new version
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.HETZNER_HOST }}
+          username: ${{ secrets.HETZNER_USER }}
+          key: ${{ secrets.HETZNER_SSH_KEY }}
+          port: ${{ secrets.HETZNER_PORT || 22 }}
+          script: bash ~/worldwidewalter/remote-deploy.sh "${{ needs.prepare.outputs.version }}"
+      - name: Live version
+        run: |
+          for i in $(seq 1 10); do
+            if LIVE="$(curl -fsS https://worldwidewalter.ch/api/version)"; then
+              echo "Live: $LIVE"
+              echo "Deployed **$LIVE** to https://worldwidewalter.ch" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::warning::https://worldwidewalter.ch/api/version did not answer."
+
+  # Only a release that actually ran gets its tag, so every v<version> names a deployed commit.
+  # If the build or deploy failed, the version stays untagged: re-run this workflow, or fix it
+  # in a new PR - the next push to main retries the release.
+  tag:
+    needs: [prepare, deploy]
+    if: github.event_name == 'push' && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.ref }}
+      - name: Tag v${{ needs.prepare.outputs.version }}
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VERSION" -m "Release $VERSION"
+          git push origin "v$VERSION"

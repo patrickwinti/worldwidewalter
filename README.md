@@ -44,14 +44,20 @@ Then open http://localhost:8080.
 ### Release and deploy
 
 ```bash
-./build-image.sh worldwidewalter:1.0.4 --push   # build and push to ghcr.io/patrickwinti/worldwidewalter
-DEPLOY_HOST=walter ./deploy.sh 1.0.4            # build for the server, push, deploy
+./release.sh minor     # 1.0.5 -> 1.1.0 on release/1.1.0, opens PR "Release 1.1.0"
 ```
 
-`DEPLOY_HOST` is an ssh target, e.g. a `Host walter` entry in `~/.ssh/config` with the
-server's address, user and port. `deploy.sh` copies `deploy/compose.yaml` and
-`deploy/Caddyfile` to `~/worldwidewalter` on the server, so the server setup lives in
-this repo. All game state is in memory, so a deploy ends every running game.
+Merging the release PR starts the **Deploy** workflow: it builds and tests the jar, pushes the
+arm64 image to `ghcr.io/patrickwinti/worldwidewalter`, deploys it to the Hetzner server and
+tags the commit `v1.1.0`. From the phone: Actions → **Release** → patch / minor / major, then
+merge the PR it opens. Rollback: Actions → **Deploy** → enter an older version. Every pull
+request is tested by the **CI** workflow.
+
+Day to day: branch → PR (CI green) → merge to `main`; release whenever you like.
+
+The workflow copies `deploy/compose.yaml` and `deploy/remote-deploy.sh` to
+`~/worldwidewalter` on the server, so the app's setup lives in this repo. TLS and routing
+(the server's one Caddyfile) live in `patrickwinti/server`. All game state is in memory, so a deploy ends every running game.
 
 ### API contract
 

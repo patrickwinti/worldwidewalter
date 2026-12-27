@@ -11,7 +11,7 @@
     <parent>
         <groupId>ch.worldwidewalter</groupId>
         <artifactId>www</artifactId>
-        <version>1.0.2</version>
+        <version>1.0.5</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
 
@@ -19,6 +19,8 @@
         <openapi-generator.version>7.19.0</openapi-generator.version>
         <openapi.spec>${project.basedir}/../api/openapi.yaml</openapi.spec>
         <openapi.bundle.dir>${project.build.directory}/openapi-bundle</openapi.bundle.dir>
+        <!-- Short git commit of the build; build-image.sh passes the real one (-Dgit.revision). -->
+        <git.revision>unknown</git.revision>
     </properties>
 
     <dependencies>
@@ -172,6 +174,18 @@
                         <goals>
                             <goal>repackage</goal>
                         </goals>
+                    </execution>
+                    <execution>
+                        <!-- META-INF/build-info.properties: version and revision for GET /api/version. -->
+                        <id>build-info</id>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                        <configuration>
+                            <additionalProperties>
+                                <revision>${git.revision}</revision>
+                            </additionalProperties>
+                        </configuration>
                     </execution>
                 </executions>
             </plugin>

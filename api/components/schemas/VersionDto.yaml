@@ -1,0 +1,16 @@
+title: VersionDto
+description: Which build of the application is running.
+type: object
+required:
+  - version
+  - revision
+properties:
+  version:
+    type: string
+    description: >-
+      Release version from pom.xml, e.g. 1.0.5. Matches the image tag and the git tag v1.0.5
+      that release.sh sets.
+  revision:
+    type: string
+    description: >-
+      Short git commit the build was made from, or "unknown" for a build outside build-image.sh.

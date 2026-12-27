@@ -55,7 +55,7 @@ Good grilling material, because they are where this codebase actually bites:
   `gameId`/`playerId`/`playerToken`/`playerName` cookies in the frontend. Where may the
   token appear, and what stops a player from acting with someone else's public id?
 - **Presence.** WebSocket `PlayerSessionRegistry`, the disconnect grace period, and
-  `markAbsentAfterDestruction` on unload. Why *absent* rather than *leave*?
+  `markAbsentAfterDestruction` on `pagehide`. Why *absent* rather than *leave*?
 - **Timers.** `round.proposition-submission-duration`,
   `round.selection-submission-duration`, `round.continue-wait-duration`. Who moves
   the round on when a player never answers?

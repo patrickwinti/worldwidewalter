@@ -22,8 +22,21 @@ export class AppComponent implements OnInit {
     return false;
   }
 
-  @HostListener('window:unload')
-  unloadHandler() {
+  /**
+   * Marks the player absent when the page goes away: closed, reloaded or navigated off.
+   *
+   * <p>{@code pagehide} rather than {@code unload}: current Chromium blocks {@code unload}
+   * listeners by permissions policy, so the Beacon never left the browser. {@code pagehide} also
+   * fires when the page enters the back/forward cache; if it is restored from there, the STOMP
+   * client reconnects and its presence registration marks the player connected again.
+   *
+   * <p>Deliberately not {@code visibilitychange}: a tab that is merely backgrounded keeps its
+   * live WebSocket session, so the backend ignores the Beacon anyway, and if the OS later freezes
+   * or kills the tab, the closed socket (or the missed heartbeats) marks the player disconnected.
+   * Sending it on every tab switch would only add noise.
+   */
+  @HostListener('window:pagehide')
+  pageHideHandler() {
     this.markAbsent();
   }
 

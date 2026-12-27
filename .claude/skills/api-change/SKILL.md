@@ -68,7 +68,7 @@ api/openapi.yaml + api/paths/ + api/components/
    - the secret `X-PLAYER-TOKEN` header, injected from `StateService`;
    - the 425 *Too Early* polling retry from `HttpPollingInterceptor`, plus
      `SKIP_LOADING` for background polls that must not show the spinner;
-   - `markAbsentAfterDestruction`, which uses the Beacon API on page unload, and
+   - `markAbsentAfterDestruction`, which uses the Beacon API on `pagehide`, and
      the retry around a player's own submission.
 
 5. **Tests.** Controller tests (`GameControllerTest`, `RoundControllerTest`) for the

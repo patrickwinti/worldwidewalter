@@ -35,7 +35,7 @@ const SUBMIT_RETRY_DELAY_MS = 500;
  * <ul>
  *   <li>the 425 "Too Early" polling retry &mdash; handled by {@code HttpPollingInterceptor}
  *       which still wraps every generated request;</li>
- *   <li>{@code markAbsentAfterDestruction} using the Beacon API on page unload, which cannot
+ *   <li>{@code markAbsentAfterDestruction} using the Beacon API on {@code pagehide}, which cannot
  *       go through {@code HttpClient};</li>
  *   <li>the retry around a player's own submission, so a single failed request does not
  *       silently drop their answer.</li>

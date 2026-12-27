@@ -223,7 +223,7 @@ ch.worldwidewalter/
   minimum-player check.
 - Disconnect is detected two ways: the STOMP `SessionDisconnectEvent`
   (`WebSocketEventListener` → `PlayerSessionRegistry`) and a Beacon `POST
-  /games/{id}/players/{playerId}/disconnect` (token as body) on page unload. A (re)connecting
+  /games/{id}/players/{playerId}/disconnect` (token as body) on `pagehide`. A (re)connecting
   socket registers via `/app/presence/register` with its token and clears the grace timer; a
   registration with an unknown token is ignored. `PlayerSessionRegistry` tracks live sessions per
   player (keyed on the public id the token resolved to): a socket close only disconnects the
@@ -259,7 +259,7 @@ server-side timers as a backstop.
 | POST | `/games` | Create game, register creator as host |
 | POST | `/games/{gameId}/players` | Join |
 | DELETE | `/games/{gameId}/players/{playerId}` | Leave (removes player + points) |
-| POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on unload) |
+| POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on `pagehide`) |
 | POST | `/games/{gameId}/players/{playerId}/rejoin` | Rejoin after reload |
 | GET | `/games/{gameId}/lobby` | Lobby snapshot |
 | POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
@@ -324,7 +324,9 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
   resume the remembered game (lobby if not started yet); the app bar and the lobby offer to
   leave it. Entering a different game leaves the previous one.
-- On page unload the Beacon API marks the player **absent** (not "leave"), preserving seat and points.
+- When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
+  marks the player **absent** (not "leave"), preserving seat and points. Not sent on
+  `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.
 - `NotificationService` surfaces submissions that never reached the backend; `GameService` retries
   a player's own proposition/selection twice before giving up.
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which

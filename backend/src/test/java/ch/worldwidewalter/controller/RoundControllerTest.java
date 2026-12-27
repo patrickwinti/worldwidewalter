@@ -10,6 +10,7 @@ import ch.worldwidewalter.service.RoundError;
 import ch.worldwidewalter.service.RoundService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import ch.worldwidewalter.service.PropositionError;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +25,7 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -251,4 +253,58 @@ class RoundControllerTest {
         return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
                 .withZone(ZoneId.of("UTC")).format(getFixedClockInstant().plus(duration));
     }
+
+    //region input limits (maxLength / minItems from api/components/schemas/PropositionSubmissionDto.yaml)
+    @Test
+    void testSubmitProposition_204_gapAtLimit() throws Exception {
+        String gap = "a".repeat(42);
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"" + gap + "\"]}")
+                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isNoContent());
+        verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, List.of(gap));
+    }
+    
+    @Test
+    void testSubmitProposition_400_gapTooLong() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"ok\", \"" + "a".repeat(43) + "\"]}")
+                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(roundService);
+    }
+    
+    @Test
+    void testSubmitProposition_400_noGaps() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[]}")
+                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(roundService);
+    }
+    
+    @Test
+    void testSubmitProposition_400_nullGapReachesServiceUntrimmed() throws Exception {
+        doThrow(new PropositionError.InvalidException("a gap is null")).when(roundService).submitProposition(any(), any(), any());
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\" one \", null]}")
+                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+        verify(roundService).submitProposition(ROUND_ID, PLAYER_ID, Arrays.asList("one", null));
+    }
+    
+    @Test
+    void testSubmitProposition_400_invalidForPrompt() throws Exception {
+        doThrow(new PropositionError.InvalidException("expected 1 gaps but got 2")).when(roundService).submitProposition(any(), any(), any());
+        mvc.perform(MockMvcRequestBuilders.post("/api/rounds/{roundId}/propositions", ROUND_ID)
+                        .content("{\"gaps\":[\"one\", \"two\"]}")
+                        .header(HEADER_PLAYER, PLAYER_ID)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+    }
+    //endregion
 }

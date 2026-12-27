@@ -25,7 +25,10 @@
             "type" : "string"
           },
           "playerName" : {
-            "description" : "Display name of the host. Leading and trailing whitespace is trimmed by the server.",
+            "description" : "Display name of the host, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.",
+            "maxLength" : 42,
+            "minLength" : 1,
+            "pattern" : ".*\\S.*",
             "type" : "string"
           }
         },
@@ -88,7 +91,10 @@
         "description" : "The name a player wants to join a game under.",
         "properties" : {
           "playerName" : {
-            "description" : "Display name. Leading and trailing whitespace is trimmed by the server.",
+            "description" : "Display name, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. The limit is MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts; OpenApiSpecTest keeps the two in step.",
+            "maxLength" : 42,
+            "minLength" : 1,
+            "pattern" : ".*\\S.*",
             "type" : "string"
           }
         },
@@ -146,10 +152,12 @@
         "description" : "A player's answer to the prompt.",
         "properties" : {
           "gaps" : {
-            "description" : "One word per gap in the prompt, in order. Each entry is trimmed by the server.",
+            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them not blank. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
             "items" : {
+              "maxLength" : 42,
               "type" : "string"
             },
+            "minItems" : 1,
             "type" : "array"
           }
         },
@@ -337,7 +345,7 @@
             "description" : "Game created"
           },
           "400" : {
-            "description" : "Missing host name, or missing or unsupported language"
+            "description" : "Host name missing, blank or longer than 42 characters, or missing or unsupported language"
           },
           "409" : {
             "description" : "Game exists with that ID"
@@ -464,7 +472,7 @@
             "description" : "Player has joined the game"
           },
           "400" : {
-            "description" : "Missing player name"
+            "description" : "Player name missing, blank or longer than 42 characters"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -948,7 +956,7 @@
             "description" : "Proposition submitted to round"
           },
           "400" : {
-            "description" : "Missing proposition"
+            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or every gap blank"
           },
           "404" : {
             "description" : "Either round or player has not been found"

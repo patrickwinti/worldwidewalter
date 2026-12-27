@@ -348,4 +348,69 @@ class GameControllerTest {
                         .header(HEADER_PLAYER, PLAYER_ID))
                 .andExpect(status().isNotFound());
     }
+
+    //region input limits (maxLength / non-blank from api/components/schemas/PlayerJoinRequestDto.yaml)
+    private static final String NAME_AT_LIMIT = "a".repeat(42);
+    
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "\\t"})
+    void testCreateGame_400_blankName(String name) throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"" + name + "\",\"language\":\"de\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(gameService);
+    }
+    
+    @Test
+    void testCreateGame_400_nameTooLong() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"" + NAME_AT_LIMIT + "b\",\"language\":\"de\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(gameService);
+    }
+    
+    @Test
+    void testCreateGame_200_nameAtLimit() throws Exception {
+        var game = createGame(GAME_ID);
+        var host = createPlayer(NAME_AT_LIMIT);
+        game.registerPlayer(host);
+        game.setHostId(host.getId());
+        when(gameService.createGame(NAME_AT_LIMIT, Language.DE)).thenReturn(game);
+        mvc.perform(MockMvcRequestBuilders.post("/api/games")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"" + NAME_AT_LIMIT + "\",\"language\":\"de\"}"))
+                .andExpect(status().isOk());
+        verify(gameService).createGame(NAME_AT_LIMIT, Language.DE);
+    }
+    
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void testEnterGame_400_blankName(String name) throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/players", GAME_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"" + name + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(gameService);
+    }
+    
+    @Test
+    void testEnterGame_400_nameTooLong() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/players", GAME_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"playerName\":\"" + "x".repeat(10_000) + "\"}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(gameService);
+    }
+    
+    @Test
+    void testEnterGame_400_missingName() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/players", GAME_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(gameService);
+    }
+    //endregion
 }

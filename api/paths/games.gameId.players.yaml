@@ -18,7 +18,7 @@ post:
           schema:
             $ref: '../components/schemas/PlayerDto.yaml'
     '400':
-      description: Missing player name
+      description: Player name missing, blank or longer than 42 characters
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '409':

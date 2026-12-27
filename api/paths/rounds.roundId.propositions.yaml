@@ -35,7 +35,9 @@ post:
     '204':
       description: Proposition submitted to round
     '400':
-      description: Missing proposition
+      description: >-
+        Proposition missing, a gap longer than 42 characters, a number of gaps that does not
+        match the prompt, or every gap blank
     '404':
       description: Either round or player has not been found
     '409':

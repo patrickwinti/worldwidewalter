@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 import java.time.temporal.ChronoUnit;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Callable;
@@ -106,8 +107,8 @@ class GameIntegrationTest {
         gameService.enterRound(gameId, shulamitPlayer.getId());
         
         var round1 = gameService.getRoundOpenForPropositions(gameId, shulamitPlayer.getId());
-        roundService.submitProposition(round1.getId(), caelanPlayer.getId(), List.of(" Perikles"));
-        roundService.submitProposition(round1.getId(), cardeaPlayer.getId(), List.of("Eleonore"));
+        roundService.submitProposition(round1.getId(), caelanPlayer.getId(), answer(round1, " Perikles"));
+        roundService.submitProposition(round1.getId(), cardeaPlayer.getId(), answer(round1, "Eleonore"));
         
         // can't participate in round anymore
         offsetFixedClockBy(gameProperties.getPropositionSubmissionDuration().minus(gameProperties.getRoundEnterLimitDuration()).plus(1, ChronoUnit.SECONDS));
@@ -115,8 +116,8 @@ class GameIntegrationTest {
         assertThrows(RoundError.IllegalOperationException.class, () -> gameService.enterRound(gameId, neusPlayer.getId()));
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
         
-        roundService.submitProposition(round1.getId(), grifudPlayer.getId(), List.of("Lysistrata"));
-        roundService.submitProposition(round1.getId(), shulamitPlayer.getId(), List.of("Yedidia"));
+        roundService.submitProposition(round1.getId(), grifudPlayer.getId(), answer(round1, "Lysistrata"));
+        roundService.submitProposition(round1.getId(), shulamitPlayer.getId(), answer(round1, "Yedidia"));
         
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
         
@@ -161,7 +162,8 @@ class GameIntegrationTest {
                 .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
         String round1Id = Objects.requireNonNull(game.getCurrentRound()).getId();
-        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), List.of("answer")));
+        var gaps = answer(game.getCurrentRound(), "answer");
+        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), gaps));
         var round1 = roundService.getRoundReadyForSelections(round1Id, players.get(0).getId());
         players.forEach(player -> {
             if (!round1.isSphinx(player.getId())) {
@@ -192,7 +194,7 @@ class GameIntegrationTest {
                 .toList();
         String roundId = Objects.requireNonNull(game.getCurrentRound()).getId();
         for (int i = 0; i < players.size(); i++) {
-            var gaps = List.of("answer " + i);
+            var gaps = answer(game.getCurrentRound(), "answer " + i);
             roundService.submitProposition(roundId, players.get(i).getId(), gaps);
             // A retry after a lost response, also for the last one, which closed the phase.
             roundService.submitProposition(roundId, players.get(i).getId(), gaps);
@@ -223,7 +225,8 @@ class GameIntegrationTest {
                 .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
         String round1Id = Objects.requireNonNull(game.getCurrentRound()).getId();
-        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), List.of("one")));
+        var gaps = answer(game.getCurrentRound(), "one");
+        players.forEach(player -> roundService.submitProposition(round1Id, player.getId(), gaps));
         Round roundReadyForSelections = roundService.getRoundReadyForSelections(round1Id, players.get(0).getId());
         assertEquals(round1Id, roundReadyForSelections.getId());
         
@@ -242,5 +245,10 @@ class GameIntegrationTest {
         
         var roundCloseForSelection2 = roundService.getRoundClosedForSelections(round1Id, player2);
         assertEquals(round1Id, roundCloseForSelection2.getId());
+    }
+    
+    /** One gap per walter of the round's prompt: the default deck mixes one- and two-walter prompts. */
+    private static List<String> answer(Round round, String text) {
+        return Collections.nCopies(Objects.requireNonNull(round).getPrompt().getWalters().size(), text);
     }
 }

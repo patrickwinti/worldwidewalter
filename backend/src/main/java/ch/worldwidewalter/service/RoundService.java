@@ -49,14 +49,16 @@ public interface RoundService {
      *
      * @param roundId  round identifier
      * @param playerId player identifier
-     * @param gaps     the player's answers for the prompt's gaps
-     * @throws RoundError.NotFoundException     if round is not found
-     * @throws PlayerError.NotFoundException    if player is not found
-     * @throws RoundError.IllegalStateException if the round has no sphinx yet
-     * @throws RoundError.ConflictException     if the player already submitted a different
-     *                                          proposition, or the proposition phase is over
+     * @param gaps     one entry per walter of the round's prompt, at least one of them not blank
+     * @throws RoundError.NotFoundException      if round is not found
+     * @throws PlayerError.NotFoundException     if player is not found
+     * @throws PropositionError.InvalidException if the gaps do not match the prompt's walters,
+     *                                           contain null or are all blank
+     * @throws RoundError.IllegalStateException  if the round has no sphinx yet
+     * @throws RoundError.ConflictException      if the player already submitted a different
+     *                                           proposition, or the proposition phase is over
      */
-    void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) throws RoundError.NotFoundException, PlayerError.NotFoundException;
+    void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) throws RoundError.NotFoundException, PlayerError.NotFoundException, PropositionError.InvalidException;
     
     /**
      * Player selects a proposition in given round.

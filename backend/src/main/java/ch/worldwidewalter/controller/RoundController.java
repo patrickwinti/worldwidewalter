@@ -38,7 +38,11 @@ public class RoundController implements RoundControllerApi {
     //region Round endpoints
     @Override
     public ResponseEntity<Void> submitProposition(String roundId, String playerId, PropositionSubmissionDto proposition) {
-        List<String> trimmedGaps = proposition.getGaps().stream().map(String::trim).toList();
+        // A JSON null entry passes Bean Validation; keep it so the service rejects it as a 400
+        // rather than failing here with a NullPointerException.
+        List<String> trimmedGaps = proposition.getGaps().stream()
+                .map(gap -> gap == null ? null : gap.trim())
+                .toList();
         roundService.submitProposition(roundId, playerId, trimmedGaps);
         logger.log(Level.INFO, "proposition submitted successfully");
         return ResponseEntity.noContent().build();

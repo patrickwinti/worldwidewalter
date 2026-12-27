@@ -15,7 +15,7 @@ prompt and try to deceive the others into selecting their answer as the one comi
 "Sphinx" (a rotating role). Monorepo: Spring Boot backend + Angular frontend, packaged into a
 single fat jar (the built Angular app is copied into the backend's `static/`).
 
-**Stack:** Java 25, Spring Boot 4.1.4, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
+**Stack:** Java 25, Spring Boot 4.2.1, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
 in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
 
 **CI/CD is GitHub Actions** (`.github/workflows/`): `ci.yml` tests every PR and push to `main`,
@@ -291,7 +291,7 @@ server-side timers as a backstop.
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `clean-up-service.game-cleanup.interval=PT30M`, `lobby.host-check.interval=PT2S`
 - `prompt.deck-en.location=classpath:deck_en.txt`, `prompt.deck-de.location=classpath:deck_de.txt`
-- `app.https-redirect.enabled=true`, `server.forward-headers-strategy=framework`
+- `app.https-redirect.enabled=true`, `server.request.header.forwarded.strategy=framework`
 - `Game.MIN_PLAYERS_TO_CONTINUE` (3) is a constant in the model, not a property.
 
 ### Frontend (`frontend/src/app`)

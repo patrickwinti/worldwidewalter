@@ -17,7 +17,7 @@ import java.io.IOException;
  * <p>
  * TLS is terminated by the reverse proxy in front of the application, so the effective
  * scheme is taken from the forwarded headers (enabled via
- * {@code server.forward-headers-strategy=framework}). When the effective request is not
+ * {@code server.request.header.forwarded.strategy=framework}). When the effective request is not
  * secure, the client is redirected to the same URL over HTTPS.
  * <p>
  * The filter is disabled by default and enabled via {@code app.https-redirect.enabled=true}

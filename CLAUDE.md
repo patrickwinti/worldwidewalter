@@ -15,7 +15,7 @@ prompt and try to deceive the others into selecting their answer as the one comi
 "Sphinx" (a rotating role). Monorepo: Spring Boot backend + Angular frontend, packaged into a
 single fat jar (the built Angular app is copied into the backend's `static/`).
 
-**Stack:** Java 25, Spring Boot 4.1.1, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
+**Stack:** Java 25, Spring Boot 4.1.4, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
 in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
 
 **CI/CD is GitHub Actions** (`.github/workflows/`): `ci.yml` tests every PR and push to `main`,

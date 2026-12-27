@@ -16,7 +16,9 @@ get:
       $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       description: Either round or player has not been found
-    '405':
+    '409':
+      description: The round is over, so there is nothing left to select
+    '425':
       description: Not all players have sent their proposition
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'

@@ -49,8 +49,9 @@ export class SelectPropositionComponent {
     return !this.isSphinx() && this.allPropositionsReadOnly();
   }
 
+  /** The time is up: a pick that was marked but not confirmed yet still counts. */
   continue() {
-    this.selectedPropositionEmitter.emit(undefined);
+    this.selectedPropositionEmitter.emit(this.selectedId);
   }
 
   private allPropositionsReadOnly(): boolean {

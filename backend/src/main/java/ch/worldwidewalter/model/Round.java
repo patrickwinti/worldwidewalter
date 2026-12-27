@@ -7,11 +7,11 @@ import lombok.*;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static ch.worldwidewalter.utils.InstantWrapper.isInFuture;
 
@@ -51,7 +51,11 @@ public class Round {
     @Setter
     private boolean hasNonSphinxPropositionBeenSelected = false;
     
-    private final List<Proposition> propositions = new ArrayList<>();
+    /**
+     * Copy-on-write: requests read the round (to map it onto a response) without the lock that
+     * guards changes, so a proposition may be added while the list is being iterated.
+     */
+    private final List<Proposition> propositions = new CopyOnWriteArrayList<>();
     private final Map<String, String> selections = new ConcurrentHashMap<>();
     /**
      * Points earned in this round per player, so results can show what the round itself scored
@@ -92,6 +96,20 @@ public class Round {
         }
         this.propositionSubmissionEnd = InstantWrapper.getNow();
         this.selectionSubmissionEnd = InstantWrapper.offsetNow(selectionDuration);
+    }
+    
+    /**
+     * Ends the round at this moment.
+     * <p>
+     * Called once every expected selection has arrived. Without it the round would count as
+     * running again as soon as a player who was absent when it finished comes back, and everybody
+     * looking at the results would be sent back to waiting.
+     */
+    public void closeSelectionPhase() {
+        if (!acceptsSelections()) {
+            return;
+        }
+        this.selectionSubmissionEnd = InstantWrapper.getNow();
     }
     
     /**
@@ -147,7 +165,7 @@ public class Round {
      *
      * @return the number of selections submitted
      */
-    int getNumberOfSelectionsSubmitted() {
+    public int getNumberOfSelectionsSubmitted() {
         return selections.size();
     }
     
@@ -156,7 +174,7 @@ public class Round {
      *
      * @return the number of propositions submitted
      */
-    int getNumberOfPropositionsSubmitted() {
+    public int getNumberOfPropositionsSubmitted() {
         return propositions.stream()
                 .map(proposition -> proposition.getPlayerIds().size())
                 .reduce(0, Integer::sum);
@@ -167,7 +185,7 @@ public class Round {
      *
      * @return true if player can still submit propositions
      */
-    boolean acceptsPropositions() {
+    public boolean acceptsPropositions() {
         return sphinx != null && propositionSubmissionEnd != null && isInFuture(propositionSubmissionEnd);
     }
     
@@ -185,7 +203,7 @@ public class Round {
      *
      * @return true if round is finished
      */
-    boolean isFinished() {
+    public boolean isFinished() {
         return sphinx != null && !acceptsSelections() && !acceptsPropositions();
     }
     

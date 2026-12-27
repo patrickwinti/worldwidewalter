@@ -25,6 +25,11 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
       'startGame',
       'getLobby',
       'submitProposition',
+      'submitPropositionSelection',
+      'getAllPropositions',
+      'getResultsForRound',
+      'enterRound',
+      'getRound',
       'getRoundStatus',
       'markAbsentAfterDestruction',
       'getVersion'
@@ -60,7 +65,10 @@ export function getStateServiceMock(): jasmine.SpyObj<StateService> {
       'setPlayerName',
       'getPlayerName',
       'setRound',
-      'getRound'
+      'getRound',
+      'setState',
+      'setPrompt',
+      'isInRound'
     ]
   )
 }

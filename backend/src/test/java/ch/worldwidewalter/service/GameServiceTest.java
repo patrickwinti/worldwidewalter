@@ -108,7 +108,7 @@ class GameServiceTest {
         game.addRound(round);
         List<Player> players = IntStream.range(0, 4).mapToObj(i -> registerPlayer(game))
                 .peek(player -> assertThrows(RoundError.IllegalStateException.class,
-                        () -> gameService.getRoundOpenForPropositions(GAME_ID, player.getId())))
+                        () -> gameService.getRoundForPlayer(GAME_ID, player.getId())))
                 .toList();
         
         enableFixedClocked();
@@ -116,11 +116,13 @@ class GameServiceTest {
         players.forEach(game::moveToActivePlayers);
         
         final String anyPlayerId = players.get(0).getId();
-        assertEquals(round, gameService.getRoundOpenForPropositions(GAME_ID, anyPlayerId));
+        assertEquals(round, gameService.getRoundForPlayer(GAME_ID, anyPlayerId));
         
+        // A player who was not in the round when it closed for new propositions has to wait.
+        var outsider = registerPlayer(game);
         offsetFixedClockBy(ROUND_DURATION);
         
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(GAME_ID, anyPlayerId));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(GAME_ID, outsider.getId()));
     }
     
     @Test
@@ -131,14 +133,14 @@ class GameServiceTest {
         IntStream.range(0, 4).forEach(i -> registerPlayer(game));
         round.setSphinx(getRandomPlayer(game));
         
-        assertThrows(PlayerError.NotFoundException.class, () -> gameService.getRoundOpenForPropositions(GAME_ID, UNKNOWN_PLAYER_ID));
+        assertThrows(PlayerError.NotFoundException.class, () -> gameService.getRoundForPlayer(GAME_ID, UNKNOWN_PLAYER_ID));
     }
     
     @Test
     void testGetRoundOpenForPropositions_GameNotFound() {
         mockGameNotFoundInRepository(GAME_ID);
         
-        assertThrows(GameError.NotFoundException.class, () -> gameService.getRoundOpenForPropositions(GAME_ID, UNKNOWN_PLAYER_ID));
+        assertThrows(GameError.NotFoundException.class, () -> gameService.getRoundForPlayer(GAME_ID, UNKNOWN_PLAYER_ID));
     }
     
     @Test
@@ -151,7 +153,7 @@ class GameServiceTest {
                 .toList();
         round.setSphinx(getRandomPlayer(game));
         
-        players.forEach(player -> assertEquals(round, gameService.getRoundOpenForPropositions(GAME_ID, player.getId())));
+        players.forEach(player -> assertEquals(round, gameService.getRoundForPlayer(GAME_ID, player.getId())));
     }
     
     @Test
@@ -485,5 +487,20 @@ class GameServiceTest {
         doThrow(GameError.NotFoundException.class)
                 .when(entityService).getGame(gameId);
     }
-    
+
+    @Test
+    void playerOfTheRoundCanComeBackDuringTheSelectionPhase() {
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, 4).mapToObj(i -> registerPlayer(game)).toList();
+        players.forEach(player -> gameService.enterRound(GAME_ID, player.getId()));
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        players.forEach(player -> round.addProposition(createProposition(player.getId(), player.getId())));
+        round.closePropositionPhase();
+        assertFalse(game.canRoundBeEntered());
+        
+        var returning = players.get(1).getId();
+        assertDoesNotThrow(() -> gameService.enterRound(GAME_ID, returning));
+        assertSame(round, gameService.getRoundForPlayer(GAME_ID, returning));
+        assertSame(round, game.getCurrentRound());
+    }
 }

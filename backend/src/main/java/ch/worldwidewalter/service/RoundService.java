@@ -37,6 +37,7 @@ public interface RoundService {
      * @return new or existing round
      * @throws RoundError.NotFoundException     if round is not found
      * @throws RoundError.IllegalStateException if not all players submitted their proposition
+     * @throws RoundError.ConflictException     if the round is already over
      * @throws PlayerError.NotFoundException    player not active in round
      */
     Round getRoundReadyForSelections(@NotNull String roundId, @NotNull String playerId) throws RoundError.NotFoundException, RoundError.IllegalStateException, PlayerError.NotFoundException;

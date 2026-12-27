@@ -255,6 +255,12 @@ ch.worldwidewalter/
   only over HTTPS. A new external host (font, image, API) must be added to its CSP. Inline
   scripts are blocked, so `inlineCritical` must stay off in `frontend/angular.json`.
 
+**Round progress:** a phase closes when no *present* active player still owes their part
+(`Game.getPlayersMissing*`), not when a number of answers is reached: answers of players who left
+stay in the round but do not replace those of present ones. The collections in `Game`, `Round` and
+`Proposition` are concurrent/copy-on-write, because mappers and broadcasts read them outside the
+lock.
+
 **Presence and host handling:**
 - Players are **connected**, or **disconnected but still present** for a 10 s grace period
   (`Game.DISCONNECT_GRACE`) — a short hiccup must not drop them from a round or the
@@ -289,9 +295,13 @@ ch.worldwidewalter/
 
 **HTTP polling:** endpoints that wait for other players answer **425 Too Early**; the frontend
 interceptor retries after 1 s and flags the wait as "waiting for players". Round phases also have
-server-side timers as a backstop. A **429** is retried after `Retry-After` (1–30 s, at most 5
-times in a row), except for creating and joining a game (`RETRY_WHEN_THROTTLED` = false),
-where the page shows `common.tooManyRequests`; a **503** on creation shows `common.serverFull`.
+server-side timers as a backstop. A state that waiting cannot change is a **409** instead (e.g.
+asking for the propositions of a finished round). A **429** is retried after `Retry-After`
+(1–30 s, at most 5 times in a row), except for creating and joining a game
+(`RETRY_WHEN_THROTTLED` = false), where the page shows `common.tooManyRequests`; a **503** on
+creation shows `common.serverFull`. Requests of a running round also carry `RETRY_UNREACHABLE`:
+they are repeated while the backend cannot be reached (no response, 502–504), so they must stay
+idempotent.
 
 **REST endpoints** (all under `/api`):
 
@@ -305,7 +315,7 @@ where the page shows `common.tooManyRequests`; a **503** on creation shows `comm
 | GET | `/games/{gameId}/lobby` | Lobby snapshot |
 | POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
 | PUT | `/games/{gameId}/rounds` | Enter/continue into the current round |
-| GET | `/games/{gameId}/rounds` | Current round for this player |
+| GET | `/games/{gameId}/rounds` | Current round for this player and their next step |
 | GET | `/games/{gameId}/rounds/status` | What the round is waiting for |
 | GET | `/games/{gameId}/results` | Overall ranking |
 | POST | `/rounds/{roundId}/propositions` | Submit proposition |
@@ -348,7 +358,7 @@ component/
   game/                  GameContainer, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
-  count-down/ error/ info/ language-switch/ overlay-spinner/ qr-code/
+  count-down/ error/ info/ language-switch/ notification/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             WsService (STOMP), CookieService, NotificationService, LoadingService,
             AppConfigService, HttpPollingInterceptor, LanguageService
@@ -378,7 +388,10 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
   marks the player **absent** (not "leave"), preserving seat and points. Not sent on
   `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.
-- `NotificationService` surfaces submissions that never reached the backend; `GameService` retries
+- `RoundDto.nextStep` (propose / select / results) tells a client where the player left off, so a
+  reload continues the running round in any phase.
+- `NotificationService` surfaces submissions that never reached the backend (shown as a toast by
+  `NotificationComponent`); `GameService` retries
   a player's own proposition/selection twice before giving up.
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which
   defines the keys) and `i18n/de.ts`; templates use the `t` pipe, code uses `LanguageService.t()`.

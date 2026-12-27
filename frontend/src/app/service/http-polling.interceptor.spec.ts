@@ -13,6 +13,7 @@ import {
   HttpPollingInterceptor,
   MAX_THROTTLED_RETRIES,
   PLAYER_TOKEN_HEADER,
+  RETRY_UNREACHABLE,
   RETRY_WHEN_THROTTLED
 } from "./http-polling.interceptor";
 import { getLoadingServiceMock, getStateServiceMock } from "../testing/mock-services";
@@ -70,6 +71,49 @@ describe('HttpPollingInterceptor', () => {
     interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/lobby'), handler).subscribe();
 
     expect(sentRequest().headers.has(PLAYER_TOKEN_HEADER)).toBeFalse();
+  });
+
+  /** Fails with the given status twice, then succeeds. */
+  const failTwiceWith = (status: number) => {
+    let attempts = 0;
+    handler.handle.and.returnValue(defer(() => ++attempts <= 2
+      ? throwError(() => new HttpErrorResponse({status}))
+      : of(new HttpResponse({status: 200}))));
+    return () => attempts;
+  };
+  const persistent = () => new HttpRequest('GET', '/api/rounds/r1/propositions',
+    {context: new HttpContext().set(RETRY_UNREACHABLE, true)});
+
+  [0, 502, 503, 504].forEach(status =>
+    it(`outlasts an unreachable backend (${status}) for a request that asks for it`, fakeAsync(() => {
+      const attempts = failTwiceWith(status);
+      const next = jasmine.createSpy('next');
+
+      interceptor.intercept(persistent(), handler).subscribe(next);
+      tick(2000);
+
+      expect(attempts()).toBe(3);
+      expect(next).toHaveBeenCalledTimes(1);
+    })));
+
+  it('does not repeat other requests when the backend is unreachable', () => {
+    const attempts = failTwiceWith(0);
+    const error = jasmine.createSpy('error');
+
+    interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/lobby'), handler).subscribe({error});
+
+    expect(attempts()).toBe(1);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repeat a request the backend refused', () => {
+    const attempts = failTwiceWith(409);
+    const error = jasmine.createSpy('error');
+
+    interceptor.intercept(persistent(), handler).subscribe({error});
+
+    expect(attempts()).toBe(1);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 
   describe('on 429 Too Many Requests', () => {

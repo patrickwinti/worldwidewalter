@@ -673,4 +673,75 @@ class RoundServiceTest {
         return new ActiveRound(Objects.requireNonNull(game.getCurrentRound()), players);
     }
     //endregion
+
+    @Test
+    void selectSphinx_startsNewCycleWhenEveryRemainingCandidateIsGone() {
+        Game game = createGame();
+        var players = Stream.of("Alice", "Bob", "Charlie", "Dave", "Eve").map(name -> createPlayer(name)).toList();
+        players.forEach(game::registerPlayer);
+        var absent = players.get(4);
+        // Everybody else has been the sphinx in this cycle already.
+        game.setSphinxCandidates(new HashMap<>(Map.of(absent, 1)));
+        game.addRound(createRound());
+        players.subList(0, 4).forEach(game::moveToActivePlayers);
+        
+        roundService.selectSphinx(game);
+        
+        var sphinx = Objects.requireNonNull(game.getCurrentRound()).getSphinx();
+        assertNotNull(sphinx, "an absent candidate must not block the round");
+        assertNotEquals(absent, sphinx);
+        assertTrue(game.getSphinxCandidates().containsKey(absent), "the absent player keeps their turn");
+    }
+    
+    @Test
+    void presentPlayerCanStillAnswerAfterAnAuthorDisappeared() {
+        enableFixedClocked();
+        var game = mockRoundInRepository();
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var sphinx = Objects.requireNonNull(round.getSphinx());
+        var players = registerActivePlayers(game, 3);
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Weg"));
+        game.markPlayerDisconnected(players.get(0).getId());
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
+        roundService.submitProposition(round.getId(), sphinx.getId(), List.of("Wahrheit"));
+        roundService.submitProposition(round.getId(), players.get(1).getId(), List.of("Luege"));
+        
+        assertTrue(round.acceptsPropositions(), "the third present player still owes an answer");
+        assertDoesNotThrow(() -> roundService.submitProposition(round.getId(), players.get(2).getId(), List.of("Spaet")));
+        assertFalse(round.acceptsPropositions());
+        assertEquals(4, round.getPropositions().size());
+    }
+    
+    @Test
+    void everyVoteCountsAfterTheSphinxLeft() {
+        var ctx = startSelectionPhase();
+        var sphinxId = Objects.requireNonNull(ctx.round.getSphinx()).getId();
+        var sphinxAnswer = ctx.round.findPropositionOf(sphinxId).orElseThrow().getId();
+        ctx.game.removePlayer(sphinxId);
+        
+        ctx.players.forEach(player -> assertDoesNotThrow(
+                () -> roundService.selectProposition(ctx.round.getId(), player.getId(), sphinxAnswer)));
+        
+        assertEquals(3, ctx.round.getSelections().size());
+        assertTrue(ctx.game.isRoundFinished(ctx.round));
+    }
+    
+    @Test
+    void finishedRoundStaysFinishedWhenAnAbsentPlayerReturns() {
+        var ctx = startSelectionPhase();
+        var absent = ctx.players.get(2).getId();
+        var choice = ctx.round.findPropositionOf(Objects.requireNonNull(ctx.round.getSphinx()).getId()).orElseThrow().getId();
+        ctx.game.markPlayerDisconnected(absent);
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
+        roundService.selectProposition(ctx.round.getId(), ctx.players.get(0).getId(), choice);
+        roundService.selectProposition(ctx.round.getId(), ctx.players.get(1).getId(), choice);
+        assertTrue(ctx.game.isRoundFinished(ctx.round));
+        
+        ctx.game.markPlayerConnected(absent);
+        
+        assertTrue(ctx.game.isRoundFinished(ctx.round));
+        // Not "too early": the client would keep waiting for a selection that is over.
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.getRoundReadyForSelections(ctx.round.getId(), absent));
+    }
 }

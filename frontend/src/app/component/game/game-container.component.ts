@@ -6,6 +6,13 @@ import { RoundDto } from "@api";
 import { GameService } from "../../service/game.service";
 import { HttpErrorResponse } from "@angular/common/http";
 
+/** Where a player continues: at the start of a round, or after a reload wherever they left off. */
+const STATE_FOR_NEXT_STEP: Record<RoundDto.NextStepEnum, GameState> = {
+  [RoundDto.NextStepEnum.PROPOSE]: GameState.ENTER_PROPOSITION,
+  [RoundDto.NextStepEnum.SELECT]: GameState.SELECT_PROPOSITION,
+  [RoundDto.NextStepEnum.RESULTS]: GameState.SHOW_RESULTS_AND_RANKING,
+};
+
 @Component({
   selector: 'www-game-container',
   templateUrl: './game-container.component.html',
@@ -41,7 +48,11 @@ export class GameContainerComponent implements OnInit {
     this.round$ = this.gameService.enterRound(this.stateService.getGameId()).pipe(
       switchMap(() => {
         return this.gameService.getRound(this.stateService.getGameId()).pipe(
-          tap(() => this.stateService.setState(GameState.ENTER_PROPOSITION))
+          tap(round => {
+            // Set here too: a player coming back to the results never sees the round screen.
+            this.stateService.setPrompt(round.prompt);
+            this.stateService.setState(STATE_FOR_NEXT_STEP[round.nextStep]);
+          })
         );
       }),
       catchError((err: HttpErrorResponse) => {

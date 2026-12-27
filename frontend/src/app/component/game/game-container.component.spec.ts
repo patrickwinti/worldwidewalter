@@ -5,6 +5,9 @@ import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { getGameServiceMock, getStateServiceMock } from "../../testing/mock-services";
 import { StateService } from "../../service/state.service";
 import { GameService } from "../../service/game.service";
+import { GameState } from "../../model/game-state";
+import { RoundDto } from "@api";
+import { of } from "rxjs";
 
 describe('GameContainerComponent', () => {
   let component: GameContainerComponent;
@@ -30,4 +33,23 @@ describe('GameContainerComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  const continueAt: [RoundDto.NextStepEnum, GameState][] = [
+    [RoundDto.NextStepEnum.PROPOSE, GameState.ENTER_PROPOSITION],
+    [RoundDto.NextStepEnum.SELECT, GameState.SELECT_PROPOSITION],
+    [RoundDto.NextStepEnum.RESULTS, GameState.SHOW_RESULTS_AND_RANKING],
+  ];
+  continueAt.forEach(([nextStep, state]) =>
+    it(`takes the player to where they left off: ${nextStep}`, () => {
+      const round: RoundDto = {id: 'r1', prompt: 'I am Walter', walters: ['Walter'], nextStep};
+      stateService.getStateObservable.and.returnValue(of(GameState.REQUEST_NEW_ROUND));
+      gameService.enterRound.and.returnValue(of(undefined));
+      gameService.getRound.and.returnValue(of(round));
+
+      component.ngOnInit();
+      component.round$.subscribe();
+
+      expect(stateService.setState).toHaveBeenCalledWith(state);
+      expect(stateService.setPrompt).toHaveBeenCalledWith('I am Walter');
+    }));
 });

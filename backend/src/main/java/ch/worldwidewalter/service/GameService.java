@@ -102,19 +102,20 @@ public interface GameService {
     void leaveGame(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException;
     
     /**
-     * Player requested current round information to be able to submit propositions
+     * Gives a player the current round once it has started. Players who are part of it get it in
+     * every phase, so that a reload can take them back to where they were.
      *
      * @param gameId   game requested to enter
      * @param playerId player requesting round
-     * @return new or existing round
+     * @return the current round
      * @throws GameError.NotFoundException      if game is not found
-     * @throws RoundError.IllegalStateException if there are not enough players anymore
+     * @throws RoundError.IllegalStateException if the round has not started yet or the player is not part of it
      */
-    Round getRoundOpenForPropositions(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
+    Round getRoundForPlayer(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
     
     /**
      * Player requested to participate in the current round of the game. If round is currently not available a new one
-     * will be created
+     * will be created. A player who is already part of the running round simply stays in it.
      *
      * @param gameId   game identifier
      * @param playerId player identifier

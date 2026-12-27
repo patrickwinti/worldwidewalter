@@ -5,7 +5,7 @@ import { getAppConfigServiceMock, getStateServiceMock } from "../testing/mock-se
 import { AppInfoControllerService, GameControllerService, RoundControllerService } from "@api";
 import { StateService } from "./state.service";
 import { AppConfigService } from "./app-config.service";
-import { RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
+import { RETRY_UNREACHABLE, RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
 
 describe('GameService', () => {
   let service: GameService;
@@ -17,9 +17,9 @@ describe('GameService', () => {
 
   beforeEach(() => {
     gameApi = jasmine.createSpyObj<GameControllerService>('GameControllerService',
-      ['createGame', 'enterGame', 'startGame', 'leaveGame', 'rejoinGame', 'getLobby']);
+      ['createGame', 'enterGame', 'startGame', 'leaveGame', 'rejoinGame', 'getLobby', 'enterRound', 'getRound']);
     roundApi = jasmine.createSpyObj<RoundControllerService>('RoundControllerService',
-      ['getRoundResults', 'selectProposition']);
+      ['getRoundResults', 'selectProposition', 'submitProposition', 'getAllPropositionForRound']);
     appInfoApi = jasmine.createSpyObj<AppInfoControllerService>('AppInfoControllerService', ['getVersion']);
     stateService = getStateServiceMock();
     stateService.getPlayerId.and.returnValue('public-id');
@@ -96,7 +96,8 @@ describe('GameService', () => {
     service.submitPropositionSelection('round-1', 'proposition-1');
 
     expect(gameApi.startGame).toHaveBeenCalledWith('ABCD', 'secret-token');
-    expect(roundApi.selectProposition).toHaveBeenCalledWith('round-1', 'proposition-1', 'secret-token');
+    expect(roundApi.selectProposition.calls.mostRecent().args.slice(0, 3))
+      .toEqual(['round-1', 'proposition-1', 'secret-token']);
   });
 
   it('leaves and rejoins with the token it is given', () => {
@@ -116,5 +117,23 @@ describe('GameService', () => {
     service.markAbsentAfterDestruction('public-id', 'secret-token', 'ABCD');
 
     expect(beacon).toHaveBeenCalledOnceWith('/api/games/ABCD/players/public-id/disconnect', 'secret-token');
+  });
+
+  it('lets every request of a running round outlast a network drop', () => {
+    const calls: jasmine.Spy[] = [gameApi.enterRound, gameApi.getRound, roundApi.submitProposition,
+      roundApi.getAllPropositionForRound, roundApi.selectProposition, roundApi.getRoundResults];
+    calls.forEach(call => call.and.returnValue(of(undefined)));
+
+    service.enterRound('ABCD');
+    service.getRound('ABCD');
+    service.submitProposition('r1', { gaps: ['a'] });
+    service.getAllPropositions('r1');
+    service.submitPropositionSelection('r1', 'p1');
+    service.getResultsForRound('r1');
+
+    calls.forEach(call => {
+      const options = call.calls.mostRecent().args.at(-1);
+      expect(options.context.get(RETRY_UNREACHABLE)).toBeTrue();
+    });
   });
 });

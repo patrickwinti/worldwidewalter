@@ -201,6 +201,8 @@ class GameServiceImpl implements GameService {
                 game.moveToActivePlayers(playerEnteringRound);
                 roundService.selectSphinx(game);
                 LOGGER.log(Level.INFO, "Adding player to round {0}", gameId);
+            } else if (game.hasActivePlayer(playerId)) {
+                LOGGER.log(Level.INFO, "Player is already part of the running round of game {0}", gameId);
             } else if (!game.hasCapacityForNewActivePlayer()) {
                 LOGGER.info("Round is full, player cannot join");
                 throw new GameError.FullCapacityException();
@@ -214,10 +216,10 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
-    public Round getRoundOpenForPropositions(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException {
+    public Round getRoundForPlayer(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException {
         Game game = startRoundIfWaitElapsed(gameId);
         checkPlayerInGame(game, playerId);
-        if (!game.hasActivePlayer(playerId) || !game.canAcceptPropositionsForCurrentRound()) {
+        if (!game.canContinueCurrentRound(playerId)) {
             LOGGER.info(() -> "Game not in desired state");
             throw new RoundError.IllegalStateException();
         }

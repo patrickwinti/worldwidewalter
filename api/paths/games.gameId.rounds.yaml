@@ -7,7 +7,9 @@ get:
     - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '200':
-      description: New round started
+      description: >-
+        The current round. A player who is part of it gets it in any phase, so a reload can
+        continue it; see `nextStep`
       content:
         application/json:
           schema:
@@ -17,7 +19,7 @@ get:
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '425':
-      description: Game has not enough players to continue
+      description: The round has not started yet, or the player is not part of it
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':
@@ -31,7 +33,9 @@ put:
     - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
-      description: New round started, added to round or acknowledge as part of game
+      description: >-
+        New round started, added to the round, or already part of the running round (e.g. after
+        a reload)
     '403':
       description: >-
         Player cannot enter this round because it's either already running, or the

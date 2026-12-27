@@ -430,5 +430,25 @@ class GameTest {
         }
         round.setSphinx(getRandomPlayer(game));
     }
-    
+
+    /**
+     * Requests map a game onto a response without holding the lock that guards changes, so
+     * iterating must survive a change (it used to throw a ConcurrentModificationException).
+     */
+    @Test
+    void stateCanBeReadWhileItChanges() {
+        var game = createGame();
+        addRoundOpenForPropositionSubmission(game, 3);
+        var round = game.getCurrentRound();
+        var proposition = createProposition("p1", "a");
+        round.addProposition(proposition);
+        game.addPoints(Map.of("p1", 1, "p2", 1));
+        
+        assertDoesNotThrow(() -> {
+            round.getPropositions().forEach(ignored -> round.addProposition(createProposition("p2", "b")));
+            proposition.getPlayerIds().forEach(ignored -> proposition.submittedBy("p3"));
+            game.getAllPlayers().forEach(ignored -> addActivePlayer(game));
+            game.getPoints().forEach((id, value) -> game.addPoints(Map.of(id + "x", 1)));
+        });
+    }
 }

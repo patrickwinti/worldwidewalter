@@ -32,6 +32,7 @@ import { PromptDisplayComponent } from './component/game/prompt-display/prompt-d
 import { LanguageSwitchComponent } from './component/language-switch/language-switch.component';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
+import { NotificationComponent } from "./component/notification/notification.component";
 import { QrCodeComponent } from "./component/qr-code/qr-code.component";
 import { VersionComponent } from "./component/version/version.component";
 
@@ -59,6 +60,7 @@ import { VersionComponent } from "./component/version/version.component";
     VersionComponent,
     QrCodeComponent,
     LanguageSwitchComponent,
+    NotificationComponent,
     TranslatePipe
   ],
   imports: [

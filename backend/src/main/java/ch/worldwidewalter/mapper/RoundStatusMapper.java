@@ -34,25 +34,24 @@ public final class RoundStatusMapper {
                     waitingFor,
                     game.isEnded());
         }
-        int expected = (int) game.getExpectedResponderCount();
         if (!game.hasAllPropositions(round)) {
             List<String> waitingFor = names(game.getPlayersMissingProposition(round));
+            int expected = game.getExpectedPropositionCount(round);
             return status(PhaseEnum.PROPOSITIONS,
                     expected,
-                    expected - waitingFor.size(),
+                    round.getNumberOfPropositionsSubmitted(),
                     waitingFor,
                     game.isEnded());
         }
         if (!game.hasAllSelections(round)) {
-            // Everybody but the sphinx selects.
-            int expectedSelections = expected - 1;
             List<String> waitingFor = names(game.getPlayersMissingSelection(round));
             return status(PhaseEnum.SELECTIONS,
-                    expectedSelections,
-                    expectedSelections - waitingFor.size(),
+                    game.getExpectedSelectionCount(round),
+                    round.getNumberOfSelectionsSubmitted(),
                     waitingFor,
                     game.isEnded());
         }
+        int expected = game.getExpectedSelectionCount(round);
         return status(PhaseEnum.FINISHED, expected, expected, List.of(), game.isEnded());
     }
 

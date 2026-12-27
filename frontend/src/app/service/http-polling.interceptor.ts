@@ -21,6 +21,18 @@ import { LoadingService } from "./loading.service";
 export const SKIP_LOADING = new HttpContextToken<boolean>(() => false);
 
 /**
+ * Set on a request's HttpContext to keep retrying it while the backend cannot be reached. Without
+ * it, one request lost in a short network drop would leave the player on a screen that waits for
+ * an answer nobody is asking for any more. Only for requests that are safe to repeat.
+ */
+export const RETRY_UNREACHABLE = new HttpContextToken<boolean>(() => false);
+
+/** No response at all, or a proxy answering on behalf of a backend that is not there. */
+const UNREACHABLE_STATUS: number[] = [
+  0, HttpStatusCode.BadGateway, HttpStatusCode.ServiceUnavailable, HttpStatusCode.GatewayTimeout
+];
+
+/**
  * Whether a request answered with 429 "Too Many Requests" is sent again once the backend's
  * Retry-After has passed. On by default: a poll or a game step that ran into the per-IP limit
  * (a big party behind one Wi-Fi) should just slow down. Creating and joining a game turn it off,
@@ -52,6 +64,7 @@ export class HttpPollingInterceptor implements HttpInterceptor {
 
     const requestWithHeader = this.addPlayerTokenToHeader(request);
     const skipLoading = request.context.get(SKIP_LOADING);
+    const retryUnreachable = request.context.get(RETRY_UNREACHABLE);
     const retryWhenThrottled = request.context.get(RETRY_WHEN_THROTTLED);
     let throttledRetries = 0;
 
@@ -72,7 +85,7 @@ export class HttpPollingInterceptor implements HttpInterceptor {
               return timer(this.throttledDelayMs(response));
             }
             throttledRetries = 0;
-            return this.shouldRetry(response, skipLoading);
+            return this.shouldRetry(response, skipLoading, retryUnreachable);
           }
         }),
         finalize(() => {
@@ -91,10 +104,18 @@ export class HttpPollingInterceptor implements HttpInterceptor {
    * wrong: keep polling, and let the loading overlay say so instead of looking like a slow
    * request.
    */
-  private shouldRetry(response: HttpResponse<unknown> | HttpErrorResponse, skipLoading: boolean) {
+  private shouldRetry(response: HttpResponse<unknown> | HttpErrorResponse, skipLoading: boolean,
+                      retryUnreachable: boolean) {
     if (response.status === HttpStatusCode.TooEarly) {
       if (!skipLoading) {
         this.loadingService.setWaitingForPlayers(true);
+      }
+      return timer(1000);
+    }
+    if (retryUnreachable && UNREACHABLE_STATUS.includes(response.status)) {
+      if (!skipLoading) {
+        // The other players are not to blame for this wait.
+        this.loadingService.setWaitingForPlayers(false);
       }
       return timer(1000);
     }

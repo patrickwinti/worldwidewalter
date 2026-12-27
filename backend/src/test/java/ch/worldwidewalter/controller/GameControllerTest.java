@@ -335,12 +335,12 @@ class GameControllerTest {
     @Test
     void testGetRound_200_noSphinx() throws Exception {
         var round = createRound();
-        when(gameService.getRoundOpenForPropositions(any(), any())).thenReturn(round);
+        when(gameService.getRoundForPlayer(any(), any())).thenReturn(round);
         mvc.perform(MockMvcRequestBuilders.get("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"" + round.getId() + "\",\"prompt\":\"I am " + WALTER_MARKER + "\"}"));
-        verify(gameService).getRoundOpenForPropositions(GAME_ID, PLAYER_ID);
+        verify(gameService).getRoundForPlayer(GAME_ID, PLAYER_ID);
     }
     
     @Test
@@ -349,12 +349,12 @@ class GameControllerTest {
         var sphinx = createPlayer("Sphinx");
         round.setSphinx(sphinx);
         doReturn(sphinx).when(authenticationService).authenticate(GAME_ID, sphinx.getToken());
-        when(gameService.getRoundOpenForPropositions(any(), any())).thenReturn(round);
+        when(gameService.getRoundForPlayer(any(), any())).thenReturn(round);
         mvc.perform(MockMvcRequestBuilders.get("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, sphinx.getToken()))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"" + round.getId() + "\",\"prompt\":\"I am " + WALTER_MARKER + "\",\"sphinx\":{\"id\":\"" + sphinx.getId() + "\",\"playerName\":\"Sphinx\"}}"));
-        verify(gameService).getRoundOpenForPropositions(GAME_ID, sphinx.getId());
+        verify(gameService).getRoundForPlayer(GAME_ID, sphinx.getId());
     }
     
     @Test
@@ -362,12 +362,12 @@ class GameControllerTest {
         var round = createRound();
         var sphinx = createPlayer("Sphinx");
         round.setSphinx(sphinx);
-        when(gameService.getRoundOpenForPropositions(any(), any())).thenReturn(round);
+        when(gameService.getRoundForPlayer(any(), any())).thenReturn(round);
         mvc.perform(MockMvcRequestBuilders.get("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"" + round.getId() + "\",\"prompt\":\"I am " + WALTER_MARKER + "\",\"sphinx\":{\"playerName\":\"Sphinx\"}}"));
-        verify(gameService).getRoundOpenForPropositions(GAME_ID, PLAYER_ID);
+        verify(gameService).getRoundForPlayer(GAME_ID, PLAYER_ID);
     }
     
     @Test
@@ -375,21 +375,21 @@ class GameControllerTest {
         String expectedDate = getExpectedDateInTheFuture();
         var round = createRound();
         round.setSphinx(createPlayer("Sphinx"));
-        when(gameService.getRoundOpenForPropositions(any(), any())).thenReturn(round);
+        when(gameService.getRoundForPlayer(any(), any())).thenReturn(round);
         mvc.perform(MockMvcRequestBuilders.get("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"id\":\"" + round.getId() + "\",\"prompt\":\"I am " + WALTER_MARKER + "\",\"endOfSubmissionsInUtc\":\"" + expectedDate + "\"}"));
-        verify(gameService).getRoundOpenForPropositions(GAME_ID, PLAYER_ID);
+        verify(gameService).getRoundForPlayer(GAME_ID, PLAYER_ID);
     }
     
     @Test
     void testGetRound_425() throws Exception {
-        when(gameService.getRoundOpenForPropositions(any(), any())).thenThrow(new RoundError.IllegalStateException());
+        when(gameService.getRoundForPlayer(any(), any())).thenThrow(new RoundError.IllegalStateException());
         mvc.perform(MockMvcRequestBuilders.get("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, PLAYER_TOKEN))
                 .andExpect(status().isTooEarly());
-        verify(gameService).getRoundOpenForPropositions(GAME_ID, PLAYER_ID);
+        verify(gameService).getRoundForPlayer(GAME_ID, PLAYER_ID);
     }
     
     @Test

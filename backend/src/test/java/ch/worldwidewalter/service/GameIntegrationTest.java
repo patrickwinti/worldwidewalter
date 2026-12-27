@@ -221,16 +221,16 @@ class GameIntegrationTest {
         game.markStarted();
         var mariaPlayer = gameService.enterGame(game.getId(), "Maria");
         gameService.enterRound(game.getId(), mariaPlayer.getId());
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(game.getId(), mariaPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(game.getId(), mariaPlayer.getId()));
         var jesusPlayerId = gameService.enterGame(game.getId(), "Jesus");
         gameService.enterRound(game.getId(), jesusPlayerId.getId());
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(game.getId(), jesusPlayerId.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(game.getId(), jesusPlayerId.getId()));
         var rockyPlayerId = gameService.enterGame(game.getId(), "Rocky");
         gameService.enterRound(game.getId(), rockyPlayerId.getId());
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(game.getId(), rockyPlayerId.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(game.getId(), rockyPlayerId.getId()));
         var bellaPlayer = gameService.enterGame(game.getId(), "Bella");
         gameService.enterRound(game.getId(), bellaPlayer.getId());
-        var round = gameService.getRoundOpenForPropositions(game.getId(), bellaPlayer.getId());
+        var round = gameService.getRoundForPlayer(game.getId(), bellaPlayer.getId());
         assertNotNull(round);
     }
     
@@ -250,7 +250,7 @@ class GameIntegrationTest {
         gameService.enterRound(gameId, grifudPlayer.getId());
         gameService.enterRound(gameId, shulamitPlayer.getId());
         
-        var round1 = gameService.getRoundOpenForPropositions(gameId, shulamitPlayer.getId());
+        var round1 = gameService.getRoundForPlayer(gameId, shulamitPlayer.getId());
         roundService.submitProposition(round1.getId(), caelanPlayer.getId(), answer(round1, " Perikles"));
         roundService.submitProposition(round1.getId(), cardeaPlayer.getId(), answer(round1, "Eleonore"));
         
@@ -258,35 +258,35 @@ class GameIntegrationTest {
         offsetFixedClockBy(gameProperties.getPropositionSubmissionDuration().minus(gameProperties.getRoundEnterLimitDuration()).plus(1, ChronoUnit.SECONDS));
         var neusPlayer = gameService.enterGame(gameId, "Neus ");
         assertThrows(RoundError.IllegalOperationException.class, () -> gameService.enterRound(gameId, neusPlayer.getId()));
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         
         roundService.submitProposition(round1.getId(), grifudPlayer.getId(), answer(round1, "Lysistrata"));
         roundService.submitProposition(round1.getId(), shulamitPlayer.getId(), answer(round1, "Yedidia"));
         
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         
         // Done with selections
         offsetFixedClockBy(gameProperties.getSelectionSubmissionDuration()
                 .plus(gameProperties.getPropositionSubmissionDuration())
                 .plus(1, ChronoUnit.SECONDS));
         
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         gameService.enterRound(gameId, caelanPlayer.getId());     //creates new round
         
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         gameService.enterRound(gameId, cardeaPlayer.getId());     //selects sphinx
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         
         gameService.enterRound(gameId, grifudPlayer.getId());
         gameService.enterRound(gameId, shulamitPlayer.getId());
         
-        var round2 = gameService.getRoundOpenForPropositions(gameId, caelanPlayer.getId());
-        var cardeaRoundResponse = gameService.getRoundOpenForPropositions(gameId, cardeaPlayer.getId());
-        var grifudRoundResponse = gameService.getRoundOpenForPropositions(gameId, grifudPlayer.getId());
-        var shulamitRoundResponse = gameService.getRoundOpenForPropositions(gameId, shulamitPlayer.getId());
-        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId()));
+        var round2 = gameService.getRoundForPlayer(gameId, caelanPlayer.getId());
+        var cardeaRoundResponse = gameService.getRoundForPlayer(gameId, cardeaPlayer.getId());
+        var grifudRoundResponse = gameService.getRoundForPlayer(gameId, grifudPlayer.getId());
+        var shulamitRoundResponse = gameService.getRoundForPlayer(gameId, shulamitPlayer.getId());
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         gameService.enterRound(gameId, neusPlayer.getId());
-        var neusRoundResponse = gameService.getRoundOpenForPropositions(gameId, neusPlayer.getId());
+        var neusRoundResponse = gameService.getRoundForPlayer(gameId, neusPlayer.getId());
         
         assertNotEquals(round1.getId(), round2.getId());
         assertEquals(round2.getId(), cardeaRoundResponse.getId());
@@ -319,11 +319,11 @@ class GameIntegrationTest {
         // Four of five click "Continue": enough for the minimum, but not everyone -> round two stays closed.
         players.subList(0, 4).forEach(player -> gameService.enterRound(gameId, player.getId()));
         assertThrows(RoundError.IllegalStateException.class,
-                () -> gameService.getRoundOpenForPropositions(gameId, players.get(0).getId()));
+                () -> gameService.getRoundForPlayer(gameId, players.get(0).getId()));
 
         // The fifth clicks "Continue" -> round two opens for everyone.
         gameService.enterRound(gameId, players.get(4).getId());
-        var round2 = gameService.getRoundOpenForPropositions(gameId, players.get(0).getId());
+        var round2 = gameService.getRoundForPlayer(gameId, players.get(0).getId());
         assertNotEquals(round1Id, round2.getId());
     }
 
@@ -404,7 +404,7 @@ class GameIntegrationTest {
         List<Player> players = game.getAllPlayers().toList();
         gameService.startGame(gameId, hostId);
         players.forEach(player -> gameService.enterRound(gameId, player.getId()));
-        Round unfinished = gameService.getRoundOpenForPropositions(gameId, hostId);
+        Round unfinished = gameService.getRoundForPlayer(gameId, hostId);
         List<String> oldAnswer = answer(unfinished, "old");
         roundService.submitProposition(unfinished.getId(), hostId, oldAnswer);
 
@@ -414,7 +414,7 @@ class GameIntegrationTest {
         gameService.startGame(gameId, hostId);
         players.forEach(player -> gameService.enterRound(gameId, player.getId()));
 
-        Round fresh = gameService.getRoundOpenForPropositions(gameId, hostId);
+        Round fresh = gameService.getRoundForPlayer(gameId, hostId);
         assertNotEquals(unfinished.getId(), fresh.getId());
         assertNotEquals(unfinished.getPrompt(), fresh.getPrompt(), "the deck must continue, not repeat");
         assertTrue(fresh.getPropositions().isEmpty());

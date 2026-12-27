@@ -3,6 +3,7 @@ import { StateService } from "./service/state.service";
 import { GameState } from "./model/game-state";
 import { GameService } from "./service/game.service";
 import { SessionService } from "./service/session.service";
+import { LanguageService } from "./service/language.service";
 import { isNonEmptyString } from "./shared/util";
 
 @Component({
@@ -28,7 +29,8 @@ export class AppComponent implements OnInit {
 
   constructor(private stateService: StateService,
               private gameService: GameService,
-              private sessionService: SessionService) {
+              private sessionService: SessionService,
+              private languageService: LanguageService) {
   }
 
   startGame() {
@@ -74,7 +76,7 @@ export class AppComponent implements OnInit {
    * Leaves the running game after the player confirmed it, since it removes their points.
    */
   async leaveGame(): Promise<void> {
-    if (window.confirm('Spiel wirklich verlassen? Deine Punkte gehen dabei verloren.')) {
+    if (window.confirm(this.languageService.t('app.confirmLeave'))) {
       await this.sessionService.leave();
     }
   }

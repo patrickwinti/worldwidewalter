@@ -5,6 +5,7 @@ import { PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@ap
 import { GameState } from "../../../model/game-state";
 import { filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
 import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
+import { LanguageService } from "../../../service/language.service";
 import { NotificationService } from "../../../service/notification.service";
 
 @Component({
@@ -25,7 +26,8 @@ export class RoundComponent implements OnInit, OnDestroy {
 
   constructor(private stateService: StateService,
               private gameService: GameService,
-              private notificationService: NotificationService) {
+              private notificationService: NotificationService,
+              private languageService: LanguageService) {
   }
 
   ngOnInit(): void {
@@ -34,7 +36,7 @@ export class RoundComponent implements OnInit, OnDestroy {
     this.stateService.setPrompt(this.round.prompt);
 
     // The sphinx cannot select a proposition, so advance them to the results automatically
-    // once every active player has selected (instead of requiring a manual "Weiter" click).
+    // once every active player has selected (instead of requiring a manual "Continue" click).
     if (this.isSphinx()) {
       this.stateObservable$.pipe(
         filter(state => state === GameState.SELECT_PROPOSITION),
@@ -58,7 +60,7 @@ export class RoundComponent implements OnInit, OnDestroy {
         // counted when it never reached the backend.
         this.notificationService.notify({
           kind: 'selection-not-submitted',
-          message: 'Deine Auswahl konnte nicht gesendet werden.'
+          message: this.languageService.t('selection.sendError')
         });
       }
     }
@@ -74,7 +76,7 @@ export class RoundComponent implements OnInit, OnDestroy {
       } catch {
         this.notificationService.notify({
           kind: 'proposition-not-submitted',
-          message: 'Dein Vorschlag konnte nicht gesendet werden.'
+          message: this.languageService.t('proposition.sendError')
         });
       }
     }

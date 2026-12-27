@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import jakarta.validation.constraints.NotNull;
@@ -13,9 +14,10 @@ public interface GameService {
      * Creates a new game and registers the creator as its first player and host.
      *
      * @param hostName desired name of the host (creator)
+     * @param language language the prompts of the game are in
      * @return new game with the host registered
      */
-    Game createGame(@NotNull String hostName) throws GameError.ExistAlready;
+    Game createGame(@NotNull String hostName, @NotNull Language language) throws GameError.ExistAlready;
 
     /**
      * Starts the game so the first round can begin. Only the host may start, and only once

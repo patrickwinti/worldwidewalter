@@ -19,6 +19,7 @@ import {
   RoundStatusDto,
   VersionDto
 } from "@api";
+import { Language } from "../model/language";
 
 /** A player's answer is theirs alone, so a hiccup on the way to the server is retried. */
 const SUBMIT_RETRIES = 2;
@@ -56,8 +57,8 @@ export class GameService {
     return this.stateService.getPlayerId();
   }
 
-  requestNewGame(playerName: string): Observable<GameCreatedDto> {
-    return this.gameApi.createGame({ playerName });
+  requestNewGame(playerName: string, language: Language): Observable<GameCreatedDto> {
+    return this.gameApi.createGame({ playerName, language });
   }
 
   startGame(gameId: string): Observable<void> {

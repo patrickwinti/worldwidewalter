@@ -33,9 +33,9 @@ describe('GameService', () => {
   it('should delegate requestNewGame to the generated GameControllerService', () => {
     gameApi.createGame.and.returnValue(of(undefined) as any);
 
-    service.requestNewGame('Host');
+    service.requestNewGame('Host', 'de');
 
-    expect(gameApi.createGame).toHaveBeenCalledWith({ playerName: 'Host' });
+    expect(gameApi.createGame).toHaveBeenCalledWith({ playerName: 'Host', language: 'de' });
   });
 
   it('should load the version in the background, without the loading spinner', () => {

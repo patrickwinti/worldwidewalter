@@ -90,7 +90,7 @@ the same Safari profile shares. Each tab keeps its own player in `StateService` 
 memory), so during a session that is mostly harmless:
 
 - Joining the **same** game in another tab does not remove the earlier player.
-- **Reloading** a tab lands on the welcome page, which offers "Zurück zum Spiel" for
+- **Reloading** a tab lands on the welcome page, which offers "Back to the game" for
   whichever player was written to the cookies last — so two tabs can end up as the
   same player. Do not reload a plain tab mid-game.
 - Entering a **different** game in one tab leaves the game saved in the cookies, and

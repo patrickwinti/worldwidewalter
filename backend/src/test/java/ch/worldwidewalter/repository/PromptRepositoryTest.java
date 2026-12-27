@@ -1,6 +1,7 @@
 package ch.worldwidewalter.repository;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Prompt;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -13,6 +14,7 @@ import static ch.worldwidewalter.TestHelper.WALTER_MARKER;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -28,18 +30,21 @@ class PromptRepositoryTest {
     Resource resource;
 
     @Test
-    void getPrompts() {
-        List<Prompt> originalList = List.of(new Prompt(WALTER_MARKER + " " + WALTER_MARKER + "WALTEROO", List.of("WALTER, WALTER")),
-                                            new Prompt(WALTER_MARKER + " " + WALTER_MARKER + " hello", List.of("WALTER, WALTER")),
-                                            new Prompt(WALTER_MARKER + " says hi", List.of("WALTER")));
-
-        when(resourceReader.readResource(any())).thenReturn(originalList);
+    void getPrompts_returnsTheDeckOfTheLanguage() {
+        Resource germanDeck = mock(Resource.class);
+        when(gameProperties.getEnglishDeck()).thenReturn(resource);
+        when(gameProperties.getGermanDeck()).thenReturn(germanDeck);
+        List<Prompt> english = List.of(new Prompt(WALTER_MARKER + " " + WALTER_MARKER + " hello", List.of("WALTER", "WALTER")),
+                                       new Prompt(WALTER_MARKER + " says hi", List.of("WALTER")));
+        List<Prompt> german = List.of(new Prompt(WALTER_MARKER + " sagt hallo", List.of("WALTER")));
+        when(resourceReader.readResource(resource)).thenReturn(english);
+        when(resourceReader.readResource(germanDeck)).thenReturn(german);
 
         PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
-        List<Prompt> prompts = promptRepository.getPrompts();
 
-        assertTrue(prompts.containsAll(originalList));
-        assertEquals(prompts.size(), originalList.size());
+        assertEquals(english.size(), promptRepository.getPrompts(Language.EN).size());
+        assertTrue(promptRepository.getPrompts(Language.EN).containsAll(english));
+        assertEquals(german, promptRepository.getPrompts(Language.DE));
     }
 
     @Test

@@ -2,12 +2,14 @@ package ch.worldwidewalter.controller;
 
 import ch.worldwidewalter.api.GameControllerApi;
 import ch.worldwidewalter.dto.GameCreatedDto;
+import ch.worldwidewalter.dto.GameCreationRequestDto;
 import ch.worldwidewalter.dto.LobbyDto;
 import ch.worldwidewalter.dto.PlayerDto;
 import ch.worldwidewalter.dto.PlayerJoinRequestDto;
 import ch.worldwidewalter.dto.ResultDto;
 import ch.worldwidewalter.dto.RoundDto;
 import ch.worldwidewalter.dto.RoundStatusDto;
+import ch.worldwidewalter.mapper.LanguageMapper;
 import ch.worldwidewalter.mapper.LobbyMapper;
 import ch.worldwidewalter.mapper.ResultMapper;
 import ch.worldwidewalter.mapper.RoundMapper;
@@ -45,8 +47,9 @@ public class GameController implements GameControllerApi {
     }
 
     @Override
-    public ResponseEntity<GameCreatedDto> createGame(PlayerJoinRequestDto playerDto) {
-        Game newGame = gameService.createGame(playerDto.getPlayerName().trim());
+    public ResponseEntity<GameCreatedDto> createGame(GameCreationRequestDto requestDto) {
+        Game newGame = gameService.createGame(requestDto.getPlayerName().trim(),
+                LanguageMapper.toModel(requestDto.getLanguage()));
         Player host = newGame.getHost().orElseThrow();
         logger.log(Level.INFO, "created game {0} with host {1}", new Object[]{newGame.getId(), host.getId()});
         return ResponseEntity.ok(new GameCreatedDto(newGame.getId(), new PlayerDto(host.getId(), host.getName())));

@@ -1,11 +1,11 @@
 <div class="www-screen">
   <div class="www-stack-lg">
-    <p class="www-kicker">Spiel beitreten</p>
-    <h2>Gib den Spiel-Code ein</h2>
+    <p class="www-kicker">{{ 'common.joinGame' | t }}</p>
+    <h2>{{ 'join.heading' | t }}</h2>
   </div>
 
   <div class="www-field-group">
-    <label class="www-label" for="join-code">Spiel-Code</label>
+    <label class="www-label" for="join-code">{{ 'join.code' | t }}</label>
     <div class="www-input-row">
       <input id="join-code" class="www-field www-field--code" type="text" name="gameId"
              placeholder="ABCD" autocapitalize="characters" inputmode="text"
@@ -14,21 +14,23 @@
              [ngModel]="joinGameId"
              (ngModelChange)="joinGameId = $event.toUpperCase()"/>
       <button *ngIf="isCopyButtonVisible" type="button" class="www-btn www-btn--icon"
-              title="Link kopieren" aria-label="Link kopieren" (click)="copyLink()">
+              [title]="'common.copyLink' | t" [attr.aria-label]="'common.copyLink' | t" (click)="copyLink()">
         <img ngSrc="assets/link.png" height="16" width="16" alt=""/>
       </button>
     </div>
 
-    <label class="www-label" for="join-name">Dein Name</label>
+    <label class="www-label" for="join-name">{{ 'common.yourName' | t }}</label>
     <input id="join-name" class="www-field" type="text" name="playerName" autofocus
-           placeholder="Name eingeben" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
+           [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
 
-    <p *ngIf="error" class="www-error-text">{{ errorText }}</p>
+    <www-language-switch></www-language-switch>
+
+    <p *ngIf="errorKey" class="www-error-text">{{ errorKey | t }}</p>
   </div>
 
   <div class="www-dock">
     <button type="button" class="www-btn www-btn--primary www-btn--block"
-            [disabled]="!canJoinGame" (click)="joinGame()">Beitreten</button>
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="returnToStart()">Zurück</button>
+            [disabled]="!canJoinGame" (click)="joinGame()">{{ 'join.submit' | t }}</button>
+    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="returnToStart()">{{ 'join.back' | t }}</button>
   </div>
 </div>

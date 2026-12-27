@@ -6,14 +6,17 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -40,9 +43,21 @@ class TextResourceReaderTest {
         assertEquals(4, prompts.size());
         assertNotEquals(10, prompts.size());
         assertEquals(WALTER_MARKER + " " + WALTER_MARKER + " " + WALTER_MARKER, prompts.get(3).getStatement());
-        assertEquals(List.of("WALTER", "WALTERN", "WALTER"), prompts.get(3).getWalters());
+        assertEquals(List.of("WALTER", "WALTERING", "WALTER"), prompts.get(3).getWalters());
     }
     
+    /**
+     * A line without a placeholder is skipped silently, so a typo would drop a prompt unnoticed.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"deck_en.txt", "deck_de.txt"})
+    void everyLineOfTheShippedDecksIsAPrompt(String deck) throws IOException {
+        var deckResource = new ClassPathResource(deck);
+        long lines = deckResource.getContentAsString(StandardCharsets.UTF_8).lines().filter(line -> !line.isEmpty()).count();
+
+        assertEquals(lines, new TextResourceReader().readResource(deckResource).size());
+    }
+
     @Test
     void testBadInputs() throws IOException {
         Path file = tempDir.resolve("deck_2.txt");
@@ -73,15 +88,18 @@ class TextResourceReaderTest {
     
     private static Stream<Arguments> provideWalterStatements() {
         return Stream.of(
-                Arguments.of("Vielleicht habe ich in einem früheren Leben schon mal gelebt - bestimmt war ich aber nicht unter den Leuten, die WALTERTEN.", 1),
-                Arguments.of("Auszug aus dem Parteiprogramm der Grünen in zehn Jahren: \"Wir verlangen, dass WALTER\".", 1),
-                Arguments.of("Viele Männer reden ihre Geliebten mit \"Mäuschen\" oder \"Spätzchen\" an. Ich finde das beleidigend. Wenn schon, so möchte ich bitteschön mit \"WALTERchen\" angeredet werden!", 1),
-                Arguments.of("WALTER ist ein unvorstellbar dummes Lebewesen; es WALTERT.", 2),
+                Arguments.of("Maybe I have lived before in a previous life - but I was certainly not one of those who WALTERED.", 1),
+                Arguments.of("Excerpt from the Green Party manifesto ten years from now: \"We demand that WALTER\".", 1),
+                Arguments.of("WALTERING is something I don't like to see, but sometimes do myself.", 1),
+                Arguments.of("WALTER is an unbelievably stupid creature; it WALTERS.", 2),
+                Arguments.of("Sometimes I feel a strange urge to WALTER a WALTER.", 2),
+                Arguments.of("I wish I could swap my brain for WALTER's for a month.", 1),
+                Arguments.of("The next pandemic panic will be caused by the WALTER-virus.", 1),
+                Arguments.of("WALTER WALTERING WARTERED WALTERED Walter.", 3),
+                Arguments.of("Hello, my name is WALTER", 1),
                 Arguments.of("Manchmal verspüre ich den seltsamen Drang, WALTER zu WALTERN.", 2),
-                Arguments.of("Ein guter Rat: Küss nie ein(e/n) WALTER!", 1),
-                Arguments.of("Die nächste Pandemie-Panik wird wegen des WALTER-Virus ausbrechen.", 1),
-                Arguments.of("WALTER WALTERN WARTERTE WALTERT Walter.", 3),
-                Arguments.of("Hallo ich heisse WALTER", 1)
+                Arguments.of("WALTER ist ein unvorstellbar dummes Lebewesen; es WALTERT.", 2),
+                Arguments.of("Eine dramatische Schlüsselszene aus dem Film über meine erste Liebe: Ich WALTERTE.", 1)
         );
     }
     

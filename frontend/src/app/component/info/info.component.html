@@ -1,27 +1,26 @@
-<button type="button" class="www-sheet-trigger" aria-label="Spielregeln" (click)="collapsed = false">?</button>
+<button type="button" class="www-sheet-trigger" [attr.aria-label]="'rules.label' | t" (click)="collapsed = false">?</button>
 
 <ng-container *ngIf="!collapsed">
   <div class="www-sheet__scrim" (click)="collapsed = true"></div>
-  <div class="www-sheet" role="dialog" aria-label="Spielregeln">
+  <div class="www-sheet" role="dialog" [attr.aria-label]="'rules.label' | t">
     <div class="www-sheet__grab"></div>
 
-    <h3>So läuft's</h3>
+    <h3>{{ 'rules.heading' | t }}</h3>
     <ul>
-      <li>Pro Runde wird ein:e Spieler:in als Sphinx ausgewählt.</li>
-      <li>Ein Satz erscheint, bei dem mindestens ein Wort durch <i>Walter</i> ersetzt ist.</li>
-      <li>Alle ersetzen die <i>Walter</i>-Platzhalter heimlich mit einem Vorschlag, von dem sie meinen, dass er
-        am besten zur Sphinx passt.</li>
-      <li>Danach errätst du, welcher Vorschlag wirklich von der Sphinx stammt.</li>
+      <li>{{ 'rules.sphinx' | t }}</li>
+      <li [innerHTML]="'rules.sentence' | t"></li>
+      <li [innerHTML]="'rules.replace' | t"></li>
+      <li>{{ 'rules.guess' | t }}</li>
     </ul>
 
-    <h3>Punkte</h3>
+    <h3>{{ 'rules.points' | t }}</h3>
     <ul>
-      <li>Alle, die auf die Sphinx-Antwort getippt haben, bekommen einen Punkt.</li>
-      <li>Autor:innen, deren Vorschlag gewählt wurde, bekommen einen Punkt — das gilt auch für die Sphinx.</li>
-      <li>Mehrfach eingereichte Vorschläge geben keine Punkte.</li>
-      <li>Tippen alle korrekt auf die Sphinx, bekommen alle einen Punkt, die Sphinx aber nicht — zu einfach.</li>
+      <li>{{ 'rules.pointsGuess' | t }}</li>
+      <li>{{ 'rules.pointsAuthor' | t }}</li>
+      <li>{{ 'rules.pointsDuplicate' | t }}</li>
+      <li>{{ 'rules.pointsTooEasy' | t }}</li>
     </ul>
 
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="collapsed = true">Schliessen</button>
+    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="collapsed = true">{{ 'rules.close' | t }}</button>
   </div>
 </ng-container>

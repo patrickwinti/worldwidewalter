@@ -6,6 +6,7 @@ import { GameService } from "../../service/game.service";
 import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { getGameServiceMock, getLoadingServiceMock, getStateServiceMock } from "../../testing/mock-services";
 import { LoadingService } from "../../service/loading.service";
+import { TranslatePipe } from '../../i18n/translate.pipe';
 
 describe('ErrorComponent', () => {
   let component: ErrorComponent;
@@ -16,7 +17,7 @@ describe('ErrorComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [ErrorComponent],
+      declarations: [ErrorComponent, TranslatePipe],
       providers: [
         {provide: StateService, useValue: stateService},
         {provide: GameService, useValue: gameService},

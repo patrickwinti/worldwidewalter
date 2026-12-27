@@ -1,0 +1,9 @@
+<div class="www-field-group" role="group" [attr.aria-label]="labelKey | t">
+  <span class="www-label">{{ labelKey | t }}</span>
+  <div class="www-segmented">
+    <button *ngFor="let option of options" type="button" class="www-segmented__option"
+            [class.www-segmented__option--selected]="isSelected(option.language)"
+            [attr.lang]="option.language" [attr.aria-pressed]="isSelected(option.language)"
+            (click)="choose(option.language)">{{ option.name }}</button>
+  </div>
+</div>

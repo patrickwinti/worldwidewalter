@@ -1,5 +1,5 @@
 title: PlayerJoinRequestDto
-description: The name a player wants to join (or create) a game under.
+description: The name a player wants to join a game under.
 type: object
 required:
   - playerName

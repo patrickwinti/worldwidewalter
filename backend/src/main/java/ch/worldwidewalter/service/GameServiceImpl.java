@@ -2,6 +2,7 @@ package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.repository.PromptRepository;
@@ -43,14 +44,15 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
-    public Game createGame(@NotNull String hostName) throws GameError.ExistAlready {
+    public Game createGame(@NotNull String hostName, @NotNull Language language) throws GameError.ExistAlready {
         Player host = new Player(UUID.randomUUID().toString(), hostName.trim());
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
             var game = new Game(randomProvider.getRoomCode(),
                     gameProperties.getMinimumAmountOfActivePlayersPerGame(),
                     gameProperties.getMaximumAmountOfActivePlayersPerGame(),
                     DEFAULT_NUMBER_OF_ROUNDS,
-                    promptRepository.getPrompts());
+                    language,
+                    promptRepository.getPrompts(language));
             game.registerPlayer(host);
             game.setHostId(host.getId());
             try {

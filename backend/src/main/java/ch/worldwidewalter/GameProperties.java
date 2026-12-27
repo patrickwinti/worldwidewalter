@@ -25,6 +25,8 @@ public class GameProperties {
     private int maximumAmountOfActivePlayersPerGame;
     @Value("${game.minimum-players}")
     private int minimumAmountOfActivePlayersPerGame;
-    @Value("${prompt.deck-default.location}")
-    private Resource defaultDeck;
+    @Value("${prompt.deck-en.location}")
+    private Resource englishDeck;
+    @Value("${prompt.deck-de.location}")
+    private Resource germanDeck;
 }

@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SelectPropositionComponent } from './select-proposition.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
+import { TranslatePipe } from '../../../../i18n/translate.pipe';
 
 describe('SelectPropositionComponent', () => {
   let component: SelectPropositionComponent;
@@ -9,7 +10,7 @@ describe('SelectPropositionComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [SelectPropositionComponent],
+      declarations: [SelectPropositionComponent, TranslatePipe],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .compileComponents();

@@ -8,6 +8,7 @@ required:
   - hostId
   - started
   - minimumPlayers
+  - language
 properties:
   players:
     type: array
@@ -26,6 +27,8 @@ properties:
     type: integer
     format: int32
     description: How many players must be present before the game can start.
+  language:
+    $ref: './LanguageDto.yaml'
   ended:
     type: boolean
     description: Whether the host has ended the game.

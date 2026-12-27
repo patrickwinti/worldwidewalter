@@ -3,11 +3,13 @@ import { of, throwError } from "rxjs";
 
 import { SessionService } from './session.service';
 import { GameService } from "./game.service";
+import { LanguageService } from "./language.service";
 import { StateService } from "./state.service";
 import { CookieService } from "./cookie.service";
 import { WsService } from "./ws.service";
 import { LobbyDto, PlayerDto } from "@api";
 import { GameState } from "../model/game-state";
+import { Language } from "../model/language";
 
 describe('SessionService', () => {
   let service: SessionService;
@@ -17,7 +19,7 @@ describe('SessionService', () => {
   let wsService: jasmine.SpyObj<WsService>;
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
-    ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, ...over});
+    ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
 
   beforeEach(() => {
     cookies = new Map();
@@ -92,6 +94,19 @@ describe('SessionService', () => {
 
     expect(service.getSavedSession()).toBeNull();
   }));
+
+  it('resume takes over the language of the game and leaving gives it back', async () => {
+    cookies.set('language', 'en');
+    gameService.rejoinGame.and.returnValue(of(player('p1')));
+    gameService.getLobby.and.returnValue(of(lobby({started: true, language: Language.de})));
+    const languageService = TestBed.inject(LanguageService);
+
+    await service.resume({gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'});
+    expect(languageService.language()).toBe(Language.de);
+
+    await service.leave();
+    expect(languageService.language()).toBe(Language.en);
+  });
 
   it('resume reports whether the game has started', async () => {
     gameService.rejoinGame.and.returnValue(of(player('p1')));

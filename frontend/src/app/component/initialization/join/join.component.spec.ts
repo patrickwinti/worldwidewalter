@@ -6,6 +6,8 @@ import { GameService } from "../../../service/game.service";
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services";
 import { StateService } from "../../../service/state.service";
 import SpyObj = jasmine.SpyObj;
+import { LanguageSwitchComponent } from '../../language-switch/language-switch.component';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
 
 describe('JoinComponent', () => {
   let component: JoinComponent;
@@ -17,7 +19,7 @@ describe('JoinComponent', () => {
     stateService = getStateServiceMock();
 
     await TestBed.configureTestingModule({
-      declarations: [JoinComponent],
+      declarations: [JoinComponent, TranslatePipe, LanguageSwitchComponent],
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService}

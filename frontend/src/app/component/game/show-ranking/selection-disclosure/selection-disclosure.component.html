@@ -5,7 +5,7 @@
       {{ concatStrings(selection.gaps) }}
       <span *ngIf="selection.sphinxResponse" class="www-disclosure__tag">Sphinx</span>
     </p>
-    <p class="www-disclosure__meta"><span>Von</span> {{ concatStrings(selection.authors) || '—' }}</p>
-    <p class="www-disclosure__meta"><span>Getippt von</span> {{ concatStrings(selection.selectors) || 'niemandem' }}</p>
+    <p class="www-disclosure__meta"><span>{{ 'results.by' | t }}</span> {{ concatStrings(selection.authors) || '—' }}</p>
+    <p class="www-disclosure__meta"><span>{{ 'results.pickedBy' | t }}</span> {{ concatStrings(selection.selectors) || ('results.nobody' | t) }}</p>
   </li>
 </ul>

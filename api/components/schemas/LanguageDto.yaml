@@ -1,0 +1,6 @@
+title: LanguageDto
+description: Language of a game. Decides which deck its prompts come from and what the clients show.
+type: string
+enum:
+  - de
+  - en

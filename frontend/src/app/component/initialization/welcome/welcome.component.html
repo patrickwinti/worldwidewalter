@@ -1,33 +1,33 @@
 <div class="www-screen">
   <div class="www-stack-lg">
-    <p class="www-title">Der wahre <em>Walter</em></p>
-    <p class="www-lede">Ein Satz, ein fehlendes Wort. Alle bluffen — du errätst, welcher Vorschlag von der Sphinx
-      stammt.</p>
+    <p class="www-title">{{ 'welcome.titleLead' | t }} <em>Walter</em></p>
+    <p class="www-lede">{{ 'welcome.lede' | t }}</p>
   </div>
 
   <div *ngIf="savedSession" class="www-card www-resume-card">
     <div class="www-resume-card__info">
-      <p class="www-label">Dein laufendes Spiel</p>
+      <p class="www-label">{{ 'welcome.currentGame' | t }}</p>
       <span class="www-code-card__code">{{ savedSession.gameId }}</span>
-      <p *ngIf="savedSession.playerName" class="www-muted">als {{ savedSession.playerName }}</p>
+      <p *ngIf="savedSession.playerName" class="www-muted">{{ 'welcome.playingAs' | t: {name: savedSession.playerName} }}</p>
     </div>
     <div class="www-resume-card__actions">
-      <button type="button" class="www-btn www-btn--teal www-btn--block" (click)="resumeGame()">Zurück zum Spiel</button>
-      <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveSavedGame()">Spiel verlassen</button>
+      <button type="button" class="www-btn www-btn--teal www-btn--block" (click)="resumeGame()">{{ 'welcome.resume' | t }}</button>
+      <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveSavedGame()">{{ 'common.leaveGame' | t }}</button>
     </div>
   </div>
-  <p *ngIf="resumeError" class="www-error-text">Das Spiel ist nicht mehr verfügbar.</p>
+  <p *ngIf="resumeError" class="www-error-text">{{ 'welcome.resumeError' | t }}</p>
 
   <div class="www-field-group">
-    <label class="www-label" for="welcome-name">Dein Name</label>
+    <label class="www-label" for="welcome-name">{{ 'common.yourName' | t }}</label>
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
-           placeholder="Name eingeben" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
-    <p *ngIf="error" class="www-error-text">Fehler beim Erstellen des Spiels.</p>
+           [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
+    <www-language-switch labelKey="language.gameLabel"></www-language-switch>
+    <p *ngIf="error" class="www-error-text">{{ 'welcome.createError' | t }}</p>
   </div>
 
   <div class="www-dock">
     <button type="button" class="www-btn www-btn--primary www-btn--block"
-            [disabled]="!canCreateGame" (click)="requestNewGame()">Neues Spiel</button>
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="goToJoinPage()">Spiel beitreten</button>
+            [disabled]="!canCreateGame" (click)="requestNewGame()">{{ 'welcome.newGame' | t }}</button>
+    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="goToJoinPage()">{{ 'common.joinGame' | t }}</button>
   </div>
 </div>

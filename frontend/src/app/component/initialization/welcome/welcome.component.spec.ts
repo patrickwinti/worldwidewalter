@@ -7,8 +7,12 @@ import { HttpErrorResponse } from "@angular/common/http";
 import { GameService } from "../../../service/game.service";
 import { GameCreatedDto, LobbyDto } from "@api";
 import { StateService } from "../../../service/state.service";
+import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
 import { InitializationState } from "../../../model/initialization-state";
+import { LanguageSwitchComponent } from '../../language-switch/language-switch.component';
+import { TranslatePipe } from '../../../i18n/translate.pipe';
+import { Language } from "../../../model/language";
 
 describe('TestComponent', () => {
   let component: WelcomeComponent;
@@ -21,7 +25,7 @@ describe('TestComponent', () => {
     sessionService = jasmine.createSpyObj('SessionService', ['getSavedSession', 'start', 'resume', 'leave', 'forget']);
     sessionService.getSavedSession.and.returnValue(null);
     await TestBed.configureTestingModule({
-      declarations: [WelcomeComponent],
+      declarations: [WelcomeComponent, TranslatePipe, LanguageSwitchComponent],
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
@@ -45,20 +49,21 @@ describe('TestComponent', () => {
       host: {id: 'hostId', playerName: 'Host'}
     } as GameCreatedDto));
     component.playerName = 'Host';
+    TestBed.inject(LanguageService).followGame(Language.de);
 
     // act
     component.requestNewGame();
     tick();
 
     // assert
-    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host');
+    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de);
     expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host'});
   }))
 
   describe('saved session', () => {
     const saved = {gameId: 'ABCD', playerId: 'p1', playerName: 'Anna'};
     const lobby = (over: Partial<LobbyDto>): LobbyDto =>
-      ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, ...over});
+      ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
 
     beforeEach(() => sessionService.getSavedSession.and.returnValue(saved));
 

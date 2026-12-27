@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, OnDestroy, OnInit, Output, ChangeDetect
 import { StateService } from "../../service/state.service";
 import { LoadingService } from "../../service/loading.service";
 import { SessionService } from "../../service/session.service";
+import { LanguageService } from "../../service/language.service";
 import { Subscription } from "rxjs";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 
@@ -23,7 +24,8 @@ export class ErrorComponent implements OnInit, OnDestroy {
 
   constructor(private stateService: StateService,
               private loadingService: LoadingService,
-              private sessionService: SessionService) {
+              private sessionService: SessionService,
+              private languageService: LanguageService) {
   }
 
   ngOnInit(): void {
@@ -48,17 +50,17 @@ export class ErrorComponent implements OnInit, OnDestroy {
     if (this.httpError !== null) {
       switch (this.httpError.status) {
         case HttpStatusCode.Forbidden:
-          return 'Das Spiel läuft bereits. Bitte zu einem anderen Zeitpunkt nochmals versuchen.';
+          return this.languageService.t('error.alreadyRunning');
         case HttpStatusCode.NotFound:
-          return 'Das Spiel wurde nicht gefunden.';
+          return this.languageService.t('error.notFound');
         case HttpStatusCode.Conflict:
-          return 'Das Spiel ist bereits voll. Bitte zu einem anderen Zeitpunkt nochmals versuchen.';
+          return this.languageService.t('error.full');
         case HttpStatusCode.Gone:
-          return 'Das Spiel wurde beendet.';
+          return this.languageService.t('error.ended');
         case HttpStatusCode.TooEarly:
-          return 'Es haben sich nicht genügend Spieler:innen in dem gegebenen Zeitfenster angemeldet. Versuch es noch einmal.';
+          return this.languageService.t('error.notEnoughPlayers');
       }
     }
-    return 'Unbekannter Fehler';
+    return this.languageService.t('common.unknownError');
   }
 }

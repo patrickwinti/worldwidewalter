@@ -8,7 +8,10 @@ import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
 import { LobbyDto } from "@api";
 import { InitializationState } from "../../../model/initialization-state";
+import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
+import { TranslatePipe } from '../../../i18n/translate.pipe';
+import { Language } from "../../../model/language";
 
 describe('LobbyComponent', () => {
   let component: LobbyComponent;
@@ -19,11 +22,11 @@ describe('LobbyComponent', () => {
   let sessionService = jasmine.createSpyObj('SessionService', ['leave']);
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
-    ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, ...over});
+    ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      declarations: [LobbyComponent],
+      declarations: [LobbyComponent, TranslatePipe],
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
@@ -50,6 +53,13 @@ describe('LobbyComponent', () => {
     expect(gameService.getLobby).toHaveBeenCalledWith('WXYZ');
     expect(component.isHost).toBeTrue();
   }));
+
+  it('shows the interface in the language of the game', () => {
+    component['onLobbyUpdate'](lobby({language: Language.de}));
+    expect(TestBed.inject(LanguageService).language()).toBe(Language.de);
+    component['onLobbyUpdate'](lobby({language: Language.en}));
+    expect(TestBed.inject(LanguageService).language()).toBe(Language.en);
+  });
 
   it('leaves the game and returns to the welcome page', fakeAsync(() => {
     const emitted: InitializationState[] = [];

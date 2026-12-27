@@ -176,12 +176,12 @@ ch.worldwidewalter/
   websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
                 PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
   config/       HttpsRedirectFilter, JacksonConfig (UTC timestamp wire format)
-  model/        Game, Round, Player, Proposition, Prompt
+  model/        Game, Round, Player, Proposition, Prompt, Language
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
-                TextResourceReader (loads default_deck.txt)
+                TextResourceReader (loads deck_en.txt / deck_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
   dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
-  mapper/       model -> DTO mapping (LobbyMapper, RoundStatusMapper, RoundMapper, ResultMapper)
+  mapper/       model -> DTO mapping (LobbyMapper, LanguageMapper, RoundStatusMapper, RoundMapper, ResultMapper)
   utils/        RandomProvider, InstantWrapper, GameTransaction, RoundTransaction
   GameProperties   @Value-bound durations/limits from application.properties
 ```
@@ -271,7 +271,7 @@ server-side timers as a backstop.
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `clean-up-service.game-cleanup.interval=PT30M`, `lobby.host-check.interval=PT2S`
-- `prompt.deck-default.location=classpath:default_deck.txt`
+- `prompt.deck-en.location=classpath:deck_en.txt`, `prompt.deck-de.location=classpath:deck_de.txt`
 - `app.https-redirect.enabled=true`, `server.forward-headers-strategy=framework`
 - `Game.MIN_PLAYERS_TO_CONTINUE` (3) is a constant in the model, not a property.
 
@@ -284,10 +284,11 @@ component/
   game/                  GameContainer, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
-  count-down/ error/ info/ overlay-spinner/
+  count-down/ error/ info/ language-switch/ overlay-spinner/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             WsService (STOMP), CookieService, NotificationService, LoadingService,
-            AppConfigService, HttpPollingInterceptor
+            AppConfigService, HttpPollingInterceptor, LanguageService
+i18n/       en.ts / de.ts (interface texts), TranslatePipe (`t`)
 model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
 shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits)
 testing/    mock-services.ts (Jasmine spy factories used by the specs)
@@ -310,7 +311,11 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - On page unload the Beacon API marks the player **absent** (not "leave"), preserving seat and points.
 - `NotificationService` surfaces submissions that never reached the backend; `GameService` retries
   a player's own proposition/selection twice before giving up.
-- The UI is German-language and mobile-first.
+- The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which
+  defines the keys) and `i18n/de.ts`; templates use the `t` pipe, code uses `LanguageService.t()`.
+- The host picks the language of a game when creating it. It decides the prompt deck, and via
+  `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
+  player's own choice (`language` cookie), or else the browser's language.
 - URL param `?gameId=xyz` enables direct joining.
 
 ## Testing

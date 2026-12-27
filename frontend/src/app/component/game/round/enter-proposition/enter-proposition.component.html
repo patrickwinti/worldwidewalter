@@ -1,7 +1,7 @@
 <div class="www-field-group">
-  <label class="www-label">Dein Vorschlag — was gehört in die Lücke?</label>
+  <label class="www-label">{{ 'proposition.label' | t }}</label>
   <input *ngFor="let walter of proposition; let i = index" class="www-field" type="text"
-         placeholder="{{ i + 1 }}. Walterersatz (max. {{ MAX_INPUT_LENGTH }} Zeichen)"
+         [placeholder]="'proposition.placeholder' | t: {number: i + 1, max: MAX_INPUT_LENGTH}"
          maxlength="{{ MAX_INPUT_LENGTH }}" [(ngModel)]="walter.text">
 </div>
 
@@ -10,5 +10,5 @@
                   (timeoutEmitter)="emitProposition()">
   </www-count-down>
   <button type="button" class="www-btn www-btn--primary www-btn--block"
-          [disabled]="!canEmitProposition" (click)="emitProposition()">Senden</button>
+          [disabled]="!canEmitProposition" (click)="emitProposition()">{{ 'proposition.submit' | t }}</button>
 </div>

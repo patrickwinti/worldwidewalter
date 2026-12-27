@@ -8,6 +8,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
 import { firstValueFrom } from "rxjs";
 import { avatarHue, initials } from "../../../shared/avatar";
+import { getJoinUrl } from "../../../shared/util";
 
 @Component({
   selector: 'www-lobby',
@@ -48,6 +49,11 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   get gameId(): string {
     return this.stateService.getGameId();
+  }
+
+  /** Link behind both the QR code and the copy button. */
+  get joinUrl(): string {
+    return getJoinUrl(this.gameId);
   }
 
   get players(): PlayerDto[] {
@@ -95,7 +101,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
   copied = false;
 
   copyLink(): void {
-    navigator.clipboard?.writeText(window.location.origin + '?gameId=' + this.gameId).then(
+    navigator.clipboard?.writeText(this.joinUrl).then(
       () => {
         this.copied = true;
         this.cd.markForCheck();

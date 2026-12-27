@@ -303,7 +303,7 @@ component/
   game/                  GameContainer, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
-  count-down/ error/ info/ language-switch/ overlay-spinner/
+  count-down/ error/ info/ language-switch/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             WsService (STOMP), CookieService, NotificationService, LoadingService,
             AppConfigService, HttpPollingInterceptor, LanguageService
@@ -340,7 +340,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.
-- URL param `?gameId=xyz` enables direct joining.
+- URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) to
+  copy and as a QR code, which `QrCodeComponent` draws in the browser with `uqr`.
 
 ## Testing
 

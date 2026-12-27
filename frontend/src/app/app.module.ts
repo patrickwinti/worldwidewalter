@@ -32,6 +32,7 @@ import { PromptDisplayComponent } from './component/game/prompt-display/prompt-d
 import { LanguageSwitchComponent } from './component/language-switch/language-switch.component';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
+import { QrCodeComponent } from "./component/qr-code/qr-code.component";
 import { VersionComponent } from "./component/version/version.component";
 
 @NgModule({
@@ -56,6 +57,7 @@ import { VersionComponent } from "./component/version/version.component";
     CurrentGameInfoComponent,
     PromptDisplayComponent,
     VersionComponent,
+    QrCodeComponent,
     LanguageSwitchComponent,
     TranslatePipe
   ],

@@ -1,9 +1,12 @@
 package ch.worldwidewalter.websocket;
 
+import ch.worldwidewalter.ratelimit.StompRateLimitInterceptor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
@@ -38,6 +41,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             "https://worldwidewalter.ch", "https://www.worldwidewalter.ch"};
 
     private TaskScheduler messageBrokerTaskScheduler;
+    private ObjectProvider<StompRateLimitInterceptor> rateLimitInterceptor;
 
     /**
      * Injects the scheduler that {@code @EnableWebSocketMessageBroker} declares itself. It must be
@@ -49,6 +53,29 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Autowired
     public void setMessageBrokerTaskScheduler(@Lazy @Qualifier("messageBrokerTaskScheduler") TaskScheduler taskScheduler) {
         this.messageBrokerTaskScheduler = taskScheduler;
+    }
+
+    /**
+     * Injects the per-session STOMP frame limit, which is absent when
+     * {@code rate-limit.enabled=false}.
+     *
+     * @param rateLimitInterceptor the interceptor, if rate limiting is enabled
+     */
+    @Autowired
+    public void setRateLimitInterceptor(ObjectProvider<StompRateLimitInterceptor> rateLimitInterceptor) {
+        this.rateLimitInterceptor = rateLimitInterceptor;
+    }
+
+    /**
+     * Puts the per-session frame limit in front of the inbound channel, if rate limiting is on.
+     *
+     * @param registration the client inbound channel registration
+     */
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        if (rateLimitInterceptor != null) {
+            rateLimitInterceptor.ifAvailable(registration::interceptors);
+        }
     }
 
     @Override

@@ -18,6 +18,8 @@ get:
       description: Either round or player has not been found
     '405':
       description: Not all players have sent their proposition
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'
 post:
@@ -48,5 +50,7 @@ post:
       description: Player has already submitted a different proposition, or the proposition phase is over
     '425':
       description: Round has no sphinx yet
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
     '500':
       $ref: '../components/responses/InternalServerError.yaml'

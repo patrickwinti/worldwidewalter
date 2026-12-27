@@ -1,0 +1,10 @@
+description: >-
+  Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit
+  of that operation). Wait as long as Retry-After says before asking again. The body is a short
+  plain-text explanation.
+headers:
+  Retry-After:
+    description: Seconds until the next request of this kind is accepted
+    schema:
+      type: integer
+      minimum: 1

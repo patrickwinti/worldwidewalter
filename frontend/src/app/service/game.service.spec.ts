@@ -5,7 +5,7 @@ import { getAppConfigServiceMock, getStateServiceMock } from "../testing/mock-se
 import { AppInfoControllerService, GameControllerService, RoundControllerService } from "@api";
 import { StateService } from "./state.service";
 import { AppConfigService } from "./app-config.service";
-import { SKIP_LOADING } from "./http-polling.interceptor";
+import { RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
 
 describe('GameService', () => {
   let service: GameService;
@@ -17,7 +17,7 @@ describe('GameService', () => {
 
   beforeEach(() => {
     gameApi = jasmine.createSpyObj<GameControllerService>('GameControllerService',
-      ['createGame', 'startGame', 'leaveGame', 'rejoinGame']);
+      ['createGame', 'enterGame', 'startGame', 'leaveGame', 'rejoinGame', 'getLobby']);
     roundApi = jasmine.createSpyObj<RoundControllerService>('RoundControllerService',
       ['getRoundResults', 'selectProposition']);
     appInfoApi = jasmine.createSpyObj<AppInfoControllerService>('AppInfoControllerService', ['getVersion']);
@@ -49,7 +49,34 @@ describe('GameService', () => {
 
     service.requestNewGame('Host', 'de');
 
-    expect(gameApi.createGame).toHaveBeenCalledWith({ playerName: 'Host', language: 'de' });
+    expect(gameApi.createGame.calls.mostRecent().args[0]).toEqual({ playerName: 'Host', language: 'de' });
+  });
+
+  it('does not retry a throttled game creation, so the welcome page can explain it', () => {
+    gameApi.createGame.and.returnValue(of(undefined) as any);
+
+    service.requestNewGame('Host', 'de');
+
+    const options = gameApi.createGame.calls.mostRecent().args[3] as any;
+    expect(options.context.get(RETRY_WHEN_THROTTLED)).toBeFalse();
+  });
+
+  it('does not retry a throttled join, so the join page can explain it', () => {
+    gameApi.enterGame.and.returnValue(of(undefined) as any);
+
+    service.joinGame({ playerName: 'Maria' }, 'ABCD');
+
+    expect(gameApi.enterGame.calls.mostRecent().args.slice(0, 2)).toEqual(['ABCD', { playerName: 'Maria' }]);
+    const options = gameApi.enterGame.calls.mostRecent().args[4] as any;
+    expect(options.context.get(RETRY_WHEN_THROTTLED)).toBeFalse();
+  });
+
+  it('keeps retrying throttled polls (the default)', () => {
+    gameApi.getLobby.and.returnValue(of(undefined) as any);
+
+    service.getLobby('ABCD');
+
+    expect(gameApi.getLobby.calls.mostRecent().args.length).toBe(1);
   });
 
   it('should load the version in the background, without the loading spinner', () => {

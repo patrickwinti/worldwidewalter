@@ -1,4 +1,6 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { throwError } from "rxjs";
+import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 
 import { JoinComponent } from './join.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
@@ -13,9 +15,10 @@ describe('JoinComponent', () => {
   let component: JoinComponent;
   let stateService: SpyObj<StateService>;
   let fixture: ComponentFixture<JoinComponent>;
+  let gameService: SpyObj<GameService>;
 
   beforeEach(async () => {
-    const gameService = getGameServiceMock();
+    gameService = getGameServiceMock();
     stateService = getStateServiceMock();
 
     await TestBed.configureTestingModule({
@@ -35,6 +38,19 @@ describe('JoinComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  it('asks to wait when this network joined too often (429)', fakeAsync(() => {
+    gameService.joinGame.and.returnValue(
+      throwError(() => new HttpErrorResponse({status: HttpStatusCode.TooManyRequests})));
+    component.playerName = 'Maria';
+    component.joinGameId = 'abcd';
+
+    component.joinGame();
+    tick();
+
+    expect(component.errorKey).toBe('common.tooManyRequests');
+    expect(component.joinGameId).toBe('ABCD', 'the code is kept for the next attempt');
+  }));
 
   describe('ngOnInit', () => {
     it('should set gameIdIsReadOnly to true if gameId presetValue present', () => {

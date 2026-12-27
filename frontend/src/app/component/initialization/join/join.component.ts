@@ -76,6 +76,8 @@ export class JoinComponent implements OnInit {
               this.errorKey = 'join.nameTaken';
             } else if (error.status === HttpStatusCode.Conflict) {
               this.errorKey = 'join.full';
+            } else if (error.status === HttpStatusCode.TooManyRequests) {
+              this.errorKey = 'common.tooManyRequests';
             } else {
               this.errorKey = 'common.unknownError';
             }

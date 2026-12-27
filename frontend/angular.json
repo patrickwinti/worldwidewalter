@@ -25,6 +25,7 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               "src/favicon.ico",
+              "src/datenschutz.html",
               "src/assets"
             ],
             "styles": [

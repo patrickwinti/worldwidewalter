@@ -58,6 +58,7 @@
             "type" : "integer"
           },
           "players" : {
+            "default" : null,
             "description" : "The players currently present. Someone who closed their tab drops out of this list rather than lingering as a ghost the host waits for.",
             "items" : {
               "$ref" : "#/components/schemas/PlayerDto"
@@ -124,6 +125,7 @@
         "description" : "One proposition offered for selection, with the authors' identities withheld.",
         "properties" : {
           "gaps" : {
+            "default" : null,
             "description" : "The words filled into the prompt's gaps, in order.",
             "items" : {
               "type" : "string"
@@ -150,6 +152,7 @@
         "description" : "Every proposition of the round, shuffled, for the players to pick from.",
         "properties" : {
           "propositions" : {
+            "default" : null,
             "items" : {
               "$ref" : "#/components/schemas/PropositionDto"
             },
@@ -171,6 +174,7 @@
         "description" : "A player's answer to the prompt.",
         "properties" : {
           "gaps" : {
+            "default" : null,
             "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them not blank. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
             "items" : {
               "maxLength" : 42,
@@ -207,12 +211,14 @@
         "description" : "The scoreboard, plus how the round's propositions were voted on.",
         "properties" : {
           "ranking" : {
+            "default" : null,
             "items" : {
               "$ref" : "#/components/schemas/RankingDto"
             },
             "type" : "array"
           },
           "selections" : {
+            "default" : null,
             "description" : "Empty on the whole-game results, which have no single round to break down.",
             "items" : {
               "$ref" : "#/components/schemas/SelectionDto"
@@ -242,6 +248,7 @@
             "$ref" : "#/components/schemas/PlayerDto"
           },
           "walters" : {
+            "default" : null,
             "description" : "The gap labels of the prompt, in order.",
             "items" : {
               "type" : "string"
@@ -275,6 +282,7 @@
             "type" : "string"
           },
           "waitingFor" : {
+            "default" : null,
             "description" : "Names of the present players the round is still waiting for.",
             "items" : {
               "type" : "string"
@@ -288,6 +296,7 @@
         "description" : "One proposition of the finished round, with its authors and who picked it.",
         "properties" : {
           "authors" : {
+            "default" : null,
             "description" : "Names of the players who wrote this proposition.",
             "items" : {
               "type" : "string"
@@ -295,12 +304,14 @@
             "type" : "array"
           },
           "gaps" : {
+            "default" : null,
             "items" : {
               "type" : "string"
             },
             "type" : "array"
           },
           "selectors" : {
+            "default" : null,
             "description" : "Names of the players who picked this proposition.",
             "items" : {
               "type" : "string"

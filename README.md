@@ -13,7 +13,7 @@ its own Node for the frontend.
 
 ### Links
 
-* Swagger UI (local): http://localhost:8080/swagger-ui.html
+* Swagger UI (local, `dev` profile only): http://localhost:8080/swagger-ui.html
 * Generic testing list: [Testing checklist](GameDevelopmentTestingChecklist.md)
 * Game terms: [Glossary](docs/glossary.md)
 

@@ -115,7 +115,9 @@ The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build 
 
 ### API documentation
 Swagger UI: `http://localhost:8080/swagger-ui.html` (shows the committed `openapi.json`
-bundle); springdoc's view of the running controllers: `/api-docs`.
+bundle); springdoc's view of the running controllers: `/api-docs`. Both are **off by default**
+(`springdoc.*.enabled=false`, so in production too) and on in the `dev` and `test` profiles. The
+static `/openapi.json` is always served.
 
 ### API contract (OpenAPI) — spec-first
 `api/openapi.yaml` and the files it references are the **single source of truth** for the REST
@@ -175,7 +177,7 @@ ch.worldwidewalter/
                 GameError / RoundError / PlayerError / PropositionError hierarchies
   websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
                 PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
-  config/       HttpsRedirectFilter, JacksonConfig (UTC timestamp wire format)
+  config/       HttpsRedirectFilter, SecurityHeadersFilter, JacksonConfig (UTC timestamp wire format)
   model/        Game, Round, Player, Proposition, Prompt, Language
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt)
@@ -205,6 +207,9 @@ ch.worldwidewalter/
 - `HttpsRedirectFilter` redirects HTTP→HTTPS behind the reverse proxy; enabled by
   `app.https-redirect.enabled` (off in the `dev` and `test` Spring profiles). See
   `docs/tls-www-setup.md`.
+- `SecurityHeadersFilter` sends the CSP and the other security headers on every response, HSTS
+  only over HTTPS. A new external host (font, image, API) must be added to its CSP. Inline
+  scripts are blocked, so `inlineCritical` must stay off in `frontend/angular.json`.
 
 **Presence and host handling:**
 - Players are **connected**, or **disconnected but still present** for a 10 s grace period
@@ -224,7 +229,8 @@ ch.worldwidewalter/
   (lobby only).
 
 **Real-time (STOMP):**
-- Endpoint `/ws`, simple broker on `/topic`, app prefix `/app`.
+- Endpoint `/ws`, simple broker on `/topic`, app prefix `/app`. Besides the app's own origin only
+  `WebSocketConfig.ALLOWED_ORIGINS` may connect; it must match `@CrossOrigin` on the controllers.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
 - `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
   being waited for, gameEnded).

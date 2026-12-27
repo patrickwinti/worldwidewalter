@@ -39,9 +39,9 @@ public class ClientIpResolver {
      *
      * @param key    the rate-limit key
      * @param shared whether the key may stand for many unrelated clients: the address is unknown,
-     *               or is itself a trusted proxy's, so the real client is hidden behind it. In
-     *               production that is every IPv6 visitor while the Docker network "web" is
-     *               IPv4-only: Docker's proxy relays them to Caddy from the network's gateway.
+     *               or is itself a trusted proxy's, so the real client is hidden behind it. That
+     *               would be every IPv6 visitor if the Docker network "web" were IPv4-only:
+     *               Docker's proxy relays them to Caddy from the network's gateway.
      */
     public record Client(String key, boolean shared) {
     }

@@ -257,9 +257,11 @@ ch.worldwidewalter/
 
 **Round progress:** a phase closes when no *present* active player still owes their part
 (`Game.getPlayersMissing*`), not when a number of answers is reached: answers of players who left
-stay in the round but do not replace those of present ones. The collections in `Game`, `Round` and
-`Proposition` are concurrent/copy-on-write, because mappers and broadcasts read them outside the
-lock.
+stay in the round but do not replace those of present ones. Enough present players are needed only
+to *start* a round (`Game.hasEnoughPlayers`); a running one keeps taking answers however many are
+absent. With fewer than three propositions the phase stays open until its timer ends. The
+collections in `Game`, `Round` and `Proposition` are concurrent/copy-on-write, because mappers and
+broadcasts read them outside the lock.
 
 **Presence and host handling:**
 - Players are **connected**, or **disconnected but still present** for a 10 s grace period

@@ -145,12 +145,17 @@ public class Game {
     }
     
     /**
-     * Verifies game can accept any proposition sent
+     * Verifies game can accept any proposition sent.
+     * <p>
+     * Deliberately does not ask how many players are present: {@link #hasEnoughPlayers()} decides
+     * whether a round may start, but once it runs, somebody dropping out must not cost the others
+     * their answers.
      *
-     * @return true if round has not yet receive a proposition submission from each active player
+     * @param round round to check status on
+     * @return true if the round is running and has not yet received a proposition from each active player
      */
     public boolean canAcceptPropositionsForRound(Round round) {
-        return hasEnoughPlayers() && round.acceptsPropositions() && isMissingPlayerProposition(round);
+        return round.acceptsPropositions() && isMissingPlayerProposition(round);
     }
     
     /**
@@ -296,11 +301,12 @@ public class Game {
     }
 
     /**
-     * Has enough players to continue with the current round.
-     * Once a round has reached the minimum number of players, it can continue as long as
-     * at least MIN_PLAYERS_TO_CONTINUE (3) connected active players remain.
+     * Has enough players to start the current round.
+     * Once a round has reached the minimum number of players, it can start as long as
+     * at least MIN_PLAYERS_TO_CONTINUE (3) present active players remain. A round that is already
+     * running does not depend on this.
      *
-     * @return true if there are enough players to proceed
+     * @return true if there are enough players to start
      */
     public boolean hasEnoughPlayers() {
         if (roundReachedMinimumPlayers) {

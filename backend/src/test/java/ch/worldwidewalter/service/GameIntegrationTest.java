@@ -191,7 +191,8 @@ class GameIntegrationTest {
                 .mapToObj(value -> gameService.enterGame(gameId, "p" + value))
                 .peek(player -> gameService.enterRound(gameId, player.getId()))
                 .toList();
-        String roundId = Objects.requireNonNull(gameService.getGame(gameId).getCurrentRound()).getId();
+        Round round = Objects.requireNonNull(gameService.getGame(gameId).getCurrentRound());
+        String roundId = round.getId();
         Player victim = players.get(0);
         Player attacker = players.get(1);
 
@@ -199,7 +200,7 @@ class GameIntegrationTest {
         mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
                         .header(TOKEN_HEADER, victim.getId())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"gaps\":[\"forged\"]}"))
+                        .content(gapsJson(answer(round, "forged"))))
                 .andExpect(status().isForbidden());
         assertTrue(gameService.getGame(gameId).getCurrentRound().getPropositions().isEmpty());
 
@@ -207,7 +208,7 @@ class GameIntegrationTest {
         mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
                         .header(TOKEN_HEADER, attacker.getToken())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"gaps\":[\"mine\"]}"))
+                        .content(gapsJson(answer(round, "mine"))))
                 .andExpect(status().isNoContent());
         var propositions = gameService.getGame(gameId).getCurrentRound().getPropositions();
         assertEquals(1, propositions.size());
@@ -393,5 +394,10 @@ class GameIntegrationTest {
     /** One gap per walter of the round's prompt: the default deck mixes one- and two-walter prompts. */
     private static List<String> answer(Round round, String text) {
         return Collections.nCopies(Objects.requireNonNull(round).getPrompt().getWalters().size(), text);
+    }
+
+    /** The request body for submitting these gaps; they must not need JSON escaping. */
+    private static String gapsJson(List<String> gaps) {
+        return "{\"gaps\":[\"" + String.join("\",\"", gaps) + "\"]}";
     }
 }

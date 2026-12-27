@@ -391,6 +391,38 @@ class GameIntegrationTest {
         assertEquals(round1Id, roundCloseForSelection2.getId());
     }
     
+    /**
+     * Ending and restarting while a round is still running must not carry that round into the
+     * next match: the players would land in a round they already answered, or be locked out of it.
+     */
+    @Test
+    void restartingMidRoundStartsTheNextMatchWithAFreshRound() {
+        var game = gameService.createGame("Host", Language.EN);
+        String gameId = game.getId();
+        String hostId = game.getHostId();
+        IntStream.range(1, 4).forEach(i -> gameService.enterGame(gameId, "p" + i));
+        List<Player> players = game.getAllPlayers().toList();
+        gameService.startGame(gameId, hostId);
+        players.forEach(player -> gameService.enterRound(gameId, player.getId()));
+        Round unfinished = gameService.getRoundOpenForPropositions(gameId, hostId);
+        List<String> oldAnswer = answer(unfinished, "old");
+        roundService.submitProposition(unfinished.getId(), hostId, oldAnswer);
+
+        gameService.endGame(gameId, hostId);
+        gameService.restartGame(gameId, hostId);
+        assertNull(game.getCurrentRound());
+        gameService.startGame(gameId, hostId);
+        players.forEach(player -> gameService.enterRound(gameId, player.getId()));
+
+        Round fresh = gameService.getRoundOpenForPropositions(gameId, hostId);
+        assertNotEquals(unfinished.getId(), fresh.getId());
+        assertNotEquals(unfinished.getPrompt(), fresh.getPrompt(), "the deck must continue, not repeat");
+        assertTrue(fresh.getPropositions().isEmpty());
+        // A client that still shows the abandoned round can no longer play - and score - in it.
+        assertThrows(RoundError.NotFoundException.class, () -> roundService.submitProposition(
+                unfinished.getId(), players.get(1).getId(), oldAnswer));
+    }
+
     /** One gap per walter of the round's prompt: the default deck mixes one- and two-walter prompts. */
     private static List<String> answer(Round round, String text) {
         return Collections.nCopies(Objects.requireNonNull(round).getPrompt().getWalters().size(), text);

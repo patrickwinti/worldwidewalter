@@ -15,7 +15,7 @@ while [[ $# -gt 0 ]]; do
       echo "Usage: $0 [--push] [image:tag]"
       echo "  Default tag: worldwidewalter:local"
       echo "  --push: also tag and push to ${GHCR_IMAGE}:<version>"
-      echo "  DOCKER_PLATFORM=linux/amd64 builds for another CPU architecture (deploy.sh sets it)"
+      echo "  DOCKER_PLATFORM=linux/amd64 builds for another CPU architecture (the Deploy workflow builds linux/arm64)"
       echo "  GIT_REVISION=<sha> overrides the commit recorded in the jar and image (default: HEAD)"
       exit 0
       ;;

@@ -18,8 +18,8 @@ single fat jar (the built Angular app is copied into the backend's `static/`).
 **Stack:** Java 25, Spring Boot 4.1.1, Maven multi-module · Angular 22, TypeScript 6, RxJS 7 ·
 in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
 
-There is **no CI pipeline** (the Jenkins files were removed); builds are run locally, images via
-`./build-image.sh`.
+**CI/CD is GitHub Actions** (`.github/workflows/`): `ci.yml` tests every PR and push to `main`,
+`release.yml` / `release.sh` cut a release, `deploy.yml` builds and deploys it. See "Release" below.
 
 ## Commands
 
@@ -72,23 +72,39 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
-DEPLOY_HOST=walter ./deploy.sh                # release the pom.xml version: build, push, deploy, tag v<version>
 ```
 
-`deploy.sh` copies `deploy/compose.yaml` to `~/worldwidewalter` on the Hetzner server and
-restarts the app there. TLS and routing are **not** in this repo: the server's one Caddy (and
-its single Caddyfile) lives in `patrickwinti/server` and reaches the app on the shared Docker
-network `web` by the alias `worldwidewalter`.
-`--no-build` redeploys an existing tag, e.g. for a rollback. The repo is the source of
-truth for the app's setup; hand edits on the server are overwritten. Every deploy ends the games
-in progress, since all state is in memory. See the `release` skill.
+### Release (GitHub Actions)
+
+```bash
+./release.sh patch|minor|major   # bump, commit "Release x.y.z", tag v<version>, push -> Deploy runs
+```
+
+Same from the phone: Actions → **Release** → patch/minor/major. Rollback: Actions → **Deploy** →
+an existing version (no rebuild).
+
+- `ci.yml`: `mvn verify` on every PR and push to `main` (x86 runner, Chrome for Karma).
+- `release.yml`: runs `release.sh` on `main`, then calls `deploy.yml` (a tag pushed with the
+  workflow token triggers nothing by itself).
+- `deploy.yml`: on a `v*` tag, a call or by hand. Builds the jar with all tests on x86, the
+  image for `linux/arm64` (the CAX11) via `build-image.sh`, pushes `<version>` + `latest` to
+  GHCR, copies `deploy/compose.yaml` + `deploy/remote-deploy.sh` to `~/worldwidewalter` and runs
+  the script there (pins `IMAGE_TAG` in `.env`, pulls, restarts, waits for the app), then reads
+  `/api/version`. Needs the repo secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`,
+  `HETZNER_PORT` and the `production` environment.
+
+TLS and routing are **not** in this repo: the server's one Caddy (and its single Caddyfile)
+lives in `patrickwinti/server` and reaches the app on the shared Docker network `web` by the
+alias `worldwidewalter`. The repo is the source of truth for the app's setup; hand edits on
+the server are overwritten. Every deploy ends the games in progress, since all state is in
+memory. See the `release` skill.
 
 **Versioning:** `pom.xml` is the single source of the version (kept in sync with the module
-parents and `frontend/package.json`). `deploy.sh` releases exactly that version, refuses a dirty
-tree or an already-released version, and tags the deployed commit `v<version>`. The running
-version is served at `GET /api/version` (from Spring Boot's build-info, revision passed in by
-`build-image.sh`) and shown in the footer; images carry `org.opencontainers.image.version` /
-`.revision` labels.
+parents and `frontend/package.json`); only `release.sh` changes it. It refuses a dirty tree, a
+branch other than `main`, a `main` out of step with `origin/main`, or an already-released
+version, and pushes the release commit and tag atomically. The running version is served at
+`GET /api/version` (from Spring Boot's build-info, revision passed in by `build-image.sh`) and
+shown in the footer; images carry `org.opencontainers.image.version` / `.revision` labels.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
 (`build-image.sh` does this for you).

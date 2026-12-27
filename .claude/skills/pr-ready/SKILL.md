@@ -5,8 +5,8 @@ description: Use before opening or updating a pull request in this repo, or when
 
 # Getting a branch PR-ready
 
-There is no CI in this repo — nothing runs these checks for you after you push. Run
-them here.
+The **CI** workflow runs `mvn verify` on every pull request, but run the chain here
+first: a red CI run is a slower feedback loop, and it does not playtest.
 
 ## 1. See what changed
 

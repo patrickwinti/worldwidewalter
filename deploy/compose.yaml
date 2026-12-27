@@ -1,17 +1,17 @@
-# Production compose file for the server. deploy.sh copies it to ~/worldwidewalter on the
-# server and writes the image version to the .env file next to it, so a plain
+# Production compose file for the server. The Deploy workflow copies it (with remote-deploy.sh)
+# to ~/worldwidewalter on the server; remote-deploy.sh writes the image version to the .env file next to it, so a plain
 # `docker compose up -d` there keeps running the version that was deployed last.
 #
 # TLS and routing are not part of this project: the server's one Caddy runs from
 # patrickwinti/server (~/proxy) and reaches the app on the shared Docker network "web"
 # by the alias "worldwidewalter" (see that repo's Caddyfile). Keep the alias.
 #
-# The app's port 8080 is also bound to localhost only, for deploy.sh's health check;
+# The app's port 8080 is also bound to localhost only, for remote-deploy.sh's health check;
 # nothing outside the server reaches it directly.
 
 services:
   worldwidewalter:
-    image: ghcr.io/patrickwinti/worldwidewalter:${IMAGE_TAG:?set IMAGE_TAG in .env, deploy.sh does this}
+    image: ghcr.io/patrickwinti/worldwidewalter:${IMAGE_TAG:?set IMAGE_TAG in .env, remote-deploy.sh does this}
     restart: unless-stopped
     ports:
       - "127.0.0.1:8080:8080"

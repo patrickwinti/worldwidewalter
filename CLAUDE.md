@@ -37,7 +37,7 @@ mvn clean package              # Runs backend + frontend tests, then packages
 Run the packaged app:
 
 ```bash
-java -jar backend/target/backend-1.0.2.jar
+java -jar backend/target/backend-1.0.5.jar
 ```
 
 ### Backend only
@@ -72,7 +72,7 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:1.0.2 --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
 docker-compose up --build -d                  # Start on port 8080
-DEPLOY_HOST=walter ./deploy.sh 1.0.4          # build for the server's CPU, push, deploy
+DEPLOY_HOST=walter ./deploy.sh                # release the pom.xml version: build, push, deploy, tag v<version>
 ```
 
 `deploy.sh` copies `deploy/compose.yaml` to `~/worldwidewalter` on the Hetzner server and
@@ -82,6 +82,13 @@ network `web` by the alias `worldwidewalter`.
 `--no-build` redeploys an existing tag, e.g. for a rollback. The repo is the source of
 truth for the app's setup; hand edits on the server are overwritten. Every deploy ends the games
 in progress, since all state is in memory. See the `release` skill.
+
+**Versioning:** `pom.xml` is the single source of the version (kept in sync with the module
+parents and `frontend/package.json`). `deploy.sh` releases exactly that version, refuses a dirty
+tree or an already-released version, and tags the deployed commit `v<version>`. The running
+version is served at `GET /api/version` (from Spring Boot's build-info, revision passed in by
+`build-image.sh`) and shown in the footer; images carry `org.opencontainers.image.version` /
+`.revision` labels.
 
 The `Dockerfile` only copies `backend/target/backend-*.jar` — the Maven build must run first
 (`build-image.sh` does this for you).

@@ -264,6 +264,21 @@
         },
         "required" : [ "authors", "gaps", "selectors", "sphinxResponse" ],
         "title" : "SelectionDto"
+      },
+      "VersionDto" : {
+        "description" : "Which build of the application is running.",
+        "properties" : {
+          "revision" : {
+            "description" : "Short git commit the build was made from, or \"unknown\" for a build outside build-image.sh.",
+            "type" : "string"
+          },
+          "version" : {
+            "description" : "Release version from pom.xml, e.g. 1.0.5. Matches the image tag and the git tag v1.0.5 that deploy.sh sets.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "version", "revision" ],
+        "title" : "VersionDto"
       }
     }
   },
@@ -1020,6 +1035,28 @@
         "summary" : "Retrieves the points for each player in a round",
         "tags" : [ "round-controller" ]
       }
+    },
+    "/api/version" : {
+      "get" : {
+        "operationId" : "getVersion",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VersionDto"
+                }
+              }
+            },
+            "description" : "Version of the running build"
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Returns the version and git revision of the running build",
+        "tags" : [ "app-info-controller" ]
+      }
     }
   },
   "servers" : [ {
@@ -1032,5 +1069,8 @@
   }, {
     "description" : "Submitting propositions, selecting one, and the round's result.",
     "name" : "round-controller"
+  }, {
+    "description" : "Information about the running application itself.",
+    "name" : "app-info-controller"
   } ]
 }

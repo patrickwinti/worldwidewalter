@@ -46,7 +46,7 @@ to `~/worldwidewalter` on the server, pins the version in the `.env` there, pull
 restarts the app, and waits until it answers.
 
 ```bash
-DEPLOY_HOST=walter ./deploy.sh 1.0.4             # build, push, deploy
+DEPLOY_HOST=walter ./deploy.sh                   # release the version in pom.xml
 DEPLOY_HOST=walter ./deploy.sh 1.0.3 --no-build  # rollback to an existing tag
 ```
 
@@ -68,13 +68,31 @@ package is public.
 **Every deploy ends all running games** — state is in memory only. Deploy when
 nobody is playing, and confirm with the user before running it: it is outward-facing.
 
-## Version bump
+## Versioning
 
-The version (currently `1.0.2`) is repeated in three places and they must stay in
-sync: the root `pom.xml`, the `<parent>` block of `backend/pom.xml`, and
-`frontend/package.json`. Bump all three in the same commit as the change that
-warrants it, and use that number as the image tag so a running container can be
-traced back to a commit.
+`pom.xml` is the **single source** of the version. It is repeated in the `<parent>`
+blocks of `backend/pom.xml` and `frontend/pom.xml` and in `frontend/package.json`
+(+ its lock file); bump all of them in the same commit as the change that warrants it:
+
+```bash
+mvn versions:set -DnewVersion=1.0.6 -DgenerateBackupPoms=false   # root + module parents
+cd frontend && npm version 1.0.6 --no-git-tag-version              # package.json + lock
+```
+
+SemVer: patch for fixes, minor for features, major for breaking changes to how the
+game is played or hosted.
+
+A release is `DEPLOY_HOST=walter ./deploy.sh` without a version. It reads the version
+from `pom.xml`, refuses uncommitted changes, a `frontend/package.json` that disagrees,
+or a version whose tag `v<version>` already exists, and after a successful deploy sets
+and pushes the annotated tag `v<version>` on the deployed commit. Only a rollback
+(`--no-build`) takes a version argument.
+
+Where to see which version runs:
+- the footer of the page (`v1.0.5 · abc1234`), from `GET /api/version`;
+- `cat ~/worldwidewalter/.env` on the server (`IMAGE_TAG`);
+- `docker inspect --format '{{json .Config.Labels}}' <container>` — the
+  `org.opencontainers.image.version` and `.revision` labels set by `build-image.sh`.
 
 ## Before pushing an image
 

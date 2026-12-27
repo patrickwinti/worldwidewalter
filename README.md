@@ -45,7 +45,7 @@ Then open http://localhost:8080.
 
 ```bash
 ./build-image.sh worldwidewalter:1.0.4 --push   # build and push to ghcr.io/patrickwinti/worldwidewalter
-DEPLOY_HOST=walter ./deploy.sh 1.0.4            # build for the server, push, deploy
+DEPLOY_HOST=walter ./deploy.sh                  # release the pom.xml version and tag it v<version>
 ```
 
 `DEPLOY_HOST` is an ssh target, e.g. a `Host walter` entry in `~/.ssh/config` with the

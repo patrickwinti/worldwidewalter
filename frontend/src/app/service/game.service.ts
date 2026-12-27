@@ -5,6 +5,7 @@ import { Observable, retry } from "rxjs";
 import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
 import {
+  AppInfoControllerService,
   GameControllerService,
   GameCreatedDto,
   LobbyDto,
@@ -15,7 +16,8 @@ import {
   ResultDto,
   RoundControllerService,
   RoundDto,
-  RoundStatusDto
+  RoundStatusDto,
+  VersionDto
 } from "@api";
 
 /** A player's answer is theirs alone, so a hiccup on the way to the server is retried. */
@@ -45,6 +47,7 @@ export class GameService {
 
   constructor(private gameApi: GameControllerService,
               private roundApi: RoundControllerService,
+              private appInfoApi: AppInfoControllerService,
               private stateService: StateService,
               private appConfigService: AppConfigService) {
   }
@@ -133,5 +136,14 @@ export class GameService {
 
   rejoinGame(gameId: string, playerId: string): Observable<PlayerDto> {
     return this.gameApi.rejoinGame(gameId, playerId);
+  }
+
+  /**
+   * Version and git revision of the backend build that serves this page, for the footer.
+   * Loaded in the background, so it never shows the loading spinner.
+   */
+  getVersion(): Observable<VersionDto> {
+    return this.appInfoApi.getVersion('body', false,
+      { context: new HttpContext().set(SKIP_LOADING, true) });
   }
 }

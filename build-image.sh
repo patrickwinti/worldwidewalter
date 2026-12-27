@@ -16,6 +16,7 @@ while [[ $# -gt 0 ]]; do
       echo "  Default tag: worldwidewalter:local"
       echo "  --push: also tag and push to ${GHCR_IMAGE}:<version>"
       echo "  DOCKER_PLATFORM=linux/amd64 builds for another CPU architecture (deploy.sh sets it)"
+      echo "  GIT_REVISION=<sha> overrides the commit recorded in the jar and image (default: HEAD)"
       exit 0
       ;;
     *) POSITIONAL="$1"; shift ;;
@@ -27,10 +28,19 @@ VERSION="${IMAGE_TAG##*:}"
 
 cd "$(dirname "$0")"
 
-mvn clean package
+# The commit goes into the jar (GET /api/version, footer) and into the image labels, so a
+# running container can be traced back to its source.
+REVISION="${GIT_REVISION:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
+if [[ "$REVISION" != unknown ]] && ! git diff --quiet HEAD 2>/dev/null; then
+  REVISION="${REVISION}-dirty"
+fi
+
+mvn clean package -Dgit.revision="$REVISION"
 # The image is built for this machine's architecture unless DOCKER_PLATFORM says otherwise:
 # an Apple Silicon Mac builds arm64, which an x86 server cannot run.
-docker build ${DOCKER_PLATFORM:+--platform "$DOCKER_PLATFORM"} -t "$IMAGE_TAG" .
+docker build ${DOCKER_PLATFORM:+--platform "$DOCKER_PLATFORM"} \
+  --build-arg VERSION="$VERSION" --build-arg REVISION="$REVISION" \
+  -t "$IMAGE_TAG" .
 
 LATEST_TAG="${IMAGE_TAG%:*}:latest"
 docker tag "$IMAGE_TAG" "$LATEST_TAG"

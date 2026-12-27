@@ -3,8 +3,12 @@ set -euo pipefail
 
 # Builds, pushes and deploys a version of Worldwide Walter to the server.
 #
-#   DEPLOY_HOST=walter ./deploy.sh 1.0.4             # build, push, deploy 1.0.4
+#   DEPLOY_HOST=walter ./deploy.sh                   # release the version in pom.xml
 #   DEPLOY_HOST=walter ./deploy.sh 1.0.3 --no-build  # (re)deploy an existing tag, e.g. a rollback
+#
+# A release takes its version from pom.xml (bump it with the change that warrants it), needs a
+# clean working tree and a version that has not been released yet, and ends by setting and
+# pushing the git tag v<version> on the deployed commit.
 #
 # Environment:
 #   DEPLOY_HOST  ssh target of the server (required); put user and port in ~/.ssh/config
@@ -20,7 +24,7 @@ set -euo pipefail
 # All game state is in memory: restarting the app container ends every running game.
 
 usage() {
-  sed -n '4,18p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '4,22p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 VERSION=""
@@ -34,7 +38,30 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ -z "$VERSION" ]]; then
+cd "$(dirname "$0")"
+
+if [[ "$BUILD" == "1" ]]; then
+  if [[ -n "$VERSION" ]]; then
+    echo "A release takes its version from pom.xml; bump it there instead of passing '$VERSION'." >&2
+    echo "Only a redeploy of an existing tag takes a version: ./deploy.sh $VERSION --no-build" >&2
+    exit 1
+  fi
+  VERSION="$(mvn -q -N help:evaluate -Dexpression=project.version -DforceStdout)"
+  FRONTEND_VERSION="$(sed -n 's/^  "version": "\(.*\)",$/\1/p' frontend/package.json)"
+  if [[ "$FRONTEND_VERSION" != "$VERSION" ]]; then
+    echo "pom.xml says $VERSION but frontend/package.json says $FRONTEND_VERSION; bump both." >&2
+    exit 1
+  fi
+  if ! git diff --quiet HEAD; then
+    echo "Uncommitted changes: a release must be built from a commit. Commit or stash them first." >&2
+    exit 1
+  fi
+  if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null \
+     || git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
+    echo "v$VERSION is already released. Bump the version in pom.xml and frontend/package.json." >&2
+    exit 1
+  fi
+elif [[ -z "$VERSION" ]]; then
   usage >&2
   exit 1
 fi
@@ -52,8 +79,6 @@ if [[ ! "$DEPLOY_DIR" =~ ^[0-9A-Za-z._/-]+$ ]]; then
   exit 1
 fi
 
-cd "$(dirname "$0")"
-
 if [[ "$BUILD" == "1" ]]; then
   # Build for the server's CPU, not this machine's.
   case "$(ssh "$DEPLOY_HOST" uname -m)" in
@@ -62,7 +87,8 @@ if [[ "$BUILD" == "1" ]]; then
     *) echo "Unknown server architecture." >&2; exit 1 ;;
   esac
   echo "Building worldwidewalter:$VERSION for $PLATFORM"
-  DOCKER_PLATFORM="$PLATFORM" ./build-image.sh "worldwidewalter:$VERSION" --push
+  GIT_REVISION="$(git rev-parse --short HEAD)" DOCKER_PLATFORM="$PLATFORM" \
+    ./build-image.sh "worldwidewalter:$VERSION" --push
 fi
 
 echo "Deploying $VERSION to $DEPLOY_HOST:$DEPLOY_DIR"
@@ -94,3 +120,10 @@ ssh "$DEPLOY_HOST" "set -e
   exit 1"
 
 echo "Deployed worldwidewalter:$VERSION"
+
+if [[ "$BUILD" == "1" ]]; then
+  # Only a successful deploy gets a tag, so every v<version> names a commit that actually ran.
+  git tag -a "v$VERSION" -m "Release $VERSION"
+  git push origin "v$VERSION"
+  echo "Tagged and pushed v$VERSION"
+fi

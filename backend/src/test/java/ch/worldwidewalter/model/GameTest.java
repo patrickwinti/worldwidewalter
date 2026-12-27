@@ -376,6 +376,25 @@ class GameTest {
         assertFalse(game.hasActivePlayer(player.getId()));
     }
     
+    @Test
+    void absentPlayersKeepTheirSeatUntilTheyLeave() {
+        enableFixedClocked();
+        Game game = createGame();
+        IntStream.range(1, MAX_NUMBER_OF_PLAYERS).forEach(value -> registerPlayer(game));
+        assertTrue(game.hasFreeSeat());
+        
+        Player lastPlayer = registerPlayer(game);
+        assertFalse(game.hasFreeSeat());
+        
+        game.markPlayerDisconnected(lastPlayer.getId());
+        offsetFixedClockBy(Duration.ofMinutes(1));
+        assertFalse(game.getPresentPlayers().contains(lastPlayer));
+        assertFalse(game.hasFreeSeat());
+        
+        game.removePlayer(lastPlayer.getId());
+        assertTrue(game.hasFreeSeat());
+    }
+    
     private void addRoundOpenForPropositionSubmission(Game game, int numberOfPlayersToAdd) {
         Round round = createRound();
         game.addRound(round);

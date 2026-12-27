@@ -252,6 +252,20 @@ class GameServiceTest {
     }
     
     @Test
+    void enterFullGameIsRejectedBeforeTheNameIsChecked() {
+        Game game = mockGameInRepository();
+        gameService.enterGame(GAME_ID, "Nora");
+        IntStream.range(1, MAX_NUMBER_OF_PLAYERS).forEach(i -> registerPlayer(game));
+        clearInvocations(gameNotifier);
+        
+        assertThrows(GameError.FullCapacityException.class, () -> gameService.enterGame(GAME_ID, "Maria"));
+        assertThrows(GameError.FullCapacityException.class, () -> gameService.enterGame(GAME_ID, "Nora"));
+        
+        assertEquals(MAX_NUMBER_OF_PLAYERS, game.getAllPlayers().count());
+        verifyNoInteractions(gameNotifier);
+    }
+    
+    @Test
     void leaveGame() {
         Game game = mockGameInRepository();
         addActivePlayer(game);

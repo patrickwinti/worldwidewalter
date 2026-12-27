@@ -149,6 +149,12 @@ class GameServiceImpl implements GameService {
     public Player enterGame(@NotNull String gameId, @NotNull String playerName) throws GameError.NotFoundException, GameError.FullCapacityException {
         Player[] joined = new Player[1];
         Game game = entityService.editGame(gameId, g -> {
+            // Checked under the game's lock, so concurrent joins cannot slip past the maximum. It
+            // comes before the name check: picking another name would not help in a full game.
+            if (!g.hasFreeSeat()) {
+                LOGGER.log(Level.INFO, "Game {0} is full, player cannot join", gameId);
+                throw new GameError.FullCapacityException();
+            }
             String name = playerName.trim();
             // Names identify players in the round and in the results, so a duplicate is
             // rejected and the player picks another one instead of being silently renamed.

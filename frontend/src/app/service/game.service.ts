@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { HttpContext } from "@angular/common/http";
-import { SKIP_LOADING } from "./http-polling.interceptor";
+import { RETRY_UNREACHABLE, SKIP_LOADING } from "./http-polling.interceptor";
 import { Observable, retry } from "rxjs";
 import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
@@ -24,6 +24,14 @@ import { Language } from "../model/language";
 /** A player's answer is theirs alone, so a hiccup on the way to the server is retried. */
 const SUBMIT_RETRIES = 2;
 const SUBMIT_RETRY_DELAY_MS = 500;
+
+/**
+ * Options of the requests that carry a player through a round. All of them can be repeated safely,
+ * so they outlast a network drop instead of leaving the player stranded in the middle of the round.
+ */
+function roundRequest(skipLoading = false) {
+  return { context: new HttpContext().set(RETRY_UNREACHABLE, true).set(SKIP_LOADING, skipLoading) };
+}
 
 /**
  * Thin facade over the OpenAPI-generated {@link GameControllerService} /
@@ -74,30 +82,29 @@ export class GameService {
   }
 
   enterRound(gameId: string): Observable<void> {
-    return this.gameApi.enterRound(gameId, this.playerToken);
+    return this.gameApi.enterRound(gameId, this.playerToken, 'body', false, roundRequest());
   }
 
   getRound(gameId: string): Observable<RoundDto> {
-    return this.gameApi.getRound(gameId, this.playerToken);
+    return this.gameApi.getRound(gameId, this.playerToken, 'body', false, roundRequest());
   }
 
   submitProposition(roundId: string, proposition: PropositionSubmissionDto): Observable<void> {
-    return this.roundApi.submitProposition(roundId, this.playerToken, proposition)
+    return this.roundApi.submitProposition(roundId, this.playerToken, proposition, 'body', false, roundRequest())
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
   }
 
   getAllPropositions(roundId: string): Observable<PropositionSelectionDto> {
-    return this.roundApi.getAllPropositionForRound(roundId, this.playerToken);
+    return this.roundApi.getAllPropositionForRound(roundId, this.playerToken, 'body', false, roundRequest());
   }
 
   submitPropositionSelection(roundId: string, id: string): Observable<void> {
-    return this.roundApi.selectProposition(roundId, id, this.playerToken)
+    return this.roundApi.selectProposition(roundId, id, this.playerToken, 'body', false, roundRequest())
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
   }
 
   getResultsForRound(roundId: string, skipLoading = false): Observable<ResultDto> {
-    return this.roundApi.getRoundResults(roundId, this.playerToken, 'body', false,
-      { context: new HttpContext().set(SKIP_LOADING, skipLoading) });
+    return this.roundApi.getRoundResults(roundId, this.playerToken, 'body', false, roundRequest(skipLoading));
   }
 
   getResults(gameId: string): Observable<ResultDto> {

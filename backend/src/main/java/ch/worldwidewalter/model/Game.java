@@ -10,6 +10,8 @@ import org.springframework.data.keyvalue.annotation.KeySpace;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -42,9 +44,11 @@ public class Game {
     @Getter
     @NotNull
     private final Language language;
-    private final List<Round> rounds = new ArrayList<>();
-    private final Map<String, Player> activePlayers = new HashMap<>();
-    private final List<Player> players = new ArrayList<>();
+    // The collections below are changed only under the lock of EntityService, but requests and
+    // broadcasts read them without it. They must therefore tolerate a change while being iterated.
+    private final List<Round> rounds = new CopyOnWriteArrayList<>();
+    private final Map<String, Player> activePlayers = new ConcurrentHashMap<>();
+    private final List<Player> players = new CopyOnWriteArrayList<>();
     private boolean roundReachedMinimumPlayers = false;
     // Number of players who took part in the previous round; the next round waits for this many
     // to re-enter (click "Continue") before it starts. Zero for the very first round.
@@ -63,7 +67,7 @@ public class Game {
     // Prompts used up by matches before the last restart, whose rounds are no longer kept.
     private int promptsUsedInEarlierMatches = 0;
     @Getter
-    private final Map<String, Integer> points = new HashMap<>();
+    private final Map<String, Integer> points = new ConcurrentHashMap<>();
     @Setter
     @Getter
     private Instant lastEdit;
@@ -75,11 +79,8 @@ public class Game {
      */
     @Nullable
     public Round getCurrentRound() {
-        if (rounds.isEmpty()) {
-            return null;
-        } else {
-            return rounds.getLast();
-        }
+        // One read of the list: a restart may clear it between an isEmpty() and a getLast().
+        return rounds.stream().reduce((previous, current) -> current).orElse(null);
     }
     
     /**
@@ -153,6 +154,19 @@ public class Game {
     }
     
     /**
+     * Whether the given player is part of the current round and that round is under way, in
+     * whatever phase. Such a player may come back to it, e.g. after a reload.
+     *
+     * @param playerId the player to check
+     * @return true if the player can continue the current round
+     */
+    public boolean canContinueCurrentRound(@NotNull String playerId) {
+        return hasActivePlayer(playerId) && getCurrentRoundOptional()
+                .map(round -> canAcceptPropositionsForRound(round) || canAcceptSelectionForRound(round) || isRoundFinished(round))
+                .orElse(false);
+    }
+    
+    /**
      * Verifies game can accept send selections
      *
      * @param round round to check status on
@@ -165,11 +179,15 @@ public class Game {
     
     private boolean isMissingPlayerSelections(final Round round) {
         // Everyone but the sphinx selects, hence the -1.
-        return round.getNumberOfSelectionsSubmitted() < getExpectedResponderCount() - 1;
+        return round.getNumberOfSelectionsSubmitted() < MIN_PLAYERS_TO_CONTINUE - 1
+                || !getPlayersMissingSelection(round).isEmpty();
     }
 
     private boolean isMissingPlayerProposition(final Round round) {
-        return round.getNumberOfPropositionsSubmitted() < getExpectedResponderCount();
+        // Asks who is missing rather than comparing totals: the answer of a player who has gone
+        // in the meantime must not stand in for the one a present player still owes.
+        return round.getNumberOfPropositionsSubmitted() < MIN_PLAYERS_TO_CONTINUE
+                || !getPlayersMissingProposition(round).isEmpty();
     }
 
     /**
@@ -193,17 +211,27 @@ public class Game {
     }
 
     /**
-     * Number of players the round waits for before it advances to the next phase.
-     * <p>
-     * This counts every active player still present in the game — including a player with a
-     * brief connection drop, who remains an active player until they actually leave. A player
-     * who leaves is removed from the active players and therefore no longer blocks the round;
-     * the per-phase timer remains the final backstop.
+     * Number of propositions the round needs before the selection starts: those already there
+     * plus the outstanding ones of the present players, but never fewer than a round takes.
      *
-     * @return the number of players expected to respond in the current round
+     * @param round round to check
+     * @return the number of propositions expected in total
      */
-    public long getExpectedResponderCount() {
-        return max(getPresentActivePlayersCount(), MIN_PLAYERS_TO_CONTINUE);
+    public int getExpectedPropositionCount(final Round round) {
+        return max(round.getNumberOfPropositionsSubmitted() + getPlayersMissingProposition(round).size(),
+                MIN_PLAYERS_TO_CONTINUE);
+    }
+
+    /**
+     * Number of selections the round needs before it is finished; see
+     * {@link #getExpectedPropositionCount(Round)}. The sphinx does not select.
+     *
+     * @param round round to check
+     * @return the number of selections expected in total
+     */
+    public int getExpectedSelectionCount(final Round round) {
+        return max(round.getNumberOfSelectionsSubmitted() + getPlayersMissingSelection(round).size(),
+                MIN_PLAYERS_TO_CONTINUE - 1);
     }
 
     /**

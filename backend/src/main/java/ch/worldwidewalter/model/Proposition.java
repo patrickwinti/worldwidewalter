@@ -6,8 +6,8 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 
-import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
 
 /**
@@ -21,7 +21,8 @@ public class Proposition {
     @NotNull
     private final String id;
     private final List<String> gaps;
-    private final List<String> playerIds = new ArrayList<>();
+    /** Copy-on-write, because it is read without the lock that guards changes; see Round. */
+    private final List<String> playerIds = new CopyOnWriteArrayList<>();
 
     /**
      * Adds player that submitted the given proposition.

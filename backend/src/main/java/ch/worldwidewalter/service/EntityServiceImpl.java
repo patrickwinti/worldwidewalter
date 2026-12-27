@@ -75,12 +75,16 @@ class EntityServiceImpl implements EntityService {
     
     @Override
     public boolean isPlayerActiveInRound(final @NotNull String roundId, final @NotNull String playerId) throws RoundError.NotFoundException {
-        return findGameForRound(roundId).getFirst().hasActivePlayer(playerId);
+        synchronized (gamesRepository) {
+            return findGameForRound(roundId).getFirst().hasActivePlayer(playerId);
+        }
     }
     
     @Override
     public boolean isPlayerRegisteredInGameOfRound(final @NotNull String roundId, final @NotNull String playerId) throws RoundError.NotFoundException {
-        return findGameForRound(roundId).getFirst().getAllPlayers().anyMatch(player -> player.getId().equals(playerId));
+        synchronized (gamesRepository) {
+            return findGameForRound(roundId).getFirst().getAllPlayers().anyMatch(player -> player.getId().equals(playerId));
+        }
     }
     
     @Override

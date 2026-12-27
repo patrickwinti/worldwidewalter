@@ -8,6 +8,7 @@ required:
   - id
   - prompt
   - walters
+  - nextStep
 properties:
   id:
     type: string
@@ -21,6 +22,15 @@ properties:
       type: string
   sphinx:
     $ref: './PlayerDto.yaml'
+  nextStep:
+    type: string
+    description: >-
+      What the requesting player still has to do in this round. Lets a client that comes back
+      after a reload continue where the player left off instead of starting the round over.
+    enum:
+      - PROPOSE
+      - SELECT
+      - RESULTS
   endOfSubmissionsInUtc:
     type: [string, 'null']
     format: date-time

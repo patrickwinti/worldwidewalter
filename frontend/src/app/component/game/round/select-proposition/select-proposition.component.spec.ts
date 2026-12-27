@@ -22,4 +22,27 @@ describe('SelectPropositionComponent', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
+  describe('when the time is up', () => {
+    let emitted: jasmine.Spy;
+
+    beforeEach(() => {
+      emitted = jasmine.createSpy('selected');
+      component.selectedPropositionEmitter.subscribe(emitted);
+    });
+
+    it('submits the pick that was marked but not confirmed', () => {
+      component.pick({id: 'p1', gaps: ['a'], numberOfAuthors: 1, readOnly: false});
+
+      component.continue();
+
+      expect(emitted).toHaveBeenCalledOnceWith('p1');
+    });
+
+    it('submits nothing if nothing was marked', () => {
+      component.continue();
+
+      expect(emitted).toHaveBeenCalledOnceWith(undefined);
+    });
+  });
 });

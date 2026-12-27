@@ -4,6 +4,7 @@ import ch.worldwidewalter.dto.PlayerDto;
 import ch.worldwidewalter.dto.PropositionDto;
 import ch.worldwidewalter.dto.PropositionSelectionDto;
 import ch.worldwidewalter.dto.RoundDto;
+import ch.worldwidewalter.dto.RoundDto.NextStepEnum;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
 
@@ -27,7 +28,8 @@ public final class RoundMapper {
      * @return the round payload
      */
     public static RoundDto toDto(Round round, String playerId) {
-        return new RoundDto(round.getId(), round.getPrompt().getStatement(), round.getPrompt().getWalters())
+        return new RoundDto(round.getId(), round.getPrompt().getStatement(), round.getPrompt().getWalters(),
+                nextStepFor(round, playerId))
                 .sphinx(sphinxFor(round, playerId))
                 .endOfSubmissionsInUtc(round.getPropositionSubmissionEnd());
     }
@@ -54,6 +56,16 @@ public final class RoundMapper {
 
         return new PropositionSelectionDto(roundId, propositions)
                 .selectionSubmissionEndInUtc(round.getSelectionSubmissionEnd());
+    }
+
+    private static NextStepEnum nextStepFor(Round round, String playerId) {
+        if (round.isFinished() || round.findSelectionOf(playerId).isPresent()) {
+            return NextStepEnum.RESULTS;
+        }
+        if (round.acceptsPropositions() && round.findPropositionOf(playerId).isEmpty()) {
+            return NextStepEnum.PROPOSE;
+        }
+        return NextStepEnum.SELECT;
     }
 
     private static PlayerDto sphinxFor(Round round, String playerId) {

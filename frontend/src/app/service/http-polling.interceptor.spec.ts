@@ -1,7 +1,7 @@
-import { TestBed } from '@angular/core/testing';
-import { HttpHandler, HttpHeaders, HttpRequest, HttpResponse } from "@angular/common/http";
-import { of } from "rxjs";
-import { HttpPollingInterceptor, PLAYER_TOKEN_HEADER } from "./http-polling.interceptor";
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { HttpContext, HttpErrorResponse, HttpHandler, HttpHeaders, HttpRequest, HttpResponse } from "@angular/common/http";
+import { defer, of, throwError } from "rxjs";
+import { HttpPollingInterceptor, PLAYER_TOKEN_HEADER, RETRY_UNREACHABLE } from "./http-polling.interceptor";
 import { getLoadingServiceMock, getStateServiceMock } from "../testing/mock-services";
 import { StateService } from "./state.service";
 import { LoadingService } from "./loading.service";
@@ -57,5 +57,48 @@ describe('HttpPollingInterceptor', () => {
     interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/lobby'), handler).subscribe();
 
     expect(sentRequest().headers.has(PLAYER_TOKEN_HEADER)).toBeFalse();
+  });
+
+  /** Fails with the given status twice, then succeeds. */
+  const failTwiceWith = (status: number) => {
+    let attempts = 0;
+    handler.handle.and.returnValue(defer(() => ++attempts <= 2
+      ? throwError(() => new HttpErrorResponse({status}))
+      : of(new HttpResponse({status: 200}))));
+    return () => attempts;
+  };
+  const persistent = () => new HttpRequest('GET', '/api/rounds/r1/propositions',
+    {context: new HttpContext().set(RETRY_UNREACHABLE, true)});
+
+  [0, 502, 503, 504].forEach(status =>
+    it(`outlasts an unreachable backend (${status}) for a request that asks for it`, fakeAsync(() => {
+      const attempts = failTwiceWith(status);
+      const next = jasmine.createSpy('next');
+
+      interceptor.intercept(persistent(), handler).subscribe(next);
+      tick(2000);
+
+      expect(attempts()).toBe(3);
+      expect(next).toHaveBeenCalledTimes(1);
+    })));
+
+  it('does not repeat other requests when the backend is unreachable', () => {
+    const attempts = failTwiceWith(0);
+    const error = jasmine.createSpy('error');
+
+    interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/lobby'), handler).subscribe({error});
+
+    expect(attempts()).toBe(1);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not repeat a request the backend refused', () => {
+    const attempts = failTwiceWith(409);
+    const error = jasmine.createSpy('error');
+
+    interceptor.intercept(persistent(), handler).subscribe({error});
+
+    expect(attempts()).toBe(1);
+    expect(error).toHaveBeenCalledTimes(1);
   });
 });

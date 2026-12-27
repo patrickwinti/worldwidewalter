@@ -32,6 +32,7 @@ import { PromptDisplayComponent } from './component/game/prompt-display/prompt-d
 import { LanguageSwitchComponent } from './component/language-switch/language-switch.component';
 import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
+import { NotificationComponent } from "./component/notification/notification.component";
 import { VersionComponent } from "./component/version/version.component";
 
 @NgModule({
@@ -57,6 +58,7 @@ import { VersionComponent } from "./component/version/version.component";
     PromptDisplayComponent,
     VersionComponent,
     LanguageSwitchComponent,
+    NotificationComponent,
     TranslatePipe
   ],
   imports: [

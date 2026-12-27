@@ -240,6 +240,11 @@
           "id" : {
             "type" : "string"
           },
+          "nextStep" : {
+            "description" : "What the requesting player still has to do in this round. Lets a client that comes back after a reload continue where the player left off instead of starting the round over.",
+            "enum" : [ "PROPOSE", "SELECT", "RESULTS" ],
+            "type" : "string"
+          },
           "prompt" : {
             "description" : "The prompt statement, with gaps for the player to fill.",
             "type" : "string"
@@ -256,7 +261,7 @@
             "type" : "array"
           }
         },
-        "required" : [ "id", "prompt", "walters" ],
+        "required" : [ "id", "nextStep", "prompt", "walters" ],
         "title" : "RoundDto"
       },
       "RoundStatusDto" : {
@@ -802,7 +807,7 @@
                 }
               }
             },
-            "description" : "New round started"
+            "description" : "The current round. A player who is part of it gets it in any phase, so a reload can continue it; see `nextStep`"
           },
           "403" : {
             "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
@@ -811,7 +816,7 @@
             "description" : "Game has not been found"
           },
           "425" : {
-            "description" : "Game has not enough players to continue"
+            "description" : "The round has not started yet, or the player is not part of it"
           },
           "500" : {
             "description" : "Unknown error"
@@ -845,7 +850,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "New round started, added to round or acknowledge as part of game"
+            "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload)"
           },
           "403" : {
             "description" : "Player cannot enter this round because it's either already running, or the X-PLAYER-TOKEN header does not belong to a player of this game"
@@ -989,7 +994,10 @@
           "404" : {
             "description" : "Either round or player has not been found"
           },
-          "405" : {
+          "409" : {
+            "description" : "The round is over, so there is nothing left to select"
+          },
+          "425" : {
             "description" : "Not all players have sent their proposition"
           },
           "500" : {

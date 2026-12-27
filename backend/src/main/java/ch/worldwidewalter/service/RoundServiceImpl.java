@@ -43,6 +43,12 @@ class RoundServiceImpl implements RoundService {
         if (!game.allExpectedPlayersEntered()) return;
 
         var sphinxCandidates = game.getSphinxCandidates();
+        if (sphinxCandidates.keySet().stream().noneMatch(player -> game.hasActivePlayer(player.getId()))) {
+            // Everybody still due in this cycle is gone. Waiting for them would block the game
+            // for the others until they come back, so a new cycle starts early instead.
+            game.setSphinxCandidates(new HashMap<>());
+            sphinxCandidates = game.getSphinxCandidates();
+        }
         if (sphinxCandidates.isEmpty()) return;
         
         var round = game.getCurrentRoundOptional();
@@ -166,6 +172,9 @@ class RoundServiceImpl implements RoundService {
             evaluation.entrySet().removeIf(entry -> !game.hasActivePlayer(entry.getKey()));
             game.addPoints(evaluation);
             round.addPoints(evaluation);
+            if (game.hasAllSelections(round)) {
+                round.closeSelectionPhase();
+            }
             return game;
         });
         notifyRoundChanged(roundId);
@@ -177,6 +186,10 @@ class RoundServiceImpl implements RoundService {
         var game = entityService.getGameForRound(roundId);
         var round = entityService.getRound(roundId);
         if (!game.canAcceptSelectionForRound(round)) {
+            if (game.isRoundFinished(round)) {
+                // Waiting will not help a player who was cut off during the selection phase.
+                throw new RoundError.ConflictException("Round is over");
+            }
             throw new RoundError.IllegalStateException();
         }
         return round;

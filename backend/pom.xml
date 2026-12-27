@@ -65,6 +65,8 @@
             <groupId>ch.worldwidewalter</groupId>
             <artifactId>frontend</artifactId>
             <version>${project.version}</version>
+            <!-- Only makes Maven build the frontend first -->
+            <type>pom</type>
             <scope>runtime</scope>
         </dependency>
         <dependency>

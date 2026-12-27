@@ -19,7 +19,8 @@ single fat jar (the built Angular app is copied into the backend's `static/`).
 in-memory state only (no database) · STOMP over WebSocket + HTTP long-poll retries.
 
 **CI/CD is GitHub Actions** (`.github/workflows/`): `ci.yml` tests every PR and push to `main`,
-`release.yml` / `release.sh` cut a release, `deploy.yml` builds and deploys it. See "Release" below.
+`release.yml` / `release.sh` open a release PR, `deploy.yml` builds, deploys and tags it once
+that PR is merged. See "Release" below.
 
 ## Commands
 
@@ -77,21 +78,24 @@ docker-compose up --build -d                  # Start on port 8080
 ### Release (GitHub Actions)
 
 ```bash
-./release.sh patch|minor|major   # bump, commit "Release x.y.z", tag v<version>, push -> Deploy runs
+./release.sh patch|minor|major   # bump on release/<version>, open PR "Release <version>"
 ```
 
-Same from the phone: Actions → **Release** → patch/minor/major. Rollback: Actions → **Deploy** →
-an existing version (no rebuild).
+`main` only takes changes through pull requests, so a release is a PR too. Same from the
+phone: Actions → **Release** → patch/minor/major. **Merging the release PR releases it.**
+Rollback: Actions → **Deploy** → an existing version (no rebuild).
 
 - `ci.yml`: `mvn verify` on every PR and push to `main` (x86 runner, Chrome for Karma).
-- `release.yml`: runs `release.sh` on `main`, then calls `deploy.yml` (a tag pushed with the
-  workflow token triggers nothing by itself).
-- `deploy.yml`: on a `v*` tag, a call or by hand. Builds the jar with all tests on x86, the
-  image for `linux/arm64` (the CAX11) via `build-image.sh`, pushes `<version>` + `latest` to
-  GHCR, copies `deploy/compose.yaml` + `deploy/remote-deploy.sh` to `~/worldwidewalter` and runs
-  the script there (pins `IMAGE_TAG` in `.env`, pulls, restarts, waits for the app), then reads
-  `/api/version`. Needs the repo secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`,
-  `HETZNER_PORT` and the `production` environment.
+- `release.yml`: runs `release.sh` on `main` (needs "Allow GitHub Actions to create and approve
+  pull requests"). A PR opened with the workflow token gets no CI run; the Deploy build runs
+  all tests anyway.
+- `deploy.yml`: on every push to `main` it reads the `pom.xml` version; if `v<version>` is not
+  tagged yet (a release PR was merged) it builds the jar with all tests on x86, the image for
+  `linux/arm64` (the CAX11) via `build-image.sh`, pushes `<version>` + `latest` to GHCR, copies
+  `deploy/compose.yaml` + `deploy/remote-deploy.sh` to `~/worldwidewalter` and runs the script
+  there (pins `IMAGE_TAG` in `.env`, pulls, restarts, waits for the app), reads `/api/version`,
+  and only then tags the commit `v<version>`. Started by hand it deploys an existing tag.
+  Needs the repo secrets `HETZNER_HOST`, `HETZNER_USER`, `HETZNER_SSH_KEY`, `HETZNER_PORT`.
 
 TLS and routing are **not** in this repo: the server's one Caddy (and its single Caddyfile)
 lives in `patrickwinti/server` and reaches the app on the shared Docker network `web` by the
@@ -101,8 +105,8 @@ memory. See the `release` skill.
 
 **Versioning:** `pom.xml` is the single source of the version (kept in sync with the module
 parents and `frontend/package.json`); only `release.sh` changes it. It refuses a dirty tree, a
-branch other than `main`, a `main` out of step with `origin/main`, or an already-released
-version, and pushes the release commit and tag atomically. The running version is served at
+branch other than `main`, a `main` out of step with `origin/main`, an already-released version
+or an open release branch. Tags `v<version>` are set by the Deploy workflow after a deploy. The running version is served at
 `GET /api/version` (from Spring Boot's build-info, revision passed in by `build-image.sh`) and
 shown in the footer; images carry `org.opencontainers.image.version` / `.revision` labels.
 

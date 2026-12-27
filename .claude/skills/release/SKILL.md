@@ -5,10 +5,11 @@ description: Use when building, tagging, or publishing a Worldwide Walter Docker
 
 # Releasing, building and deploying
 
-Releases run in GitHub Actions. `./release.sh patch|minor|major` (or Actions → **Release**)
-bumps, commits, tags `v<version>` and pushes; the **Deploy** workflow then builds the image
+Releases run in GitHub Actions and go through a pull request (`main` accepts nothing else).
+`./release.sh patch|minor|major` (or Actions → **Release**) opens a release PR; merging it
+starts the **Deploy** workflow, which builds the image
 with [build-image.sh](../../../build-image.sh), pushes it to
-`ghcr.io/patrickwinti/worldwidewalter` and deploys it. Building locally is for trying an
+`ghcr.io/patrickwinti/worldwidewalter`, deploys it and tags `v<version>`. Building locally is for trying an
 image out.
 
 ## Build locally
@@ -49,22 +50,28 @@ An Apple Silicon Mac builds an arm64 image by default. Set
 ```
 
 `release.sh` refuses a dirty tree, a branch other than `main`, a `main` out of step with
-`origin/main`, or a version that is already tagged. It bumps every version file (see
-Versioning), commits `Release x.y.z`, tags `v<version>` and pushes both atomically. It
-builds nothing. From the phone: Actions → **Release** (runs the same script on `main`).
+`origin/main`, a version that is already tagged or a `release/<version>` branch that already
+exists. It bumps every version file (see Versioning) on `release/<version>`, commits
+`Release x.y.z`, pushes the branch and opens the PR (with `gh`, or prints the link). It builds
+and tags nothing. From the phone: Actions → **Release** (runs the same script on `main`; needs
+Settings → Actions → "Allow GitHub Actions to create and approve pull requests").
 
-The tag starts [.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml):
+Merging the PR pushes to `main`, which starts
+[.github/workflows/deploy.yml](../../../.github/workflows/deploy.yml). On every push to `main`
+it reads the `pom.xml` version; when `v<version>` is already tagged it stops (an ordinary
+merge). Otherwise:
 
-1. checks the tag matches `pom.xml`;
-2. `build-image.sh` on an x86 runner: `mvn clean package` with all tests (Chrome for Karma
+1. `build-image.sh` on an x86 runner: `mvn clean package` with all tests (Chrome for Karma
    is preinstalled there), image for `linux/arm64`, push `<version>` and `latest`;
-3. copies [deploy/compose.yaml](../../../deploy/compose.yaml) and
+2. copies [deploy/compose.yaml](../../../deploy/compose.yaml) and
    [deploy/remote-deploy.sh](../../../deploy/remote-deploy.sh) to `~/worldwidewalter` and
    runs the script: pins `IMAGE_TAG` in `.env`, pulls, `up -d --remove-orphans`, waits until
    the app answers;
-4. reads `https://worldwidewalter.ch/api/version` into the run summary.
+3. reads `https://worldwidewalter.ch/api/version` into the run summary;
+4. tags the commit `v<version>` — only a version that really ran gets a tag. A failed run
+   leaves it untagged: re-run the workflow, or fix it in a PR (the next push retries).
 
-**Rollback:** Actions → **Deploy** → Run workflow → an existing version, "build" unticked.
+**Rollback:** Actions → **Deploy** → Run workflow → a released (tagged) version, "build" unticked.
 Without GitHub: `scp deploy/compose.yaml deploy/remote-deploy.sh walter:worldwidewalter/`
 and `ssh walter 'bash worldwidewalter/remote-deploy.sh 1.0.5'`.
 

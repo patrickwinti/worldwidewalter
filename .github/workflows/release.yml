@@ -1,0 +1,62 @@
+# Cut a release from the Actions tab (also from the GitHub app): bumps the version on main,
+# commits "Release x.y.z", tags v<version> and pushes - the same release.sh as on a laptop -
+# then builds and deploys that tag with the Deploy workflow.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: patch (fixes), minor (features) or major
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Only from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start the Release workflow on main (it ran on ${{ github.ref_name }})."
+          exit 1
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '25'
+          cache: maven
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Bump, commit, tag and push
+        id: release
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          ./release.sh "${{ inputs.bump }}"
+
+  # A tag pushed with the workflow's own token starts no other workflow, so the deploy is
+  # called directly instead of waiting for the tag trigger.
+  deploy:
+    needs: tag
+    uses: ./.github/workflows/deploy.yml
+    with:
+      version: ${{ needs.tag.outputs.version }}
+      build: true
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit

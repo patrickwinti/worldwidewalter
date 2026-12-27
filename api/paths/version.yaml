@@ -1,0 +1,13 @@
+get:
+  tags: [app-info-controller]
+  operationId: getVersion
+  summary: Returns the version and git revision of the running build
+  responses:
+    '200':
+      description: Version of the running build
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/VersionDto.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

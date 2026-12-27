@@ -17,7 +17,7 @@ handshake (`tlsv1 alert internal error`).
 Fix = reissue the cert for **both** names and add a `www` → apex redirect on the
 reverse proxy that terminates TLS in front of the Spring Boot container (port 8080).
 
-> The backend already trusts `X-Forwarded-Proto` (`server.forward-headers-strategy=framework`)
+> The backend already trusts `X-Forwarded-Proto` (`server.request.header.forwarded.strategy=framework`)
 > and has an app-level HTTP→HTTPS redirect, so the proxy just needs to set that header.
 > Because the app now uses WebSockets (`/ws` STOMP endpoint), the proxy must also forward
 > the `Upgrade`/`Connection` headers.

@@ -44,7 +44,28 @@ class ClientDestinationInterceptorTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = SimpMessageType.class, names = "MESSAGE", mode = EnumSource.Mode.EXCLUDE)
+    @ValueSource(strings = {"/topic/games/ABCD/lobby", "/topic/games/ABCD/round"})
+    void passesSubscriptionsToTheTopicsOfOneGame(String destination) {
+        var message = frame(SimpMessageType.SUBSCRIBE, destination);
+
+        assertThat(interceptor.preSend(message, channel)).isSameAs(message);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "/", "/**", "/topic/**", "/topic/games/**", "/topic/games/*/lobby",
+            "/topic/games/*/round", "/topic/games/????/lobby", "/topic/games/ABC?/lobby", "/topic/games/A*/round",
+            "/topic/games/{gameId}/lobby", "/topic/games/{id:.*}/round", "/topic/games/ABCD/*",
+            "/topic/games/ABCD/**", "/topic/games/ABCD/{x}", "/topic/games/ABCD/lobb?", "/*/games/ABCD/lobby",
+            "/topic/games//lobby", "/topic/games/ABCD/EFGH/lobby", "/topic/games/ABCD/lobby/", "/topic/games/ABCD",
+            "/topic/games/ABCD/other", "/topic/games/ABCD/lobby\n", " /topic/games/ABCD/lobby",
+            "/user/topic/games/ABCD/lobby", "/app/presence/register"})
+    void dropsSubscriptionsToAnyOtherOrNoDestination(String destination) {
+        assertThat(interceptor.preSend(frame(SimpMessageType.SUBSCRIBE, destination), channel)).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SimpMessageType.class, names = {"MESSAGE", "SUBSCRIBE"}, mode = EnumSource.Mode.EXCLUDE)
     void passesAllOtherFrameTypes(SimpMessageType type) {
         var withoutDestination = frame(type, null);
         var withTopic = frame(type, "/topic/games/ABCD/lobby");

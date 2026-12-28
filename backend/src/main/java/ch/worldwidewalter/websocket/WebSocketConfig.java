@@ -71,7 +71,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     /**
      * Puts the per-session frame limit (if rate limiting is on) and the check of the destinations
-     * clients send to in front of the inbound channel. The limit comes first, so that rejected
+     * clients send and subscribe to in front of the inbound channel. The limit comes first, so that rejected
      * frames count towards it too.
      *
      * @param registration the client inbound channel registration

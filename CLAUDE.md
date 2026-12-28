@@ -285,7 +285,10 @@ lock.
   `WebSocketConfig.ALLOWED_ORIGINS` may connect; it must match `@CrossOrigin` on the controllers.
 - Clients may only send to `/app/...`: `ClientDestinationInterceptor` silently drops every other
   client message on the inbound channel, since the simple broker would relay one sent to `/topic/...`
-  to all subscribers (forged lobby and round messages). It is always on, also with
+  to all subscribers (forged lobby and round messages). They may only subscribe to the exact topics
+  `/topic/games/{gameId}/lobby` and `/topic/games/{gameId}/round` with a literal game id (letters and
+  digits): the broker takes patterns, so `/topic/**` would receive every game's broadcasts. A new
+  topic must be added to `ClientDestinationInterceptor`. It is always on, also with
   `rate-limit.enabled=false`, and runs after `StompRateLimitInterceptor`, so that dropped frames
   still count towards the limit. Server broadcasts use the broker channel and are not affected.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).

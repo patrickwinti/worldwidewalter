@@ -33,7 +33,7 @@ import static org.awaitility.Awaitility.await;
 
 /**
  * Real WebSocket connections against the running broker: a client cannot broadcast to a game's
- * topics, while the server can. Rate limiting is off, because the check must not depend on it.
+ * topics, while the server can, and cannot listen to games it does not name. Rate limiting is off, because the check must not depend on it.
  * The frames are written by hand, since a STOMP client library would not send the malicious ones.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = "rate-limit.enabled=false")
@@ -94,6 +94,28 @@ class ForgedBroadcastTest {
         register(attacker);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/topic/**", "/topic/games/**", "/topic/games/*/lobby", "/topic/games/{gameId}/lobby"})
+    void patternSubscriptionsReceiveNothingButExactOnesDo(String pattern) {
+        StompConnection eavesdropper = connect();
+        eavesdropper.send("SUBSCRIBE", "id:pattern\ndestination:" + pattern + "\n", "");
+
+        // Frames are handled concurrently, so give the subscription time to be registered.
+        await().during(Duration.ofMillis(500)).atMost(Duration.ofSeconds(5))
+                .until(() -> !hasSubscribers(lobbyTopic()));
+
+        StompConnection player = connect();
+        player.subscribe(lobbyTopic());
+        gameNotifier.notifyLobbyChanged(game);
+        player.awaitMessage(lobbyTopic());
+
+        // The eavesdropper's connection survives and gets what it subscribes to properly.
+        eavesdropper.subscribe(roundTopic());
+        gameNotifier.notifyRoundChanged(game);
+        eavesdropper.awaitMessage(roundTopic());
+        assertThat(eavesdropper.received).noneMatch(frame -> frame.contains("destination:" + lobbyTopic() + "\n"));
+    }
+
     @Test
     void presenceRegistrationStillWorks() {
         register(connect());
@@ -112,6 +134,14 @@ class ForgedBroadcastTest {
 
     private String roundTopic() {
         return "/topic/games/" + game.getId() + "/round";
+    }
+
+    /** Whether the broker would deliver a message sent to this topic to anybody. */
+    private boolean hasSubscribers(String topic) {
+        var accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
+        accessor.setDestination(topic);
+        var probe = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+        return !broker.getSubscriptionRegistry().findSubscriptions(probe).isEmpty();
     }
 
     private StompConnection connect() {
@@ -149,10 +179,7 @@ class ForgedBroadcastTest {
         /** Subscribes and waits until the broker knows it; it sends no receipt for that. */
         private void subscribe(String topic) {
             send("SUBSCRIBE", "id:" + topic + "\ndestination:" + topic + "\n", "");
-            var accessor = SimpMessageHeaderAccessor.create(SimpMessageType.MESSAGE);
-            accessor.setDestination(topic);
-            var probe = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
-            await().until(() -> !broker.getSubscriptionRegistry().findSubscriptions(probe).isEmpty());
+            await().until(() -> hasSubscribers(topic));
         }
 
         private void awaitMessage(String topic) {

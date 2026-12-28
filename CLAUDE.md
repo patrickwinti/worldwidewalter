@@ -176,8 +176,8 @@ ch.worldwidewalter/
   service/      GameService, RoundService, EntityService, EvaluationService,
                 CleanUpService, LobbyMaintenanceService, GameNotifier (interface),
                 GameError / RoundError / PlayerError / PropositionError hierarchies
-  websocket/    WebSocketConfig, PresenceController, WebSocketEventListener,
-                PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
+  websocket/    WebSocketConfig, ClientDestinationInterceptor, PresenceController,
+                WebSocketEventListener, PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
   config/       HttpsRedirectFilter, SecurityHeadersFilter, JacksonConfig (UTC timestamp wire format)
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
@@ -283,6 +283,11 @@ lock.
 **Real-time (STOMP):**
 - Endpoint `/ws`, simple broker on `/topic`, app prefix `/app`. Besides the app's own origin only
   `WebSocketConfig.ALLOWED_ORIGINS` may connect; it must match `@CrossOrigin` on the controllers.
+- Clients may only send to `/app/...`: `ClientDestinationInterceptor` silently drops every other
+  client message on the inbound channel, since the simple broker would relay one sent to `/topic/...`
+  to all subscribers (forged lobby and round messages). It is always on, also with
+  `rate-limit.enabled=false`, and runs after `StompRateLimitInterceptor`, so that dropped frames
+  still count towards the limit. Server broadcasts use the broker channel and are not affected.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
 - `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
   being waited for, gameEnded).

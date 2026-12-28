@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { firstValueFrom } from "rxjs";
 import { PlayerCredentialsDto } from "@api";
 import { CookieService } from "./cookie.service";
@@ -23,6 +24,17 @@ const GAME_ID_COOKIE = 'gameId';
 const PLAYER_ID_COOKIE = 'playerId';
 const PLAYER_TOKEN_COOKIE = 'playerToken';
 const PLAYER_NAME_COOKIE = 'playerName';
+
+/**
+ * Whether a failed {@link SessionService.resume} means the seat is gone for good: the backend no
+ * longer knows the game or the player (404), or the token is not valid for the seat (403).
+ * Anything else (no network, a deploy in progress, too many requests) says nothing about the seat,
+ * so resuming is worth another try.
+ */
+export function isSeatGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse
+    && (error.status === HttpStatusCode.Forbidden || error.status === HttpStatusCode.NotFound);
+}
 
 /**
  * Owns the lifecycle of the player's seat in a game: entering it, resuming it after a reload and
@@ -83,8 +95,9 @@ export class SessionService {
   }
 
   /**
-   * Takes the player back into the remembered game. If the game or the player is gone, the
-   * remembered session is forgotten and the promise rejects.
+   * Takes the player back into the remembered game. The promise rejects if that fails, but the
+   * remembered session is only forgotten if the seat is gone (see {@link isSeatGone}): the player
+   * would otherwise lose their seat and points to a short network failure.
    *
    * @param saved the remembered session
    * @return whether the game has already been started (true) or is still in the lobby (false)
@@ -100,7 +113,9 @@ export class SessionService {
       }
       return !lobby || lobby.started;
     } catch (error) {
-      this.forget();
+      if (isSeatGone(error)) {
+        this.forget();
+      }
       throw error;
     }
   }

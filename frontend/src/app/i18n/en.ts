@@ -25,6 +25,7 @@ export const en = {
   'welcome.playingAs': 'as {name}',
   'welcome.resume': 'Back to the game',
   'welcome.resumeError': 'The game is no longer available.',
+  'welcome.resumeRetry': 'Could not get back to the game. Please try again in a moment.',
   'welcome.createError': 'Could not create the game.',
   'welcome.newGame': 'New game',
 

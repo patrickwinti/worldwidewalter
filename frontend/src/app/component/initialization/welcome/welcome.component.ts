@@ -7,7 +7,7 @@ import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { isNonEmptyString } from "../../../shared/util";
 import { MAX_INPUT_LENGTH } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
-import { SavedSession, SessionService } from "../../../service/session.service";
+import { isSeatGone, SavedSession, SessionService } from "../../../service/session.service";
 import { TranslationKey } from "../../../i18n/en";
 
 @Component({
@@ -23,7 +23,8 @@ export class WelcomeComponent implements OnInit {
   createErrorKey: TranslationKey | null = null;
   /** A game this browser is still part of, offered to resume. */
   savedSession: SavedSession | null = null;
-  resumeError = false;
+  /** Why returning to the remembered game failed, if it did. */
+  resumeErrorKey: TranslationKey | null = null;
 
   constructor(private gameService: GameService,
               private stateService: StateService,
@@ -33,8 +34,9 @@ export class WelcomeComponent implements OnInit {
   }
 
   /**
-   * Offers to resume a remembered game, provided it still exists and has not ended. A game that
-   * is gone is forgotten silently.
+   * Offers to resume a remembered game, unless it has ended or no longer exists: then it is
+   * forgotten silently. If the check itself fails, the game may well still be there, so it is
+   * offered too.
    */
   ngOnInit(): void {
     const saved = this.sessionService.getSavedSession();
@@ -56,7 +58,10 @@ export class WelcomeComponent implements OnInit {
       (error: HttpErrorResponse) => {
         if (error.status === HttpStatusCode.NotFound) {
           this.sessionService.forget();
+        } else {
+          this.savedSession = saved;
         }
+        this.cd.markForCheck();
       }
     );
   }
@@ -104,17 +109,23 @@ export class WelcomeComponent implements OnInit {
 
   /**
    * Returns to the remembered game: the lobby if it has not been started yet, the game otherwise.
+   * If that fails, the game stays on offer for another try unless the seat is gone.
    */
   async resumeGame() {
     if (!this.savedSession) {
       return;
     }
+    this.resumeErrorKey = null;
     try {
       const started = await this.sessionService.resume(this.savedSession);
       this.initializationStateEmitter.emit(started ? InitializationState.DONE : InitializationState.LOBBY);
-    } catch {
-      this.savedSession = null;
-      this.resumeError = true;
+    } catch (error) {
+      if (isSeatGone(error)) {
+        this.savedSession = null;
+        this.resumeErrorKey = 'welcome.resumeError';
+      } else {
+        this.resumeErrorKey = 'welcome.resumeRetry';
+      }
       this.cd.markForCheck();
     }
   }
@@ -123,6 +134,7 @@ export class WelcomeComponent implements OnInit {
    * Leaves the remembered game for good, so it is no longer offered.
    */
   async leaveSavedGame() {
+    this.resumeErrorKey = null;
     await this.sessionService.leave();
     this.savedSession = null;
     this.cd.markForCheck();

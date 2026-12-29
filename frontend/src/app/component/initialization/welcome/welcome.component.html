@@ -15,7 +15,7 @@
       <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveSavedGame()">{{ 'common.leaveGame' | t }}</button>
     </div>
   </div>
-  <p *ngIf="resumeError" class="www-error-text">{{ 'welcome.resumeError' | t }}</p>
+  <p *ngIf="resumeErrorKey" class="www-error-text">{{ resumeErrorKey | t }}</p>
 
   <div class="www-field-group">
     <label class="www-label" for="welcome-name">{{ 'common.yourName' | t }}</label>

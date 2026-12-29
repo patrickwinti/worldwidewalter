@@ -3,7 +3,9 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 import { WelcomeComponent } from './welcome.component';
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services"
 import { of, throwError } from "rxjs";
+import { CommonModule } from "@angular/common";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
+import { FormsModule } from "@angular/forms";
 import { GameService } from "../../../service/game.service";
 import { GameCreatedDto, LobbyDto } from "@api";
 import { StateService } from "../../../service/state.service";
@@ -25,6 +27,7 @@ describe('TestComponent', () => {
     sessionService = jasmine.createSpyObj('SessionService', ['getSavedSession', 'start', 'resume', 'leave', 'forget']);
     sessionService.getSavedSession.and.returnValue(null);
     await TestBed.configureTestingModule({
+      imports: [CommonModule, FormsModule],
       declarations: [WelcomeComponent, TranslatePipe, LanguageSwitchComponent],
       providers: [
         {provide: GameService, useValue: gameService},
@@ -123,6 +126,16 @@ describe('TestComponent', () => {
       expect(sessionService.forget).toHaveBeenCalled();
     }));
 
+    for (const status of [0, 503]) {
+      it(`still offers the game if checking it fails (${status})`, fakeAsync(() => {
+        gameService.getLobby.and.returnValue(throwError(() => new HttpErrorResponse({status})));
+        component.ngOnInit();
+        tick();
+        expect(component.savedSession).toEqual(saved);
+        expect(sessionService.forget).not.toHaveBeenCalled();
+      }));
+    }
+
     it('resumes into the lobby or the running game', fakeAsync(() => {
       const emitted: InitializationState[] = [];
       component.initializationStateEmitter.subscribe(state => emitted.push(state));
@@ -138,13 +151,63 @@ describe('TestComponent', () => {
       expect(emitted).toEqual([InitializationState.LOBBY, InitializationState.DONE]);
     }));
 
-    it('shows an error if resuming fails', fakeAsync(() => {
+    const errorText = () => {
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.www-error-text')?.textContent;
+    };
+    const resumeCard = () => fixture.nativeElement.querySelector('.www-resume-card');
+
+    for (const status of [403, 404]) {
+      it(`says the game is no longer available if the seat is gone (${status})`, fakeAsync(() => {
+        gameService.getLobby.and.returnValue(of(lobby({})));
+        fixture.detectChanges();
+        tick();
+        sessionService.resume.and.rejectWith(new HttpErrorResponse({status}));
+
+        component.resumeGame();
+        tick();
+
+        expect(errorText()).toBe(TestBed.inject(LanguageService).t('welcome.resumeError'));
+        expect(resumeCard()).toBeNull();
+      }));
+    }
+
+    for (const status of [0, 503]) {
+      it(`keeps offering the game and says to try again on a temporary failure (${status})`, fakeAsync(() => {
+        gameService.getLobby.and.returnValue(of(lobby({})));
+        fixture.detectChanges();
+        tick();
+        sessionService.resume.and.rejectWith(new HttpErrorResponse({status}));
+
+        component.resumeGame();
+        tick();
+
+        expect(errorText()).toBe(TestBed.inject(LanguageService).t('welcome.resumeRetry'));
+        expect(resumeCard()).not.toBeNull();
+      }));
+    }
+
+    it('clears the old error message on another try', fakeAsync(() => {
       component.savedSession = saved;
-      sessionService.resume.and.rejectWith(new Error('gone'));
+      component.resumeErrorKey = 'welcome.resumeRetry';
+      sessionService.resume.and.resolveTo(true);
+
       component.resumeGame();
+
+      expect(component.resumeErrorKey).toBeNull();
       tick();
-      expect(component.savedSession).toBeNull();
-      expect(component.resumeError).toBeTrue();
+      expect(component.resumeErrorKey).toBeNull();
+    }));
+
+    it('clears the error message when the player leaves the game instead', fakeAsync(() => {
+      component.savedSession = saved;
+      component.resumeErrorKey = 'welcome.resumeRetry';
+      sessionService.leave.and.resolveTo();
+
+      component.leaveSavedGame();
+      tick();
+
+      expect(component.resumeErrorKey).toBeNull();
     }));
 
     it('leaves the saved game', fakeAsync(() => {

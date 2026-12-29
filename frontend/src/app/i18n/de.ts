@@ -24,6 +24,7 @@ export const de: Translations = {
   'welcome.playingAs': 'als {name}',
   'welcome.resume': 'Zurück zum Spiel',
   'welcome.resumeError': 'Das Spiel ist nicht mehr verfügbar.',
+  'welcome.resumeRetry': 'Die Rückkehr ins Spiel hat nicht geklappt. Bitte gleich nochmals versuchen.',
   'welcome.createError': 'Fehler beim Erstellen des Spiels.',
   'welcome.newGame': 'Neues Spiel',
 

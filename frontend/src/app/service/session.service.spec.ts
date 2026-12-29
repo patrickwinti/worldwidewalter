@@ -1,4 +1,5 @@
 import { fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { HttpErrorResponse } from "@angular/common/http";
 import { of, throwError } from "rxjs";
 
 import { SessionService } from './session.service';
@@ -131,14 +132,36 @@ describe('SessionService', () => {
     expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'secret-p1');
   });
 
-  it('resume forgets the session if the player is gone', async () => {
-    cookies.set('gameId', 'ABCD');
-    cookies.set('playerId', 'p1');
-    cookies.set('playerToken', 'secret-p1');
-    gameService.rejoinGame.and.returnValue(throwError(() => new Error('not found')));
+  describe('when resuming fails', () => {
+    const saved = {gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'};
 
-    await expectAsync(service.resume({gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-p1', playerName: 'Anna'}))
-      .toBeRejected();
-    expect(service.getSavedSession()).toBeNull();
+    const failWith = (status: number) => {
+      cookies.set('gameId', 'ABCD');
+      cookies.set('playerId', 'p1');
+      cookies.set('playerToken', 'secret-p1');
+      cookies.set('playerName', 'Anna');
+      gameService.rejoinGame.and.returnValue(throwError(() => new HttpErrorResponse({status})));
+    };
+
+    for (const status of [403, 404]) {
+      it(`forgets the session if the seat is gone (${status})`, async () => {
+        failWith(status);
+
+        await expectAsync(service.resume(saved)).toBeRejected();
+
+        expect(service.getSavedSession()).toBeNull();
+        expect(cookies.size).toBe(0);
+      });
+    }
+
+    for (const status of [0, 429, 503]) {
+      it(`keeps the session if the seat may still be there (${status})`, async () => {
+        failWith(status);
+
+        await expectAsync(service.resume(saved)).toBeRejected();
+
+        expect(service.getSavedSession()).toEqual(saved);
+      });
+    }
   });
 });

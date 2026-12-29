@@ -6,6 +6,7 @@ import { RoundDto } from "@api";
 import { Timed } from "../../model/timed";
 import { GameService } from "../../service/game.service";
 import { GameStatusService } from "../../service/game-status.service";
+import { TurnSignalService } from "../../service/turn-signal.service";
 import { HttpErrorResponse } from "@angular/common/http";
 
 /** Where a player continues: at the start of a round, or after a reload wherever they left off. */
@@ -31,7 +32,8 @@ export class GameContainerComponent implements OnInit, OnDestroy {
 
   constructor(private stateService: StateService,
               private gameService: GameService,
-              private gameStatusService: GameStatusService) {
+              private gameStatusService: GameStatusService,
+              private turnSignalService: TurnSignalService) {
   }
 
   ngOnInit(): void {
@@ -67,6 +69,7 @@ export class GameContainerComponent implements OnInit, OnDestroy {
           })
         );
       }),
+      this.turnSignalService.afterWait(round => round.nextStep === RoundDto.NextStepEnum.PROPOSE),
       catchError((err: HttpErrorResponse) => {
         this.httpErr = err;
         return throwError(() => new Error(err.message));

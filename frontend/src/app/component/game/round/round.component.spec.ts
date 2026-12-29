@@ -7,6 +7,8 @@ import { NEVER, of, Subject, throwError } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
 import { NotificationService } from "../../../service/notification.service";
+import { LoadingService } from "../../../service/loading.service";
+import { PropositionDto, PropositionSelectionDto } from "@api";
 import { GameState } from "../../../model/game-state";
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
@@ -49,6 +51,42 @@ describe('RoundComponent', () => {
     component.ngOnInit();
     component.propositionSelectionDto$.subscribe();
   };
+
+  describe('vibration when the vote opens after a wait', () => {
+    let vibrate: jasmine.Spy;
+    const answer = (readOnly: boolean): PropositionDto => ({id: 'a', gaps: ['x'], readOnly, numberOfAuthors: 1});
+
+    beforeEach(() => {
+      vibrate = jasmine.createSpy('vibrate');
+      Object.defineProperty(navigator, 'vibrate', {configurable: true, value: vibrate});
+    });
+    afterEach(() => delete (navigator as { vibrate?: unknown }).vibrate);
+
+    const openVoteWith = (...propositions: PropositionDto[]) => {
+      const response = new Subject<PropositionSelectionDto>();
+      gameService.getAllPropositions.and.returnValue(response);
+      component.ngOnInit();
+      component.propositionSelectionDto$.subscribe();
+      TestBed.inject(LoadingService).setWaitingForPlayers(true);
+      response.next({propositions} as PropositionSelectionDto);
+    };
+
+    it('tells a player who can vote', () => {
+      openVoteWith(answer(true), answer(false));
+      expect(vibrate).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves out the sphinx, who only watches', () => {
+      component.round = {...component.round, sphinx: {id: 'me', playerName: 'Me'}};
+      openVoteWith(answer(true), answer(false));
+      expect(vibrate).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a player who has nothing to pick from', () => {
+      openVoteWith(answer(true));
+      expect(vibrate).not.toHaveBeenCalled();
+    });
+  });
 
   it('shows the results if the round finished while the player was cut off', () => {
     failToLoadAnswersWith(409);

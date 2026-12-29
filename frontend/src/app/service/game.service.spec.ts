@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { GameService } from './game.service';
-import { of } from "rxjs";
+import { of, Subject } from "rxjs";
 import { getAppConfigServiceMock, getStateServiceMock } from "../testing/mock-services";
 import { AppInfoControllerService, GameControllerService, RoundControllerService } from "@api";
 import { StateService } from "./state.service";
@@ -144,6 +144,53 @@ describe('GameService', () => {
     calls.forEach(call => {
       const options = call.calls.mostRecent().args.at(-1);
       expect(options.context.get(RETRY_UNREACHABLE)).toBeTrue();
+    });
+  });
+
+  describe('on a device whose clock is wrong', () => {
+    // The backend's deadline is in 60 s; this device believes it is ten minutes later or earlier.
+    const serverNow = Date.UTC(2026, 0, 1, 12, 0, 0);
+
+    beforeEach(() => jasmine.clock().install());
+    afterEach(() => jasmine.clock().uninstall());
+
+    [10, -10].forEach(minutes => it(`gives the round and the selection their full time (${minutes} min off)`, () => {
+      const deviceNow = serverNow + minutes * 60_000;
+      jasmine.clock().mockDate(new Date(deviceNow));
+      gameApi.getRound.and.returnValue(of({
+        id: 'r1', endOfSubmissionsInUtc: '2026-01-01 12:01:00', submissionRemainingMs: 60_000
+      }) as any);
+      roundApi.getAllPropositionForRound.and.returnValue(of({
+        roundId: 'r1', selectionSubmissionEndInUtc: '2026-01-01 12:01:00', selectionRemainingMs: 60_000
+      }) as any);
+      const deadlines: (number | undefined)[] = [];
+
+      service.getRound('ABCD').subscribe(round => deadlines.push(round.deadline));
+      service.getAllPropositions('r1').subscribe(selection => deadlines.push(selection.deadline));
+
+      expect(deadlines).toEqual([deviceNow + 60_000, deviceNow + 60_000]);
+    }));
+
+    it('starts from the moment the response arrives, not the request', () => {
+      jasmine.clock().mockDate(new Date(serverNow));
+      const response = new Subject<any>();
+      gameApi.getRound.and.returnValue(response as any);
+      let deadline: number | undefined;
+      service.getRound('ABCD').subscribe(round => deadline = round.deadline);
+
+      jasmine.clock().tick(30_000);
+      response.next({ id: 'r1', submissionRemainingMs: 60_000 });
+
+      expect(deadline).toBe(serverNow + 90_000);
+    });
+
+    it('sets no deadline when the backend sends none', () => {
+      gameApi.getRound.and.returnValue(of({ id: 'r1', submissionRemainingMs: null }) as any);
+      let deadline: number | undefined = 1;
+
+      service.getRound('ABCD').subscribe(round => deadline = round.deadline);
+
+      expect(deadline).toBeUndefined();
     });
   });
 });

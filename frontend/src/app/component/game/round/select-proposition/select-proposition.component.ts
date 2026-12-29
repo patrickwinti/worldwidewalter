@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { PropositionDto, PropositionSelectionDto, RoundDto } from "@api";
+import { Timed } from "../../../../model/timed";
 
 
 @Component({
@@ -10,7 +11,7 @@ import { PropositionDto, PropositionSelectionDto, RoundDto } from "@api";
 })
 export class SelectPropositionComponent {
   @Input() round: RoundDto;
-  @Input() propositionSelectionDto: PropositionSelectionDto;
+  @Input() propositionSelectionDto: Timed<PropositionSelectionDto>;
   @Input() currentPlayerId: string;
   @Output() selectedPropositionEmitter = new EventEmitter<string>();
 

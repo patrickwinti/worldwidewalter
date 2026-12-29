@@ -20,8 +20,7 @@ import java.time.format.DateTimeFormatter;
  *
  * <p>The DTOs carrying them are generated from {@code api/openapi.yaml} and so cannot be
  * annotated with {@code @JsonFormat} individually. The format is pinned here instead, for
- * every {@link Instant} the application reads or writes: {@code yyyy-MM-dd HH:mm:ss} in UTC,
- * which is what the frontend's countdown parses.
+ * every {@link Instant} the application reads or writes: {@code yyyy-MM-dd HH:mm:ss} in UTC.
  */
 @Configuration
 public class JacksonConfig {

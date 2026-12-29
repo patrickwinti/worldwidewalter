@@ -3,6 +3,7 @@ import { GameState } from "../../model/game-state";
 import { StateService } from "../../service/state.service";
 import { catchError, Observable, switchMap, tap, throwError } from "rxjs";
 import { RoundDto } from "@api";
+import { Timed } from "../../model/timed";
 import { GameService } from "../../service/game.service";
 import { HttpErrorResponse } from "@angular/common/http";
 
@@ -22,7 +23,7 @@ const STATE_FOR_NEXT_STEP: Record<RoundDto.NextStepEnum, GameState> = {
 export class GameContainerComponent implements OnInit {
   gameState: GameState;
   GameState = GameState;
-  round$: Observable<RoundDto>;
+  round$: Observable<Timed<RoundDto>>;
   httpErr: HttpErrorResponse | null = null;
 
   constructor(private stateService: StateService,

@@ -7,9 +7,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
+
 import static ch.worldwidewalter.TestHelper.*;
 import static ch.worldwidewalter.TimeHelper.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RoundMapperTest {
     private final Player player = createPlayer("Anna");
@@ -48,6 +51,42 @@ class RoundMapperTest {
 
         offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plus(DEFAULT_SUBMISSION_DURATION));
         assertEquals(NextStepEnum.RESULTS, nextStep());
+    }
+
+    @Test
+    void sendsTheTimeLeftOfEachPhase() {
+        assertEquals(DEFAULT_PROPOSITION_DURATION.toMillis(), submissionRemainingMs());
+
+        offsetFixedClockBy(Duration.ofMillis(1500));
+        assertEquals(DEFAULT_PROPOSITION_DURATION.toMillis() - 1500, submissionRemainingMs());
+
+        round.closePropositionPhase();
+        assertEquals(0, submissionRemainingMs());
+        assertEquals(DEFAULT_SUBMISSION_DURATION.toMillis(), selectionRemainingMs());
+    }
+
+    @Test
+    void timeLeftIsNeverNegative() {
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plus(DEFAULT_SUBMISSION_DURATION).plusSeconds(5));
+
+        assertEquals(0, submissionRemainingMs());
+        assertEquals(0, selectionRemainingMs());
+    }
+
+    @Test
+    void sendsNoTimeLeftBeforeTheRoundHasADeadline() {
+        round = createRound();
+
+        assertNull(submissionRemainingMs());
+        assertNull(selectionRemainingMs());
+    }
+
+    private Long submissionRemainingMs() {
+        return RoundMapper.toDto(round, player.getId()).getSubmissionRemainingMs();
+    }
+
+    private Long selectionRemainingMs() {
+        return RoundMapper.toSelectionDto(round.getId(), round, player.getId()).getSelectionRemainingMs();
     }
 
     private NextStepEnum nextStep() {

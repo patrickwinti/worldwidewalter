@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpContext } from "@angular/common/http";
 import { RETRY_UNREACHABLE, RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
-import { Observable, retry } from "rxjs";
+import { map, Observable, retry } from "rxjs";
 import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
 import {
@@ -20,6 +20,7 @@ import {
   VersionDto
 } from "@api";
 import { Language } from "../model/language";
+import { Timed, withDeadline } from "../model/timed";
 
 /** A player's answer is theirs alone, so a hiccup on the way to the server is retried. */
 const SUBMIT_RETRIES = 2;
@@ -103,8 +104,9 @@ export class GameService {
     return this.gameApi.enterRound(gameId, this.playerToken, 'body', false, roundRequest());
   }
 
-  getRound(gameId: string): Observable<RoundDto> {
-    return this.gameApi.getRound(gameId, this.playerToken, 'body', false, roundRequest());
+  getRound(gameId: string): Observable<Timed<RoundDto>> {
+    return this.gameApi.getRound(gameId, this.playerToken, 'body', false, roundRequest())
+      .pipe(map(round => withDeadline(round, round.submissionRemainingMs)));
   }
 
   submitProposition(roundId: string, proposition: PropositionSubmissionDto): Observable<void> {
@@ -112,8 +114,9 @@ export class GameService {
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
   }
 
-  getAllPropositions(roundId: string): Observable<PropositionSelectionDto> {
-    return this.roundApi.getAllPropositionForRound(roundId, this.playerToken, 'body', false, roundRequest());
+  getAllPropositions(roundId: string): Observable<Timed<PropositionSelectionDto>> {
+    return this.roundApi.getAllPropositionForRound(roundId, this.playerToken, 'body', false, roundRequest())
+      .pipe(map(selection => withDeadline(selection, selection.selectionRemainingMs)));
   }
 
   submitPropositionSelection(roundId: string, id: string): Observable<void> {

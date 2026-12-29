@@ -26,7 +26,7 @@
 </div>
 
 <div class="www-dock">
-  <www-count-down [timeoutString]="propositionSelectionDto.selectionSubmissionEndInUtc"
+  <www-count-down [deadline]="propositionSelectionDto.deadline"
                   (timeoutEmitter)="continue()">
   </www-count-down>
 

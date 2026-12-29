@@ -139,6 +139,25 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.displayText).toBe('Waiting for answers from Anna, Ben, Chris and 2 more');
   });
 
+  it('asks for more players while the next round lacks them', async () => {
+    gameService.getRoundStatus.and.returnValue(of(status({
+      phase: RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS, waitingFor: [], expected: 2, missingPlayers: 1
+    })));
+
+    await startWaiting();
+
+    expect(component.displayText).toBe('1 more player needed for the next round. Game code: ABCD');
+    expect(component.progressText).toBe('');
+  });
+
+  it('still names who a running round waits for when the next one lacks players', async () => {
+    gameService.getRoundStatus.and.returnValue(of(status({ waitingFor: ['Anna'], missingPlayers: 1 })));
+
+    await startWaiting();
+
+    expect(component.displayText).toBe('Waiting for an answer from Anna');
+  });
+
   it('falls back to the generic text when no names are known', async () => {
     gameService.getRoundStatus.and.returnValue(throwError(() => new Error('offline')));
 

@@ -17,7 +17,8 @@ import { Subject, takeUntil, timer } from "rxjs";
   standalone: false,
 })
 export class CountDownComponent implements OnInit, OnDestroy {
-  @Input() timeoutString?: string | null;
+  /** End of the phase in epoch milliseconds on this device's clock (see withDeadline), if it has one. */
+  @Input() deadline?: number;
   @Output() timeoutEmitter = new EventEmitter<void>();
 
   public secondsToTimeout: number;
@@ -43,10 +44,12 @@ export class CountDownComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    if (!this.timeoutString) {
+    if (this.deadline === undefined) {
       // No deadline for this phase (the backend left it unset) — nothing to count down.
       return;
     }
+    this.timeout = this.deadline - this.TIMEOUT_REDUCTION;
+    this.startTime = Date.now();
     timer(0, 1000)
       .pipe(takeUntil(this.destroy$))
       .subscribe(() => {
@@ -64,8 +67,6 @@ export class CountDownComponent implements OnInit, OnDestroy {
           this.destroy$.complete();
         }
       });
-    this.timeout = this.getUTCMilliseconds(this.timeoutString) - this.TIMEOUT_REDUCTION;
-    this.startTime = new Date().getTime();
   }
 
   /** Fraction of time still remaining, clamped to [0, 1]. */
@@ -97,20 +98,11 @@ export class CountDownComponent implements OnInit, OnDestroy {
   }
 
   private getTimeDifference(): number {
-    return this.timeout - new Date().getTime();
+    return this.timeout - Date.now();
   }
 
   private allocateTimeUnits(): void {
     this.secondsToTimeout = Math.floor((this.timeDifference) / (this.milliSecondsInASecond) % this.secondsInAMinute);
     this.minutesToTimeout = Math.floor((this.timeDifference) / (this.milliSecondsInASecond * this.minutesInAnHour) % this.secondsInAMinute);
-  }
-
-  private getUTCMilliseconds(dateString: string): number {
-    // dateString format will be "YYYY-MM-DD HH:mm:ss"
-    var [date, time] = dateString.split(" ");
-    var [year, month, day] = date.split("-");
-    var [hours, minutes, seconds] = time.split(":");
-    // month is 0 indexed in Date operations, subtract 1 when converting string to Date object
-    return Date.UTC(Number.parseInt(year), Number.parseInt(month) - 1, Number.parseInt(day), Number.parseInt(hours), Number.parseInt(minutes), Number.parseInt(seconds));
   }
 }

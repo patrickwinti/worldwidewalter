@@ -32,7 +32,7 @@ public final class RoundStatusMapper {
                     entered + waitingFor.size(),
                     entered,
                     waitingFor,
-                    game.isEnded());
+                    game);
         }
         if (!game.hasAllPropositions(round)) {
             List<String> waitingFor = names(game.getPlayersMissingProposition(round));
@@ -41,7 +41,7 @@ public final class RoundStatusMapper {
                     expected,
                     round.getNumberOfPropositionsSubmitted(),
                     waitingFor,
-                    game.isEnded());
+                    game);
         }
         if (!game.hasAllSelections(round)) {
             List<String> waitingFor = names(game.getPlayersMissingSelection(round));
@@ -49,20 +49,21 @@ public final class RoundStatusMapper {
                     game.getExpectedSelectionCount(round),
                     round.getNumberOfSelectionsSubmitted(),
                     waitingFor,
-                    game.isEnded());
+                    game);
         }
         int expected = game.getExpectedSelectionCount(round);
-        return status(PhaseEnum.FINISHED, expected, expected, List.of(), game.isEnded());
+        return status(PhaseEnum.FINISHED, expected, expected, List.of(), game);
     }
 
     private static RoundStatusDto status(PhaseEnum phase, int expected, int completed,
-                                         List<String> waitingFor, boolean gameEnded) {
+                                         List<String> waitingFor, Game game) {
         return new RoundStatusDto()
                 .phase(phase)
                 .expected(expected)
                 .completed(completed)
                 .waitingFor(waitingFor)
-                .gameEnded(gameEnded);
+                .gameEnded(game.isEnded())
+                .missingPlayers(game.getMissingPlayersCount());
     }
 
     private static List<String> names(List<Player> players) {

@@ -7,7 +7,10 @@ import ch.worldwidewalter.dto.RoundDto;
 import ch.worldwidewalter.dto.RoundDto.NextStepEnum;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
+import ch.worldwidewalter.utils.InstantWrapper;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,7 +34,8 @@ public final class RoundMapper {
         return new RoundDto(round.getId(), round.getPrompt().getStatement(), round.getPrompt().getWalters(),
                 nextStepFor(round, playerId))
                 .sphinx(sphinxFor(round, playerId))
-                .endOfSubmissionsInUtc(round.getPropositionSubmissionEnd());
+                .endOfSubmissionsInUtc(round.getPropositionSubmissionEnd())
+                .submissionRemainingMs(remainingMs(round.getPropositionSubmissionEnd()));
     }
 
     /**
@@ -55,7 +59,17 @@ public final class RoundMapper {
         Collections.shuffle(propositions);
 
         return new PropositionSelectionDto(roundId, propositions)
-                .selectionSubmissionEndInUtc(round.getSelectionSubmissionEnd());
+                .selectionSubmissionEndInUtc(round.getSelectionSubmissionEnd())
+                .selectionRemainingMs(remainingMs(round.getSelectionSubmissionEnd()));
+    }
+
+    /**
+     * @param deadline end of a phase, or null if it has none
+     * @return the milliseconds left until then, never negative, or null without a deadline
+     */
+    private static Long remainingMs(Instant deadline) {
+        return deadline == null ? null
+                : Math.max(0, Duration.between(InstantWrapper.getNow(), deadline).toMillis());
     }
 
     private static NextStepEnum nextStepFor(Round round, String playerId) {

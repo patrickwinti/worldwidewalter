@@ -17,3 +17,10 @@ properties:
     description: >-
       Deadline for picking a proposition, as "YYYY-MM-DD HH:mm:ss" in UTC. Absent when the
       phase has no deadline.
+  selectionRemainingMs:
+    type: [integer, 'null']
+    format: int64
+    description: >-
+      Time left for picking a proposition when the response was built, in milliseconds; 0 once the
+      deadline has passed. Clients count down from this rather than comparing the deadline with
+      their own clock, which may be wrong. Absent when the phase has no deadline.

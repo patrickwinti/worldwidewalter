@@ -143,7 +143,7 @@ To change the API, edit the spec first, then follow the compiler.
 - Logic that used to live on the hand-written DTOs is in `ch.worldwidewalter.mapper`
   (`LobbyMapper`, `RoundStatusMapper`, `RoundMapper`, `ResultMapper`).
 - Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
-  (`yyyy-MM-dd HH:mm:ss`, UTC — what the frontend countdown parses) is pinned globally for
+  (`yyyy-MM-dd HH:mm:ss`, UTC) is pinned globally for
   `Instant` in `ch.worldwidewalter.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
   (`tools.jackson`), not `com.fasterxml.jackson.databind`.
 - **Frontend** generates its models and typed Angular HTTP services from the same spec into
@@ -261,7 +261,10 @@ ch.worldwidewalter/
 (`Game.getPlayersMissing*`), not when a number of answers is reached: answers of players who left
 stay in the round but do not replace those of present ones. Enough present players are needed only
 to *start* a round (`Game.hasEnoughPlayers`); a running one keeps taking answers however many are
-absent. With fewer than three propositions the phase stays open until its timer ends. The
+absent. A phase closes early with at least two propositions or one selection, so two players who are
+left can finish the round; the next one starts only with enough players again
+(`RoundStatusDto.missingPlayers`), and until then the results screen blocks "Continue" and shows the
+game code. The
 collections in `Game`, `Round` and `Proposition` are concurrent/copy-on-write, because mappers and
 broadcasts read them outside the lock.
 
@@ -413,6 +416,10 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
   marks the player **absent** (not "leave"), preserving seat and points. Not sent on
   `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.
+- Countdowns do not trust the device's clock: the backend sends the time left (`submissionRemainingMs`,
+  `selectionRemainingMs`), and `GameService` turns it into a deadline on the local clock when the
+  response arrives (`withDeadline` in `model/timed.ts`). The `*InUtc` deadlines are no longer read
+  by the frontend; they stay for pages loaded before this change.
 - `RoundDto.nextStep` (propose / select / results) tells a client where the player left off, so a
   reload continues the running round in any phase.
 - `NotificationService` surfaces submissions that never reached the backend (shown as a toast by

@@ -6,7 +6,7 @@
 </div>
 
 <div class="www-dock">
-  <www-count-down [timeoutString]="round.endOfSubmissionsInUtc"
+  <www-count-down [deadline]="round.deadline"
                   (timeoutEmitter)="emitProposition()">
   </www-count-down>
   <button type="button" class="www-btn www-btn--primary www-btn--block"

@@ -3,6 +3,7 @@ import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
 import { PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@api";
 import { GameState } from "../../../model/game-state";
+import { Timed } from "../../../model/timed";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
 import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
@@ -17,10 +18,10 @@ import { NotificationService } from "../../../service/notification.service";
 })
 export class RoundComponent implements OnInit, OnDestroy {
 
-  @Input() round: RoundDto;
+  @Input() round: Timed<RoundDto>;
   GameState = GameState;
 
-  propositionSelectionDto$: Observable<PropositionSelectionDto>;
+  propositionSelectionDto$: Observable<Timed<PropositionSelectionDto>>;
   stateObservable$: Observable<GameState>;
 
   private readonly destroy$ = new Subject<void>();

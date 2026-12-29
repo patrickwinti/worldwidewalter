@@ -26,7 +26,15 @@ import static java.lang.Math.max;
 @RequiredArgsConstructor
 @KeySpace("running_games")
 public class Game {
+    /** Present players a round needs to start once it had reached the minimum. */
     private static final int MIN_PLAYERS_TO_CONTINUE = 3;
+    /**
+     * Answers and votes a phase needs before it may close early. Lower than the players needed to
+     * start a round, so that those who are left can finish it when others drop out: with two
+     * answers there is something to pick, and if one of the two is the sphinx only one can vote.
+     */
+    private static final int MIN_PROPOSITIONS_TO_CLOSE = 2;
+    private static final int MIN_SELECTIONS_TO_CLOSE = 1;
     /**
      * How long a disconnected player is still counted as present. A shorter connection hiccup
      * does not drop them from the round wait or the minimum-player check; only once they have
@@ -186,15 +194,14 @@ public class Game {
     }
     
     private boolean isMissingPlayerSelections(final Round round) {
-        // Everyone but the sphinx selects, hence the -1.
-        return round.getNumberOfSelectionsSubmitted() < MIN_PLAYERS_TO_CONTINUE - 1
+        return round.getNumberOfSelectionsSubmitted() < MIN_SELECTIONS_TO_CLOSE
                 || !getPlayersMissingSelection(round).isEmpty();
     }
 
     private boolean isMissingPlayerProposition(final Round round) {
         // Asks who is missing rather than comparing totals: the answer of a player who has gone
         // in the meantime must not stand in for the one a present player still owes.
-        return round.getNumberOfPropositionsSubmitted() < MIN_PLAYERS_TO_CONTINUE
+        return round.getNumberOfPropositionsSubmitted() < MIN_PROPOSITIONS_TO_CLOSE
                 || !getPlayersMissingProposition(round).isEmpty();
     }
 
@@ -260,7 +267,7 @@ public class Game {
      */
     public int getExpectedPropositionCount(final Round round) {
         return max(round.getNumberOfPropositionsSubmitted() + getPlayersMissingProposition(round).size(),
-                MIN_PLAYERS_TO_CONTINUE);
+                MIN_PROPOSITIONS_TO_CLOSE);
     }
 
     /**
@@ -272,7 +279,7 @@ public class Game {
      */
     public int getExpectedSelectionCount(final Round round) {
         return max(round.getNumberOfSelectionsSubmitted() + getPlayersMissingSelection(round).size(),
-                MIN_PLAYERS_TO_CONTINUE - 1);
+                MIN_SELECTIONS_TO_CLOSE);
     }
 
     /**
@@ -431,6 +438,16 @@ public class Game {
      */
     public boolean hasEnoughPlayersToStart() {
         return getPresentPlayers().size() >= minimumAmountOfPlayers;
+    }
+
+    /**
+     * How many more present players the next round needs. Until they are there, nobody can
+     * continue, however long they wait.
+     *
+     * @return the number of players missing, 0 if there are enough
+     */
+    public int getMissingPlayersCount() {
+        return max(0, minimumAmountOfPlayers - getPresentPlayers().size());
     }
     
     /**

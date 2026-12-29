@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { RoundDto } from "@api";
+import { Timed } from "../../../../model/timed";
 import { WalterReplacement } from "../../../../model/walterReplacement";
 import { containsNonEmptyString } from "../../../../shared/util";
 import { MAX_INPUT_LENGTH } from "../../../../shared/settings";
@@ -11,7 +12,7 @@ import { MAX_INPUT_LENGTH } from "../../../../shared/settings";
   standalone: false,
 })
 export class EnterPropositionComponent implements OnInit {
-  @Input() round: RoundDto;
+  @Input() round: Timed<RoundDto>;
   @Output() propositionEmitter = new EventEmitter<string[]>();
 
   proposition: Array<WalterReplacement>;

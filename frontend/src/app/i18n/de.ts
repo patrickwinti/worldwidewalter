@@ -103,6 +103,9 @@ export const de: Translations = {
   'results.pickedBy': 'Getippt von',
   'results.nobody': 'niemandem',
 
+  'game.missingOne': 'Für die nächste Runde fehlt noch 1 Spieler:in. Spielcode: {code}',
+  'game.missingMany': 'Für die nächste Runde fehlen noch {count} Spieler:innen. Spielcode: {code}',
+
   'overlay.loading': 'Einen Moment…',
   'overlay.joining': 'Trete Spiel {id} bei',
   'overlay.waiting': 'Warten auf andere Spieler:innen',

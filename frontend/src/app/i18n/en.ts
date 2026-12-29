@@ -104,6 +104,9 @@ export const en = {
   'results.pickedBy': 'Picked by',
   'results.nobody': 'nobody',
 
+  'game.missingOne': '1 more player needed for the next round. Game code: {code}',
+  'game.missingMany': '{count} more players needed for the next round. Game code: {code}',
+
   'overlay.loading': 'One moment…',
   'overlay.joining': 'Joining game {id}',
   'overlay.waiting': 'Waiting for other players',

@@ -169,6 +169,10 @@ class GameServiceImpl implements GameService {
             return g;
         });
         gameNotifier.notifyLobbyChanged(game);
+        if (game.isStarted()) {
+            // The others may be waiting for one more player to continue.
+            gameNotifier.notifyRoundChanged(game);
+        }
         return joined[0];
     }
 

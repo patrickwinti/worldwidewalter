@@ -498,7 +498,7 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.
 - URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) as
-  a QR code, which `QrCodeComponent` draws in the browser with `uqr` (guests open it with a button, the host always sees it), and behind a share icon:
+  a QR code, which `QrCodeComponent` draws in the browser with `uqr` (small in the lobby, enlarged in a `<dialog>` on a tap), and behind a share icon:
   `ShareService` opens the device's share sheet; without `navigator.share` the icon copies the link.
 - `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
   holds and releases it). The browser drops the lock when the page is hidden; it is taken again when

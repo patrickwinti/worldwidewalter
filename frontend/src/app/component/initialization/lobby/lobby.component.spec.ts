@@ -167,28 +167,21 @@ describe('LobbyComponent', () => {
     expect(qrCode.componentInstance.path).toBe(expected.path);
   });
 
-  it('keeps the QR code out of the way of guests until they ask for it', () => {
-    const qrCode = () => fixture.nativeElement.querySelector('www-qr-code');
-    const toggle = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[aria-expanded]');
+  it('enlarges the QR code on a tap and closes it on the next one', () => {
     fixture.detectChanges();
-    expect(toggle()).toBeNull();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.www-qr-dialog');
+    expect(dialog.open).toBeFalse();
 
-    push(lobby({hostId: 'someone-else'}));
-    fixture.detectChanges();
-    expect(qrCode()).toBeNull();
-    toggle()!.click();
-    fixture.detectChanges();
-    expect(qrCode()).not.toBeNull();
-    toggle()!.click();
-    fixture.detectChanges();
-    expect(qrCode()).toBeNull();
+    fixture.nativeElement.querySelector('.www-code-card__qr').click();
+    expect(dialog.open).toBeTrue();
+    expect(dialog.querySelector('www-qr-code path')!.getAttribute('d'))
+      .toBe(fixture.nativeElement.querySelector('.www-code-card__qr path').getAttribute('d'));
 
-    push(lobby({hostId: 'host-1'}));
-    fixture.detectChanges();
-    expect(qrCode()).withContext('for a guest who becomes the host').not.toBeNull();
+    dialog.querySelector('svg')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    expect(dialog.open).toBeFalse();
   });
 
-  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share button');
+  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share-icon');
 
   it('opens the share sheet from the icon next to the code', () => {
     shareService.canShare.and.returnValue(true);

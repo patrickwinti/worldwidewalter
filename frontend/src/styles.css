@@ -421,13 +421,32 @@ img, svg { max-width: 100%; }
 .www-code-card__share { display: flex; align-items: center; gap: var(--sp-2); }
 .www-code-card__share-icon { width: 48px; height: 48px; margin-right: -12px; background: none; border: 0; color: var(--text); }
 .www-code-card__qr {
-  flex-basis: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--sp-2);
+  flex: none;
+  margin-left: var(--sp-2);
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: #FFFFFF;
+  line-height: 0;
+  cursor: pointer;
 }
-.www-code-card__qr p { margin: 0; }
+.www-code-card__qr .www-qr { width: 64px; }
+.www-qr-dialog {
+  width: min(360px, calc(100vw - 2 * var(--sp-5)));
+  max-height: calc(100dvh - 2 * var(--sp-5));
+  margin: auto;
+  padding: var(--sp-5);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-align: center;
+}
+.www-qr-dialog::backdrop { background: rgba(0, 0, 0, .7); }
+.www-qr-dialog .www-qr { width: 100%; }
+.www-qr-dialog p { margin: var(--sp-3) 0; }
+.www-lobby-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--sp-3); }
+.www-lobby-heading p { margin: 0; }
 /* Always dark on white, in both themes: many scanners cannot read an inverted code. */
 .www-qr {
   display: block;
@@ -437,8 +456,6 @@ img, svg { max-width: 100%; }
   fill: #000000;
   border-radius: var(--radius);
 }
-/* On a short phone, the line below the card (own sentences) must not disappear behind the dock. */
-@media (max-height: 740px) { .www-code-card .www-qr { width: 130px; } }
 .www-resume-card {
   display: flex;
   flex-direction: column;

@@ -23,8 +23,6 @@ import { TranslationKey } from "../../../i18n/en";
 export class LobbyComponent implements OnInit, OnDestroy {
   @Output() initializationStateEmitter = new EventEmitter<InitializationState>();
   lobby: LobbyDto | null = null;
-  /** Whether a guest has opened the QR code. The host always sees it: theirs is the phone the others scan. */
-  qrCodeOpened = false;
   private topic = '';
   private snapshots = new Subscription();
   private pushed = new Subject<void>();

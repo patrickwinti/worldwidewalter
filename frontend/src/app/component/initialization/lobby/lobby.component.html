@@ -1,7 +1,9 @@
 <div class="www-screen">
   <div class="www-stack-lg">
-    <h2>{{ 'lobby.heading' | t }}</h2>
-    <p *ngIf="lobby?.numberOfRounds" class="www-muted">{{ 'lobby.rounds' | t: {count: lobby?.numberOfRounds ?? 0} }}</p>
+    <div class="www-lobby-heading">
+      <h2>{{ 'lobby.heading' | t }}</h2>
+      <p *ngIf="lobby?.numberOfRounds" class="www-muted">{{ 'lobby.rounds' | t: {count: lobby?.numberOfRounds ?? 0} }}</p>
+    </div>
     <p *ngIf="deckWarningKey" class="www-badge">{{ deckWarningKey | t }}</p>
   </div>
 
@@ -20,14 +22,20 @@
           <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
         </svg>
       </button>
-    </div>
-    <button *ngIf="lobby && !isHost" type="button" class="www-btn www-btn--ghost www-btn--small"
-            [attr.aria-expanded]="qrCodeOpened" (click)="qrCodeOpened = !qrCodeOpened">{{ (qrCodeOpened ? 'lobby.hideQr' : 'lobby.showQr') | t }}</button>
-    <div *ngIf="isHost || qrCodeOpened" class="www-code-card__qr">
-      <www-qr-code [value]="joinUrl" [label]="'lobby.qrLabel' | t"></www-qr-code>
-      <p class="www-center www-muted">{{ 'lobby.qrHint' | t }}</p>
+      <button type="button" class="www-code-card__qr" aria-haspopup="dialog"
+              [title]="'lobby.enlargeQr' | t" [attr.aria-label]="'lobby.enlargeQr' | t" (click)="qrDialog.showModal()">
+        <www-qr-code [value]="joinUrl" aria-hidden="true"></www-qr-code>
+      </button>
     </div>
   </div>
+
+  <!-- Large enough to be scanned from across the table; a tap anywhere closes it. -->
+  <dialog #qrDialog class="www-qr-dialog" [attr.aria-label]="'lobby.qrLabel' | t" (click)="qrDialog.close()">
+    <www-qr-code [value]="joinUrl" [label]="'lobby.qrLabel' | t"></www-qr-code>
+    <p class="www-code-card__code">{{ gameId }}</p>
+    <p class="www-muted">{{ 'lobby.qrHint' | t }}</p>
+    <button type="button" class="www-btn www-btn--ghost www-btn--block">{{ 'rules.close' | t }}</button>
+  </dialog>
 
   <www-custom-prompts [total]="lobby?.customPrompts ?? 0"></www-custom-prompts>
 

@@ -167,6 +167,8 @@ class RoundServiceImpl implements RoundService {
                 }
                 throw new RoundError.ConflictException("Round no longer accepts selections");
             }
+            // The propositions may have been completed by a dropout nobody has noticed yet.
+            game.closeCompletedPhase(round);
             round.addSelection(playerId, propositionId);
             var evaluation = evaluationService.evaluateSelection(round, propositionId, playerId);
             evaluation.entrySet().removeIf(entry -> !game.hasActivePlayer(entry.getKey()));
@@ -183,6 +185,7 @@ class RoundServiceImpl implements RoundService {
     @Override
     public Round getRoundReadyForSelections(final @NotNull String roundId, final @NotNull String playerId) throws RoundError.NotFoundException, RoundError.IllegalStateException, PlayerError.NotFoundException {
         verifyPlayerIsActive(roundId, playerId);
+        closeCompletedPhaseOfRound(roundId);
         var game = entityService.getGameForRound(roundId);
         var round = entityService.getRound(roundId);
         if (!game.canAcceptSelectionForRound(round)) {
@@ -197,6 +200,7 @@ class RoundServiceImpl implements RoundService {
     
     @Override
     public Round getRoundClosedForSelections(@NotNull String roundId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException {
+        closeCompletedPhaseOfRound(roundId);
         var game = entityService.getGameForRound(roundId);
         var round = entityService.getRound(roundId);
         verifyPlayerInGameOfRound(roundId, playerId);
@@ -209,6 +213,40 @@ class RoundServiceImpl implements RoundService {
     @Override
     public Game getGameForRound(String roundId) throws GameError.NotFoundException {
         return entityService.getGameForRound(roundId);
+    }
+    
+    @Override
+    public boolean closeCompletedPhase(@NotNull String gameId) throws GameError.NotFoundException {
+        // Read first: every edit counts as activity and would defeat the idle cleanup.
+        if (!hasCompletedOpenPhase(entityService.getGame(gameId))) {
+            return false;
+        }
+        boolean closed = entityService.editGame(gameId, game ->
+                game.getCurrentRoundOptional().map(game::closeCompletedPhase).orElse(false));
+        if (closed) {
+            gameNotifier.notifyRoundChanged(entityService.getGame(gameId));
+        }
+        return closed;
+    }
+    
+    private static boolean hasCompletedOpenPhase(Game game) {
+        return game.getCurrentRoundOptional().map(game::hasCompletedOpenPhase).orElse(false);
+    }
+    
+    /**
+     * Same as {@link #closeCompletedPhase(String)} for the round a request is about, so that the
+     * response never carries a deadline that the next periodic check would move.
+     *
+     * @param roundId the round to check
+     */
+    private void closeCompletedPhaseOfRound(String roundId) {
+        if (!entityService.getGameForRound(roundId).hasCompletedOpenPhase(entityService.getRound(roundId))) {
+            return;
+        }
+        boolean closed = entityService.editRound(roundId, Game::closeCompletedPhase);
+        if (closed) {
+            notifyRoundChanged(roundId);
+        }
     }
     
     /**

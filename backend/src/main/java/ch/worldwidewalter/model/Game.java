@@ -216,6 +216,39 @@ public class Game {
     }
 
     /**
+     * Whether the round's running phase has everything it waits for but is still open. Submitting
+     * the last part closes a phase at once; this happens when the last player who still owed
+     * theirs drops out or leaves instead.
+     *
+     * @param round round to check
+     * @return true if {@link #closeCompletedPhase(Round)} would close a phase
+     */
+    public boolean hasCompletedOpenPhase(final Round round) {
+        return round.acceptsPropositions() ? hasAllPropositions(round)
+                : round.acceptsSelections() && hasAllSelections(round);
+    }
+
+    /**
+     * Closes the round's running phase if nobody present still owes their part. Until that is
+     * done, the deadlines stay where they were, and the phase would reopen as soon as the player
+     * who dropped out returns.
+     *
+     * @param round round to change
+     * @return true if a phase was closed
+     */
+    public boolean closeCompletedPhase(final Round round) {
+        if (!hasCompletedOpenPhase(round)) {
+            return false;
+        }
+        if (round.acceptsPropositions()) {
+            round.closePropositionPhase();
+        } else {
+            round.closeSelectionPhase();
+        }
+        return true;
+    }
+
+    /**
      * Number of propositions the round needs before the selection starts: those already there
      * plus the outstanding ones of the present players, but never fewer than a round takes.
      *

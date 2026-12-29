@@ -93,6 +93,17 @@ public interface RoundService {
     Round getRoundClosedForSelections(@NotNull String round, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
     
     /**
+     * Closes the running phase of the game's current round, and broadcasts that, if nobody present
+     * still owes their part. Needed when the last such player drops out or leaves, because then
+     * no submission closes the phase. Leaves the game untouched if there is nothing to close.
+     *
+     * @param gameId game identifier
+     * @return true if a phase was closed
+     * @throws GameError.NotFoundException if game is not found
+     */
+    boolean closeCompletedPhase(@NotNull String gameId) throws GameError.NotFoundException;
+    
+    /**
      * Returns a game for given round id
      *
      * @param roundId round indentifier

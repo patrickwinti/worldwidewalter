@@ -107,9 +107,18 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
     this.cd.markForCheck();
   }
 
+  /** Players the next round lacks. Those who are left can still finish a running one. */
+  private get missingPlayers(): number {
+    return this.status?.phase === RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS ? this.status.missingPlayers ?? 0 : 0;
+  }
+
   get displayText(): string {
     if (!this.waiting) {
       return this.languageService.t('overlay.loading');
+    }
+    if (this.missingPlayers > 0) {
+      return this.languageService.t(this.missingPlayers === 1 ? 'game.missingOne' : 'game.missingMany',
+        { count: this.missingPlayers, code: this.gameId });
     }
     const names = this.status?.waitingFor ?? [];
     return names.length > 0
@@ -119,7 +128,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
 
   get progressText(): string {
     const expected = this.status?.expected ?? 0;
-    if (!this.waiting || expected <= 0) {
+    if (!this.waiting || expected <= 0 || this.missingPlayers > 0) {
       return '';
     }
     return this.languageService.t('overlay.progress', { completed: this.status?.completed ?? 0, expected });

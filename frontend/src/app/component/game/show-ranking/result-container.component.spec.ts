@@ -1,11 +1,11 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 
 import { ResultContainerComponent } from './result-container.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { getGameServiceMock } from "../../../testing/mock-services";
 import { GameService } from "../../../service/game.service";
 import { RankingDto, ResultDto, RoundDto, SelectionDto } from "@api";
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { StateService } from '../../../service/state.service';
 import { LanguageService } from '../../../service/language.service';
 import { PromptDisplayComponent } from '../prompt-display/prompt-display.component';
@@ -15,6 +15,7 @@ describe('ShowRankingComponent', () => {
   let component: ResultContainerComponent;
   let fixture: ComponentFixture<ResultContainerComponent>;
   let gameService = getGameServiceMock();
+  gameService.getRoundStatus.and.returnValue(of({missingPlayers: 0}));
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -53,6 +54,41 @@ describe('ShowRankingComponent', () => {
       {playerName: 'Herzog', points: 1} as RankingDto
     ])
   })
+
+  describe('continuing', () => {
+    const button = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-dock button');
+
+    beforeEach(() => {
+      TestBed.inject(StateService).setGameId('ABCD');
+      gameService.getResultsForRound.and.returnValue(of({ranking: [], selections: []} as ResultDto));
+      component.round = {id: 'round'} as RoundDto;
+    });
+
+    it('is blocked until enough players are there', fakeAsync(() => {
+      gameService.getRoundStatus.and.returnValue(of({missingPlayers: 1}));
+      fixture.detectChanges();
+      tick();
+      fixture.detectChanges();
+      expect(button().disabled).toBeTrue();
+      expect(fixture.nativeElement.querySelector('.www-dock p').textContent).toContain('ABCD');
+
+      gameService.getRoundStatus.and.returnValue(of({missingPlayers: 0}));
+      tick(2000);
+      fixture.detectChanges();
+      expect(button().disabled).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.www-dock p')).toBeNull();
+      fixture.destroy();
+    }));
+
+    it('stays possible when the status cannot be loaded', fakeAsync(() => {
+      gameService.getRoundStatus.and.returnValue(throwError(() => new Error('offline')));
+      fixture.detectChanges();
+      tick(2000);
+      fixture.detectChanges();
+      expect(button().disabled).toBeFalse();
+      fixture.destroy();
+    }));
+  });
 
   describe('answer of the Sphinx', () => {
     const show = (...selections: SelectionDto[]): HTMLElement => {

@@ -750,22 +750,31 @@ class RoundServiceTest {
     }
     
     @Test
-    void submitProposition_isAcceptedWhileThirdPlayerIsAbsent() {
+    void submitProposition_openVotingOnceBothPresentPlayersAnswered() {
         var ctx = startThreePlayerRoundWithOneAbsent();
         
         roundService.submitProposition(ctx.round.getId(), ctx.players.get(0).getId(), List.of("Weg"));
         roundService.submitProposition(ctx.round.getId(), ctx.players.get(1).getId(), List.of("Luege"));
         
-        assertEquals(2, ctx.round.getPropositions().size());
-        assertTrue(ctx.round.acceptsPropositions(), "two answers are too few to close the phase early");
-        assertFalse(ctx.game.canAcceptSelectionForRound(ctx.round));
-        
-        // The absent player comes back and completes the round.
-        var absent = ctx.players.get(2).getId();
-        ctx.game.markPlayerConnected(absent);
-        roundService.submitProposition(ctx.round.getId(), absent, List.of("Spaet"));
         assertFalse(ctx.round.acceptsPropositions());
         assertTrue(ctx.game.canAcceptSelectionForRound(ctx.round));
+        
+        // The first player is the sphinx, so the vote of the other one is the only one to wait for.
+        roundService.selectProposition(ctx.round.getId(), ctx.players.get(1).getId(),
+                ctx.propositionOf(ctx.players.get(0)).getId());
+        assertTrue(ctx.round.isFinished());
+        assertEquals(1, ctx.game.getMissingPlayersCount());
+    }
+    
+    @Test
+    void submitProposition_oneAnswerDoesNotOpenVoting() {
+        var ctx = startThreePlayerRoundWithOneAbsent();
+        ctx.game.markPlayerDisconnected(ctx.players.get(1).getId());
+        offsetFixedClockBy(java.time.Duration.ofSeconds(22));
+        
+        roundService.submitProposition(ctx.round.getId(), ctx.players.get(0).getId(), List.of("Weg"));
+        
+        assertTrue(ctx.round.acceptsPropositions(), "there would be nothing to pick from");
     }
     
     @Test

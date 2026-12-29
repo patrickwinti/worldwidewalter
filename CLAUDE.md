@@ -261,7 +261,10 @@ ch.worldwidewalter/
 (`Game.getPlayersMissing*`), not when a number of answers is reached: answers of players who left
 stay in the round but do not replace those of present ones. Enough present players are needed only
 to *start* a round (`Game.hasEnoughPlayers`); a running one keeps taking answers however many are
-absent. With fewer than three propositions the phase stays open until its timer ends. The
+absent. A phase closes early with at least two propositions or one selection, so two players who are
+left can finish the round; the next one starts only with enough players again
+(`RoundStatusDto.missingPlayers`), and until then the results screen blocks "Continue" and shows the
+game code. The
 collections in `Game`, `Round` and `Proposition` are concurrent/copy-on-write, because mappers and
 broadcasts read them outside the lock.
 

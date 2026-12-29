@@ -28,3 +28,9 @@ properties:
   gameEnded:
     type: boolean
     description: Whether the host ended the game.
+  missingPlayers:
+    type: integer
+    format: int32
+    description: >-
+      How many more players have to be present before the next round can start; 0 if there are
+      enough. Those who are left can still finish the running round.

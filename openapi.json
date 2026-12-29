@@ -291,6 +291,11 @@
             "description" : "Whether the host ended the game.",
             "type" : "boolean"
           },
+          "missingPlayers" : {
+            "description" : "How many more players have to be present before the next round can start; 0 if there are enough. Those who are left can still finish the running round.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "phase" : {
             "description" : "Phase the round is currently in, from a waiting player's point of view.",
             "enum" : [ "WAITING_FOR_PLAYERS", "PROPOSITIONS", "SELECTIONS", "FINISHED" ],

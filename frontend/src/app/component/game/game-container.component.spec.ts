@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 
 import { GameContainerComponent } from './game-container.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
@@ -7,7 +7,7 @@ import { StateService } from "../../service/state.service";
 import { GameService } from "../../service/game.service";
 import { GameState } from "../../model/game-state";
 import { RoundDto } from "@api";
-import { of } from "rxjs";
+import { BehaviorSubject, NEVER, of } from "rxjs";
 
 describe('GameContainerComponent', () => {
   let component: GameContainerComponent;
@@ -52,4 +52,34 @@ describe('GameContainerComponent', () => {
       expect(stateService.setState).toHaveBeenCalledWith(state);
       expect(stateService.setPrompt).toHaveBeenCalledWith('I am Walter');
     }));
+
+  it('stays at the results after a reload, but moves on when the player continues', () => {
+    const state = new BehaviorSubject(GameState.REQUEST_NEW_ROUND);
+    stateService.getStateObservable.and.returnValue(state);
+    stateService.getGameId.and.returnValue('ABCD');
+    gameService.enterRound.calls.reset();
+    gameService.enterRound.and.returnValue(of(undefined));
+
+    component.ngOnInit();
+    expect(gameService.enterRound.calls.mostRecent().args).toEqual(['ABCD', true]);
+
+    state.next(GameState.REQUEST_NEW_ROUND);
+    expect(gameService.enterRound.calls.mostRecent().args).toEqual(['ABCD', false]);
+  });
+
+  it('enters the next round if it started right while the player came back', fakeAsync(() => {
+    const round: RoundDto = {id: 'r2', prompt: 'I am Walter', walters: ['Walter'], nextStep: 'PROPOSE'};
+    stateService.getStateObservable.and.returnValue(NEVER);
+    stateService.getGameId.and.returnValue('ABCD');
+    gameService.enterRound.and.returnValue(of(undefined));
+    gameService.getRound.and.returnValues(NEVER, of(round));
+    const shown = jasmine.createSpy('shown');
+
+    component.ngOnInit();
+    component.round$.subscribe(shown);
+    tick(5000);
+
+    expect(gameService.enterRound.calls.mostRecent().args).toEqual(['ABCD']);
+    expect(shown).toHaveBeenCalledOnceWith(round);
+  }));
 });

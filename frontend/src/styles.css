@@ -129,7 +129,9 @@ img, svg { max-width: 100%; }
 .www-sphinx,
 .www-choice__text,
 .www-ranklist__name,
-.www-disclosure__item,
+.www-answer,
+.www-award,
+.www-reveal__guesses,
 .www-resume-card__info,
 .www-gameinfo,
 .www-overlay { overflow-wrap: anywhere; }
@@ -553,7 +555,9 @@ www-game-container,
 www-round,
 www-initialization-container,
 www-enter-proposition,
-www-select-proposition { display: contents; }
+www-select-proposition,
+www-author-guess,
+www-answer-reveal { display: contents; }
 
 www-welcome,
 www-join,
@@ -563,7 +567,8 @@ www-error,
 www-sphinx-display,
 www-prompt-display,
 www-ranking-display,
-www-selection-disclosure,
+www-revealed-answer,
+www-awards,
 www-current-game-info { display: block; }
 
 /* ============================================================
@@ -808,34 +813,64 @@ www-current-game-info { display: block; }
   font-variant-numeric: tabular-nums;
 }
 
-/* selection disclosure */
-.www-disclosure summary {
-  cursor: pointer;
-  font-size: var(--step--1);
-  color: var(--text-dim);
-  list-style: none;
+/* revealed answers */
+.www-reveal--climax { animation: www-climax .6s ease; }
+.www-reveal--climax .www-gap--filled { animation: www-pop .5s ease both; }
+.www-reveal__guesses { margin: 0; font-size: var(--step--1); }
+.www-answers { display: flex; flex-direction: column; gap: var(--sp-3); }
+.www-answers .www-label { margin-bottom: 0; }
+.www-answers__item { padding: var(--sp-3) var(--sp-4); animation: www-pop .35s ease; }
+.www-answer { display: flex; align-items: center; gap: var(--sp-3); }
+.www-answer__body { flex: 1; min-width: 0; }
+.www-answer__text { margin: 0 0 var(--sp-1); font-weight: 600; }
+.www-answer__meta { margin: 0; font-size: var(--step--1); color: var(--text); }
+.www-answer__meta span { color: var(--text-dim); }
+.www-answer__points { color: var(--accent-text); font-family: var(--font-mono); white-space: nowrap; }
+.www-answer__right { color: var(--good); }
+.www-answer__wrong { color: var(--bad); }
+@keyframes www-pop { from { opacity: 0; transform: scale(.94); } }
+@keyframes www-climax {
+  0% { transform: scale(.97); }
+  45% { transform: scale(1.025); box-shadow: var(--shadow-pop); }
 }
-.www-disclosure summary::-webkit-details-marker { display: none; }
-.www-disclosure[open] summary { margin-bottom: var(--sp-3); }
-.www-disclosure__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
-.www-disclosure__item {
-  padding: var(--sp-3);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-.www-disclosure__item--sphinx { border-color: color-mix(in srgb, var(--gold) 40%, transparent); }
-.www-disclosure__gap { margin: 0 0 var(--sp-1); font-weight: 600; display: flex; align-items: center; gap: var(--sp-2); }
-.www-disclosure__tag {
+
+.www-laugh {
   flex-shrink: 0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--accent-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 62px;
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
-.www-disclosure__meta { margin: 0; font-size: var(--step--1); color: var(--text-dim); }
-.www-disclosure__meta span { color: var(--text); opacity: .55; }
+.www-laugh:not(.www-laugh--own):active { transform: scale(.94); }
+.www-laugh--mine { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 18%, var(--surface)); }
+.www-laugh--own { background: transparent; border-color: transparent; cursor: default; }
+.www-laugh__count { font-family: var(--font-mono); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+
+/* the sphinx guesses the authors */
+.www-guess__hint { margin: 0; font-size: var(--step--1); }
+.www-choice--guess { flex-wrap: wrap; cursor: default; }
+.www-choice--guess .www-choice__text { min-width: 0; }
+/* this dock has no button: without a denser fade its label would sit on the list behind it */
+www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82%, transparent); }
+.www-guess__select { flex-basis: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; }
+
+/* awards of the whole match */
+.www-award { display: flex; gap: var(--sp-3); }
+.www-award__icon { flex-shrink: 0; font-size: var(--step-3); line-height: 1.2; }
+.www-award__body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
+.www-award__title { font-size: var(--step--1); color: var(--text-dim); }
+.www-award__names { margin: 0; font-weight: 700; font-size: var(--step-1); }
+.www-award__winner .www-prompt { font-size: var(--step-0); margin-bottom: var(--sp-1); }
+.www-award__value { margin: 0; font-size: var(--step--1); color: var(--text-dim); }
 
 /* ============================================================
    Misc

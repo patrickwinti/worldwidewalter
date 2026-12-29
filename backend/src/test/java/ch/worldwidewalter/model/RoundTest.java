@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static ch.worldwidewalter.TestHelper.*;
@@ -223,6 +224,90 @@ class RoundTest {
         assertFalse(round.isOwnUniqueProposition("alice", "unknown"));
     }
     
+    @Test
+    void theSphinxAnswerIsFoundAlsoIfSharedOrMissing() {
+        var round = getRound();
+        round.setSphinx(new Player("sphinx", null, "Sphinx"));
+        var other = createProposition("alice", "Wasser");
+        round.addProposition(other);
+        assertTrue(round.getSphinxAnswer().isEmpty());
+        assertEquals(0, round.getAuthorPoints(other));
+
+        var shared = createDoubleSubmissionProposition("bob", "sphinx", "Feuer");
+        round.addProposition(shared);
+        round.addSelection("alice", shared.getId());
+
+        assertEquals(shared, round.getSphinxAnswer().orElseThrow());
+        assertFalse(round.isSphinxAnswer(other));
+        assertEquals(List.of("alice"), round.getSelectorsOf(shared));
+        assertEquals(List.of(), round.getSelectorsOf(other));
+        assertEquals(1, round.getSelectorPoints(shared));
+        assertEquals(0, round.getSelectorPoints(other));
+    }
+
+    @Test
+    void authorPointsLeaveOutThePointForFindingTheSphinx() {
+        var round = getRound();
+        round.setSphinx(new Player("sphinx", null, "Sphinx"));
+        var sphinxAnswer = createProposition("sphinx", "Feuer");
+        var bluff = createProposition("alice", "Wasser");
+        round.addProposition(sphinxAnswer);
+        round.addProposition(bluff);
+        round.addSelection("alice", sphinxAnswer.getId());
+        round.addSelection("bob", bluff.getId());
+        round.addPoints(Map.of("alice", 1));
+        round.addPoints(Map.of("alice", 1, "sphinx", 1));
+
+        assertEquals(1, round.getAuthorPoints(bluff));
+        assertEquals(1, round.getAuthorPoints(sphinxAnswer));
+
+        var shared = createDoubleSubmissionProposition("bob", "carol", "Luft");
+        assertEquals(0, round.getAuthorPoints(shared));
+    }
+
+    @Test
+    void theLaughRevisionGrowsWithChangesOnly() {
+        var round = getRound();
+        var proposition = createProposition("alice", "Wasser");
+        round.addProposition(proposition);
+
+        assertFalse(round.setLaugh("bob", proposition, false));
+        assertTrue(round.setLaugh("bob", proposition, true));
+        assertFalse(round.setLaugh("bob", proposition, true));
+        assertEquals(1, round.getLaughRevision());
+        assertTrue(round.setLaugh("bob", proposition, false));
+        assertEquals(2, round.getLaughRevision());
+    }
+
+    @Test
+    void isFinishedAtLooksAtTheGivenMoment() {
+        var round = getRound();
+        assertFalse(round.isFinishedAt(getFixedClockInstant()));
+
+        round.setSphinx(createPlayer());
+        round.closePropositionPhase();
+        round.closeSelectionPhase();
+
+        assertTrue(round.isFinishedAt(getFixedClockInstant()));
+        assertFalse(round.isFinishedAt(getFixedClockInstant().minusMillis(1)));
+    }
+
+    @Test
+    void findPropositionAndParticipants() {
+        var round = getRound();
+        round.setSphinx(new Player("sphinx", null, "Sphinx"));
+        var proposition = createProposition("alice", "Wasser");
+        round.addProposition(proposition);
+        round.addSelection("bob", proposition.getId());
+        round.setAuthorGuesses(Map.of(proposition.getId(), "alice"));
+
+        assertEquals(proposition, round.findProposition(proposition.getId()).orElseThrow());
+        assertTrue(round.findProposition("unknown").isEmpty());
+        assertEquals(Map.of(proposition.getId(), "alice"), round.getAuthorGuesses());
+        assertTrue(List.of("sphinx", "alice", "bob").stream().allMatch(round::hasParticipant));
+        assertFalse(round.hasParticipant("carol"));
+    }
+
     private static Round getRound() {
         return new Round(ID, PROMPT, PROPOSITION_DURATION, PROPOSITION_ENTER_LIMIT, SUBMISSION_DURATION,
                 CONTINUE_WAIT_DURATION);

@@ -94,4 +94,33 @@ describe('RoundComponent', () => {
 
     expect(gameService.submitPropositionSelection).toHaveBeenCalledOnceWith('r1', 'p1');
   });
+
+  describe('guesses of the Sphinx', () => {
+    const guess = (playerId: string) => [{propositionId: 'p1', playerId}];
+
+    it('are saved one after the other, skipping those already outdated', async () => {
+      const first = new Subject<void>();
+      gameService.guessAuthors.and.returnValues(first, of(undefined));
+
+      const saving = component.saveGuesses(guess('anna'));
+      component.saveGuesses(guess('ben'));
+      component.saveGuesses(guess('cleo'));
+      expect(gameService.guessAuthors).toHaveBeenCalledOnceWith('r1', guess('anna'));
+      first.next();
+      await saving;
+
+      expect(gameService.guessAuthors.calls.allArgs()).toEqual([['r1', guess('anna')], ['r1', guess('cleo')]]);
+    });
+
+    it('may fail without bothering the Sphinx or blocking the next ones', async () => {
+      gameService.guessAuthors.and.returnValues(throwError(() => new HttpErrorResponse({status: 409})), of(undefined));
+
+      await component.saveGuesses(guess('anna'));
+      await component.saveGuesses(guess('ben'));
+
+      expect(gameService.guessAuthors).toHaveBeenCalledTimes(2);
+      expect(notify).not.toHaveBeenCalled();
+      expect(stateService.setState).not.toHaveBeenCalled();
+    });
+  });
 });

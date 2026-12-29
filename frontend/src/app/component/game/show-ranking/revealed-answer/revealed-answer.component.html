@@ -1,0 +1,25 @@
+<div class="www-answer">
+  <div class="www-answer__body">
+    <p *ngIf="showAnswer" class="www-answer__text">{{ selection.gaps.join(', ') }}</p>
+    <p class="www-answer__meta">
+      <span>{{ 'results.by' | t }}</span> {{ selection.authors.join(', ') || '—' }}
+      <strong *ngIf="selection.authorPoints > 0" class="www-answer__points">+{{ selection.authorPoints }}</strong>
+    </p>
+    <p class="www-answer__meta">
+      <span>{{ 'results.pickedBy' | t }}</span> {{ selection.selectors.join(', ') || ('results.nobody' | t) }}
+      <strong *ngIf="selection.selectors.length > 0 && selection.selectorPoints > 0" class="www-answer__points">{{
+        (selection.selectors.length === 1 ? 'results.selectorPointsOne' : 'results.selectorPointsMany') | t: {points: selection.selectorPoints} }}</strong>
+    </p>
+    <p *ngIf="selection.sphinxGuess as guess" class="www-answer__meta">
+      <span>{{ 'results.sphinxGuessed' | t }}</span> {{ guess.playerName }}
+      <strong [class.www-answer__right]="guess.correct" [class.www-answer__wrong]="!guess.correct"
+              role="img" [attr.aria-label]="(guess.correct ? 'results.guessRight' : 'results.guessWrong') | t">{{ guess.correct ? '✓' : '✗' }}</strong>
+    </p>
+  </div>
+
+  <button *ngIf="!selection.own" type="button" class="www-laugh" [class.www-laugh--mine]="laughedByMe"
+          [attr.aria-pressed]="laughedByMe" [attr.aria-label]="'results.laugh' | t: {count: laughs}"
+          (click)="laughToggled.emit()"><span aria-hidden="true">😂</span><span class="www-laugh__count">{{ laughs }}</span></button>
+  <span *ngIf="selection.own" class="www-laugh www-laugh--own" role="img"
+        [attr.aria-label]="'results.laughsOwn' | t: {count: laughs}"><span aria-hidden="true">😂</span><span class="www-laugh__count">{{ laughs }}</span></span>
+</div>

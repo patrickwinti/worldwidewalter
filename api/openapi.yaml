@@ -63,6 +63,10 @@ paths:
     $ref: './paths/rounds.roundId.propositions.yaml'
   /api/rounds/{roundId}/propositions/{propositionId}:
     $ref: './paths/rounds.roundId.propositions.propositionId.yaml'
+  /api/rounds/{roundId}/propositions/{propositionId}/laugh:
+    $ref: './paths/rounds.roundId.propositions.propositionId.laugh.yaml'
+  /api/rounds/{roundId}/author-guesses:
+    $ref: './paths/rounds.roundId.author-guesses.yaml'
   /api/rounds/{roundId}/results:
     $ref: './paths/rounds.roundId.results.yaml'
   /api/version:

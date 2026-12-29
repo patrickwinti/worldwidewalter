@@ -48,6 +48,21 @@ public abstract class RoundError extends RuntimeException {
     }
 
     /**
+     * The sphinx's guesses do not fit the round, e.g. they name a player who wrote nothing.
+     */
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public static class InvalidGuessException extends RoundError {
+        /**
+         * Constructor for exception with message
+         *
+         * @param reason why the guesses were rejected
+         */
+        public InvalidGuessException(@NotNull String reason) {
+            super(String.format("Invalid guess: %s", reason));
+        }
+    }
+
+    /**
      * The submission contradicts the state of the round and waiting will not change that: the
      * phase it belongs to is over, or the player already submitted something different.
      * <p>

@@ -469,4 +469,43 @@ class GameTest {
             game.getPoints().forEach((id, value) -> game.addPoints(Map.of(id + "x", 1)));
         });
     }
+
+    @Test
+    void onlyFormerPlayersOfARoundAreRemembered() {
+        var game = createGame();
+        var played = registerPlayer(game);
+        var idle = registerPlayer(game);
+        var round = createRound();
+        round.addProposition(createProposition(played.getId(), "a"));
+        game.addRound(round);
+
+        game.removePlayer(played.getId());
+        game.removePlayer(idle.getId());
+
+        assertEquals(played.getName(), game.getPlayerNameFromId(played.getId()));
+        assertNull(game.getPlayerNameFromId(idle.getId()));
+        assertEquals(0, game.getAllPlayers().count());
+        game.restart();
+        assertNull(game.getPlayerNameFromId(played.getId()));
+    }
+
+    @Test
+    void finishedRoundsLeaveOutARunningOneEvenAfterTheGameEnded() {
+        enableFixedClocked();
+        var game = createGame();
+        var finished = createRound();
+        finished.setSphinx(registerPlayer(game));
+        finished.closePropositionPhase();
+        finished.closeSelectionPhase();
+        var running = createRound();
+        running.setSphinx(registerPlayer(game));
+        game.addRound(finished);
+        game.addRound(running);
+        assertEquals(List.of(finished), game.getFinishedRounds());
+
+        game.markEnded();
+        offsetFixedClockBy(Duration.ofHours(1));
+
+        assertEquals(List.of(finished), game.getFinishedRounds());
+    }
 }

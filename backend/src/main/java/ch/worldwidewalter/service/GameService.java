@@ -126,6 +126,18 @@ public interface GameService {
     void enterRound(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException;
 
     /**
+     * Same as {@link #enterRound}, but for a player who comes back, e.g. after a reload, instead of
+     * continuing on purpose: if they took part in the current round and it is finished, they stay in
+     * it. Entering the next round then would cost them the results they were looking at.
+     *
+     * @param gameId   game identifier
+     * @param playerId player identifier
+     * @throws GameError.NotFoundException   if game is not found
+     * @throws PlayerError.NotFoundException if player is not found
+     */
+    void resumeRound(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException;
+
+    /**
      * Marks a player as disconnected. The player remains in the game and can rejoin.
      *
      * @param gameId   game identifier

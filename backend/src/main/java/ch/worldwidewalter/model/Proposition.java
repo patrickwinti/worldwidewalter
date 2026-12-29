@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.IntStream;
 
@@ -23,6 +25,8 @@ public class Proposition {
     private final List<String> gaps;
     /** Copy-on-write, because it is read without the lock that guards changes; see Round. */
     private final List<String> playerIds = new CopyOnWriteArrayList<>();
+    /** Ids of the players who laughed about this answer once the round was over. */
+    private final Set<String> laughs = ConcurrentHashMap.newKeySet();
 
     /**
      * Adds player that submitted the given proposition.

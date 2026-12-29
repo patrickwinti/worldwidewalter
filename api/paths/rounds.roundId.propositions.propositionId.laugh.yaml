@@ -1,0 +1,50 @@
+put:
+  tags: [round-controller]
+  operationId: addLaugh
+  summary: Player laughs about a proposition of a finished round
+  description: >-
+    Repeating it changes nothing. Possible as long as the round is kept, also after the others
+    have moved on to the next one. Laughs score no points.
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PropositionIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Laughs.yaml'
+    '403':
+      description: >-
+        Player is an author of the proposition, or the X-PLAYER-TOKEN header does not belong to a
+        player of this round's game
+    '404':
+      description: Either round, proposition or player has not been found
+    '425':
+      description: The round is still running, so laughs could give an answer away
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'
+delete:
+  tags: [round-controller]
+  operationId: removeLaugh
+  summary: Player takes their laugh about a proposition back
+  description: Changes nothing if the player has not laughed about it.
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PropositionIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  responses:
+    '200':
+      $ref: '../components/responses/Laughs.yaml'
+    '403':
+      description: >-
+        Player is an author of the proposition, or the X-PLAYER-TOKEN header does not belong to a
+        player of this round's game
+    '404':
+      description: Either round, proposition or player has not been found
+    '425':
+      description: The round is still running
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

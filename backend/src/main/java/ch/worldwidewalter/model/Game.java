@@ -60,6 +60,8 @@ public class Game {
     private final List<Round> rounds = new CopyOnWriteArrayList<>();
     private final Map<String, Player> activePlayers = new ConcurrentHashMap<>();
     private final List<Player> players = new CopyOnWriteArrayList<>();
+    // Names of players who left after taking part in a round, which still shows what they did.
+    private final Map<String, String> namesOfFormerPlayers = new ConcurrentHashMap<>();
     private boolean roundReachedMinimumPlayers = false;
     // Number of players who took part in the previous round; the next round waits for this many
     // to re-enter (click "Continue") before it starts. Zero for the very first round.
@@ -72,6 +74,9 @@ public class Game {
     private boolean started = false;
     @Getter
     private boolean ended = false;
+    // When the host ended the game; null while it was never ended.
+    @Nullable
+    private Instant endedAt;
     @Setter
     private Map<Player, Integer> sphinxCandidates = new HashMap<>();
     private final List<Prompt> prompts;
@@ -103,6 +108,17 @@ public class Game {
         return rounds.stream();
     }
     
+    /**
+     * The rounds of the current match that were played to the end. A round that was still running
+     * when the host ended the game never counts, not even once its time is up.
+     *
+     * @return the finished rounds, oldest first
+     */
+    public List<Round> getFinishedRounds() {
+        Instant moment = ended && endedAt != null ? endedAt : InstantWrapper.getNow();
+        return rounds.stream().filter(round -> round.isFinishedAt(moment)).toList();
+    }
+
     /**
      * Gets current round
      *
@@ -372,6 +388,7 @@ public class Game {
      */
     public void markEnded() {
         this.ended = true;
+        this.endedAt = InstantWrapper.getNow();
     }
 
     /**
@@ -383,6 +400,7 @@ public class Game {
     public void restart() {
         promptsUsedInEarlierMatches += rounds.size();
         rounds.clear();
+        namesOfFormerPlayers.clear();
         points.replaceAll((playerId, value) -> 0);
         activePlayers.clear();
         sphinxCandidates.clear();
@@ -514,7 +532,7 @@ public class Game {
     }
     
     /**
-     * Fetches the name of a player
+     * Fetches the name of a player, also of one who left after taking part in a round of this match
      *
      * @param id player id
      * @return name for given player id or null if not found
@@ -524,7 +542,7 @@ public class Game {
         return getAllPlayers()
                 .filter(player -> player.getId().equals(id))
                 .map(Player::getName)
-                .findFirst().orElse(null);
+                .findFirst().orElseGet(() -> namesOfFormerPlayers.get(id));
     }
     
     /**
@@ -555,6 +573,11 @@ public class Game {
      * @param playerId player identifier
      */
     public void removePlayer(@NotNull String playerId) {
+        // Only for players some round knows, so that joining and leaving over and over stores nothing.
+        if (rounds.stream().anyMatch(round -> round.hasParticipant(playerId))) {
+            Optional.ofNullable(getPlayerNameFromId(playerId))
+                    .ifPresent(name -> namesOfFormerPlayers.put(playerId, name));
+        }
         players.removeIf(player -> player.getId().equals(playerId));
         activePlayers.remove(playerId);
         points.remove(playerId);

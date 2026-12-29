@@ -1,0 +1,26 @@
+title: LaughsDto
+description: >-
+  The laughs of a finished round, as one count per proposition; who laughed is not told. Also
+  pushed on the /topic/games/{gameId}/laughs WebSocket topic whenever one is given or taken back.
+type: object
+required:
+  - roundId
+  - revision
+  - counts
+properties:
+  roundId:
+    type: string
+    description: >-
+      The round the laughs belong to. Players may still be looking at the results of an earlier
+      round than others.
+  revision:
+    type: integer
+    format: int32
+    description: >-
+      Grows with every change in the round. Of two payloads the one with the higher revision is
+      the newer, in whatever order they arrive.
+  counts:
+    type: array
+    description: One entry per proposition of the round.
+    items:
+      $ref: './LaughCountDto.yaml'

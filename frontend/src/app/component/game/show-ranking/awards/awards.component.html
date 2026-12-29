@@ -1,0 +1,15 @@
+<section *ngIf="awards?.length" class="www-field-group">
+  <p class="www-label">{{ 'awards.heading' | t }}</p>
+  <article *ngFor="let award of awards" class="www-card www-award">
+    <span class="www-award__icon" aria-hidden="true">{{ presentation[award.type].icon }}</span>
+    <div class="www-award__body">
+      <h3 class="www-award__title">{{ presentation[award.type].title | t }}</h3>
+      <div *ngFor="let winner of award.winners" class="www-award__winner">
+        <p class="www-award__names">{{ winner.playerNames.join(', ') }}</p>
+        <www-prompt-display *ngIf="winner.prompt && winner.gaps" [prompt]="winner.prompt"
+                            [proposition]="winner.gaps"></www-prompt-display>
+      </div>
+      <p class="www-award__value">{{ presentation[award.type].value | t: {value: award.value} }}</p>
+    </div>
+  </article>
+</section>

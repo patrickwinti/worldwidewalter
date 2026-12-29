@@ -1,0 +1,39 @@
+<div class="www-reveal" [class.www-reveal--climax]="sphinxRevealed" [attr.aria-live]="finished ? null : 'polite'">
+  <p class="www-kicker">{{ (!sphinxRevealed ? 'results.sphinxPending' : sphinxAnswer ? 'results.sphinxAnswer' : 'results.noSphinxAnswer') | t }}</p>
+  <www-prompt-display [prompt]="prompt"
+                      [proposition]="sphinxRevealed && sphinxAnswer ? sphinxAnswer.gaps : []">
+  </www-prompt-display>
+  <www-revealed-answer *ngIf="sphinxRevealed && sphinxAnswer as answer"
+                       [selection]="answer"
+                       [showAnswer]="false"
+                       [laughs]="laughCount(answer)"
+                       [laughedByMe]="isLaughing(answer)"
+                       (laughToggled)="toggleLaugh(answer)">
+  </www-revealed-answer>
+  <ng-container *ngIf="sphinxRevealed">
+    <p *ngIf="guesses as guess" class="www-reveal__guesses">{{ 'results.guessSummary' | t: guess }}</p>
+  </ng-container>
+</div>
+
+<ng-container *ngIf="finished">
+  <ng-content select="[afterReveal]"></ng-content>
+</ng-container>
+
+<div class="www-answers" [attr.aria-live]="finished ? null : 'polite'">
+  <p *ngIf="finished && revealedAnswers.length > 0" class="www-label">{{ 'results.otherSuggestions' | t }}</p>
+  <www-revealed-answer *ngFor="let answer of revealedAnswers; trackBy: trackById"
+                       class="www-card www-answers__item"
+                       [selection]="answer"
+                       [laughs]="laughCount(answer)"
+                       [laughedByMe]="isLaughing(answer)"
+                       (laughToggled)="toggleLaugh(answer)">
+  </www-revealed-answer>
+</div>
+
+<ng-container *ngIf="finished">
+  <ng-content></ng-content>
+</ng-container>
+
+<div *ngIf="!sphinxRevealed" class="www-dock">
+  <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="skip()">{{ 'results.skip' | t }}</button>
+</div>

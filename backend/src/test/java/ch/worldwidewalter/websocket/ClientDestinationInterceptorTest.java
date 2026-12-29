@@ -36,7 +36,7 @@ class ClientDestinationInterceptorTest {
 
     @ParameterizedTest
     @NullSource
-    @ValueSource(strings = {"", "/", "/topic/games/ABCD/lobby", "/topic/games/ABCD/round", "/user/s1/topic/x",
+    @ValueSource(strings = {"", "/", "/topic/games/ABCD/lobby", "/topic/games/ABCD/round", "/topic/games/ABCD/laughs", "/user/s1/topic/x",
             "/app", "/application/x", "/APP/presence/register", " /app/presence/register",
             "topic/app/x", "/topic/app/x"})
     void dropsMessagesToAnyOtherOrNoDestination(String destination) {
@@ -44,7 +44,7 @@ class ClientDestinationInterceptorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/topic/games/ABCD/lobby", "/topic/games/ABCD/round"})
+    @ValueSource(strings = {"/topic/games/ABCD/lobby", "/topic/games/ABCD/round", "/topic/games/ABCD/laughs"})
     void passesSubscriptionsToTheTopicsOfOneGame(String destination) {
         var message = frame(SimpMessageType.SUBSCRIBE, destination);
 
@@ -54,7 +54,7 @@ class ClientDestinationInterceptorTest {
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "/", "/**", "/topic/**", "/topic/games/**", "/topic/games/*/lobby",
-            "/topic/games/*/round", "/topic/games/????/lobby", "/topic/games/ABC?/lobby", "/topic/games/A*/round",
+            "/topic/games/*/round", "/topic/games/*/laughs", "/topic/games/????/lobby", "/topic/games/ABC?/lobby", "/topic/games/A*/round",
             "/topic/games/{gameId}/lobby", "/topic/games/{id:.*}/round", "/topic/games/ABCD/*",
             "/topic/games/ABCD/**", "/topic/games/ABCD/{x}", "/topic/games/ABCD/lobb?", "/*/games/ABCD/lobby",
             "/topic/games//lobby", "/topic/games/ABCD/EFGH/lobby", "/topic/games/ABCD/lobby/", "/topic/games/ABCD",

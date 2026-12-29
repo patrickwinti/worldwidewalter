@@ -228,6 +228,15 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
+    public void resumeRound(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException {
+        Game game = entityService.getGame(gameId);
+        boolean lookingAtResults = !game.isEnded() && game.needsNewRound() && game.canContinueCurrentRound(playerId);
+        if (!lookingAtResults) {
+            enterRound(gameId, playerId);
+        }
+    }
+
+    @Override
     public Round getRoundForPlayer(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException {
         Game game = startRoundIfWaitElapsed(gameId);
         checkPlayerInGame(game, playerId);

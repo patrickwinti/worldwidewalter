@@ -6,6 +6,7 @@ required:
   - gaps
   - numberOfAuthors
   - readOnly
+  - own
 properties:
   id:
     type: string
@@ -23,3 +24,6 @@ properties:
     description: >-
       True when this player may not select this proposition - the sphinx selects nothing, and
       nobody may select a proposition only they themselves wrote.
+  own:
+    type: boolean
+    description: Whether the requesting player wrote this proposition, alone or with others.

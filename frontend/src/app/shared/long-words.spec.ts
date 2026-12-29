@@ -11,8 +11,13 @@ describe('long words on a phone', () => {
       <span class="www-choice__text">${WORD}</span></button>`,
     'own choice': `<button class="www-choice www-choice--own"><span class="www-choice__mark"></span>
       <span class="www-choice__text">${WORD}</span><span class="www-choice__own-tag">Your suggestion</span></button>`,
-    'disclosure': `<div class="www-disclosure__item"><p class="www-disclosure__gap">${WORD}
-      <span class="www-disclosure__tag">Sphinx</span></p><p class="www-disclosure__meta">${WORD}</p></div>`,
+    'revealed answer': `<div class="www-card"><div class="www-answer"><div class="www-answer__body">
+      <p class="www-answer__text">${WORD}</p><p class="www-answer__meta">${WORD}</p></div>
+      <button class="www-laugh"><span>😂</span><span class="www-laugh__count">12</span></button></div></div>`,
+    'author guess': `<div class="www-choice www-choice--guess"><span class="www-choice__text">${WORD}</span>
+      <select class="www-field www-guess__select"><option>${WORD}</option></select></div>`,
+    'award': `<article class="www-card www-award"><span class="www-award__icon">😂</span><div class="www-award__body">
+      <h3 class="www-award__title">Title</h3><p class="www-award__names">${WORD}</p></div></article>`,
     'podium': `<div class="www-podium">${`<div class="www-podium__spot"><span class="www-avatar">WW</span>
       <span class="www-podium__name">${WORD}</span></div>`.repeat(3)}</div>`,
     'ranking list': `<div class="www-ranklist__row"><span class="www-ranklist__pos">4</span>

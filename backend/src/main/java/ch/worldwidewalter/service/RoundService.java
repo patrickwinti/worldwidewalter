@@ -5,6 +5,7 @@ import ch.worldwidewalter.model.Round;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Handles the Sphinx management. Based on the current state of the game
@@ -92,6 +93,40 @@ public interface RoundService {
      */
     Round getRoundClosedForSelections(@NotNull String round, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
     
+    /**
+     * The sphinx guesses who wrote which proposition while the others vote. Optional and without
+     * points, and the phase does not wait for it. Replaces the guesses made before.
+     *
+     * @param roundId  round identifier
+     * @param playerId player identifier
+     * @param guesses  id of the presumed author per proposition id
+     * @throws RoundError.NotFoundException         if round is not found
+     * @throws PlayerError.NotFoundException        if player is not active in the round
+     * @throws RoundError.IllegalOperationException if the player is not the sphinx
+     * @throws RoundError.InvalidGuessException     if a proposition or player cannot be guessed, or a
+     *                                              player is named twice
+     * @throws RoundError.IllegalStateException     if the proposition phase is still running
+     * @throws RoundError.ConflictException         if the selection phase is over
+     */
+    void guessAuthors(@NotNull String roundId, @NotNull String playerId, @NotNull Map<String, String> guesses);
+
+    /**
+     * A player laughs about a proposition of a finished round, or takes that back. Repeating it
+     * changes nothing. Also possible for a round the others have already left.
+     *
+     * @param roundId       round identifier
+     * @param playerId      player identifier
+     * @param propositionId proposition identifier
+     * @param laughing      true to laugh, false to take it back
+     * @return the round after the change
+     * @throws RoundError.NotFoundException         if round is not found
+     * @throws PlayerError.NotFoundException        if player is not part of the game
+     * @throws PropositionError.NotFoundException   if the proposition is not part of the round
+     * @throws RoundError.IllegalOperationException if the player wrote the proposition
+     * @throws RoundError.IllegalStateException     if the round is still running
+     */
+    Round setLaugh(@NotNull String roundId, @NotNull String playerId, @NotNull String propositionId, boolean laughing);
+
     /**
      * Closes the running phase of the game's current round, and broadcasts that, if nobody present
      * still owes their part. Needed when the last such player drops out or leaves, because then

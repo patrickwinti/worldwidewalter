@@ -38,8 +38,7 @@ export const de: Translations = {
   'join.nameTaken': 'Dieser Name ist im Spiel schon vergeben.',
   'join.full': 'Das Spiel ist bereits voll.',
 
-  'lobby.kicker': 'Warteraum',
-  'lobby.heading': 'Teile den Code oder den Link',
+  'lobby.heading': 'Warteraum',
   'lobby.dirtyDeck': 'Versautes Deck · nur für Erwachsene',
   'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
   'lobby.qrHint': 'Scannen und direkt mitspielen',

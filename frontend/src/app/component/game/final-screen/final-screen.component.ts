@@ -29,6 +29,8 @@ export class FinalScreenComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Whoever had scrolled down in the results must not miss who won.
+    window.scrollTo({ top: 0 });
     this.ranking$ = this.gameService.getResults(this.stateService.getGameId()).pipe(
       map(result => ({ entries: [...result.ranking].sort((a, b) => b.points - a.points), awards: result.awards })),
       catchError(() => of({ entries: null }))

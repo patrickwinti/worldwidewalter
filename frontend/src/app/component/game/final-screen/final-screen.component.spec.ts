@@ -58,6 +58,12 @@ describe('FinalScreenComponent', () => {
     expect(element().querySelector('h2')!.textContent).toBe('Ben wins!');
   });
 
+  it('starts at the top, where the winner is', () => {
+    const scrollTo = spyOn(window, 'scrollTo');
+    fixture.detectChanges();
+    expect(scrollTo.calls.mostRecent().args as unknown[]).toEqual([{ top: 0 }]);
+  });
+
   it('hands the awards of the match to their component', () => {
     const awards: AwardDto[] = [{ type: 'BEST_BLUFFER', value: 4, winners: [{ playerNames: ['Ben'] }] }];
     gameService.getResults.and.returnValue(of({ ranking: ranking({ Ben: 4 }), selections: [], awards }));

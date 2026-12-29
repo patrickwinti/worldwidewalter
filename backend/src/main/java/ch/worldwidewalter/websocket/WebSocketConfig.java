@@ -40,6 +40,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     static final String[] ALLOWED_ORIGINS = {"http://localhost:4200", "http://worldwidewalter.ch",
             "https://worldwidewalter.ch", "https://www.worldwidewalter.ch"};
 
+    /** Prefix of the destinations handled by {@code @MessageMapping} methods, the only ones clients may send to. */
+    static final String APPLICATION_PREFIX = "/app";
+
     private TaskScheduler messageBrokerTaskScheduler;
     private ObjectProvider<StompRateLimitInterceptor> rateLimitInterceptor;
 
@@ -67,7 +70,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     /**
-     * Puts the per-session frame limit in front of the inbound channel, if rate limiting is on.
+     * Puts the per-session frame limit (if rate limiting is on) and the check of the destinations
+     * clients send to in front of the inbound channel. The limit comes first, so that rejected
+     * frames count towards it too.
      *
      * @param registration the client inbound channel registration
      */
@@ -76,6 +81,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         if (rateLimitInterceptor != null) {
             rateLimitInterceptor.ifAvailable(registration::interceptors);
         }
+        registration.interceptors(new ClientDestinationInterceptor());
     }
 
     @Override
@@ -95,6 +101,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         config.enableSimpleBroker("/topic")
                 .setHeartbeatValue(new long[]{SERVER_HEARTBEAT_MS, CLIENT_HEARTBEAT_MS})
                 .setTaskScheduler(messageBrokerTaskScheduler);
-        config.setApplicationDestinationPrefixes("/app");
+        config.setApplicationDestinationPrefixes(APPLICATION_PREFIX);
     }
 }

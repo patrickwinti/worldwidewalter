@@ -8,7 +8,7 @@
 
 **Proposition:** Answer submitted to replace the WALTER placeholder.
 
-**Deck:** The collection of WALTER statements a game draws from. There is one deck per game language.
+**Deck:** The collection of WALTER statements a game draws from. Each game language has a standard deck and a dirty one (innuendo, for adults); the host picks one when creating the game.
 
 **Game language:** German or English, picked by the host when creating the game. Decides the deck and the interface language of everyone in the game.
 

@@ -33,7 +33,7 @@ class GameCapacityIntegrationTest {
     
     @Test
     void joiningWorksUpToTheMaximumAndIsRefusedBeyondIt() {
-        String gameId = gameService.createGame("Host", Language.EN).getId();
+        String gameId = gameService.createGame("Host", Language.EN, false).getId();
         // The host already holds the first seat.
         IntStream.range(1, MAXIMUM_PLAYERS).forEach(i -> gameService.enterGame(gameId, "p" + i));
         assertEquals(MAXIMUM_PLAYERS, countPlayers(gameId));
@@ -45,7 +45,7 @@ class GameCapacityIntegrationTest {
     @Test
     void absentPlayerKeepsTheSeatAndCanRejoinAFullGame() {
         enableFixedClocked();
-        String gameId = gameService.createGame("Host", Language.EN).getId();
+        String gameId = gameService.createGame("Host", Language.EN, false).getId();
         Player player = gameService.enterGame(gameId, "p1");
         IntStream.range(2, MAXIMUM_PLAYERS).forEach(i -> gameService.enterGame(gameId, "p" + i));
         
@@ -60,7 +60,7 @@ class GameCapacityIntegrationTest {
     
     @Test
     void leavingFreesASeat() {
-        String gameId = gameService.createGame("Host", Language.EN).getId();
+        String gameId = gameService.createGame("Host", Language.EN, false).getId();
         Player player = gameService.enterGame(gameId, "p1");
         IntStream.range(2, MAXIMUM_PLAYERS).forEach(i -> gameService.enterGame(gameId, "p" + i));
         
@@ -72,7 +72,7 @@ class GameCapacityIntegrationTest {
     
     @Test
     void concurrentJoinsCannotExceedTheMaximum() throws InterruptedException {
-        String gameId = gameService.createGame("Host", Language.EN).getId();
+        String gameId = gameService.createGame("Host", Language.EN, false).getId();
         int attempts = 40;
         var joins = IntStream.range(0, attempts)
                 .mapToObj(i -> (Callable<Player>) () -> gameService.enterGame(gameId, "p" + i))

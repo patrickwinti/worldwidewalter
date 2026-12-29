@@ -26,6 +26,8 @@ export const de: Translations = {
   'welcome.resumeError': 'Das Spiel ist nicht mehr verfügbar.',
   'welcome.resumeRetry': 'Die Rückkehr ins Spiel hat nicht geklappt. Bitte gleich nochmals versuchen.',
   'welcome.createError': 'Fehler beim Erstellen des Spiels.',
+  'welcome.dirtyDeck': 'Versautes Deck',
+  'welcome.dirtyDeckHint': 'Schlüpfrige Sätze, nur für Erwachsene',
   'welcome.newGame': 'Neues Spiel',
 
   'join.heading': 'Gib den Spiel-Code ein',

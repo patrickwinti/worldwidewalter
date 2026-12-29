@@ -1,5 +1,5 @@
 title: GameCreationRequestDto
-description: What is needed to create a game - the host's name and the language to play in.
+description: What is needed to create a game - the host's name, the language to play in and the deck.
 type: object
 required:
   - playerName
@@ -15,3 +15,9 @@ properties:
     pattern: '.*\S.*'
   language:
     $ref: './LanguageDto.yaml'
+  dirtyDeck:
+    type: boolean
+    default: false
+    description: >-
+      Whether the prompts come from the dirty deck (innuendo, for adults) of the language
+      instead of the standard one.

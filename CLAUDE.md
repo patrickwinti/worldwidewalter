@@ -184,7 +184,7 @@ ch.worldwidewalter/
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Prompt, Language
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
-                TextResourceReader (loads deck_en.txt / deck_de.txt)
+                TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
   dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
   mapper/       model -> DTO mapping (LobbyMapper, LanguageMapper, RoundStatusMapper, RoundMapper, ResultMapper)
@@ -368,7 +368,8 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 - The `dev` and `test` profiles raise all of these limits (and `game.maximum-open-games`) far above
   what a playtest or `GameIntegrationTest` sends; tests that need tight limits set them with
   `@SpringBootTest(properties = ...)` (see `RateLimitIntegrationTest`).
-- `prompt.deck-en.location=classpath:deck_en.txt`, `prompt.deck-de.location=classpath:deck_de.txt`
+- `prompt.deck-en.location=classpath:deck_en.txt`, `prompt.deck-de.location=classpath:deck_de.txt`,
+  `prompt.dirty-deck-en.location=classpath:deck_dirty_en.txt`, `prompt.dirty-deck-de.location=classpath:deck_dirty_de.txt`
 - `app.https-redirect.enabled=true`, `server.request.header.forwarded.strategy=framework`
 - `Game.MIN_PLAYERS_TO_CONTINUE` (3) is a constant in the model, not a property.
 
@@ -419,6 +420,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   a player's own proposition/selection twice before giving up.
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which
   defines the keys) and `i18n/de.ts`; templates use the `t` pipe, code uses `LanguageService.t()`.
+- The host may switch on the dirty deck when creating a game (`GameCreationRequestDto.dirtyDeck`, off by default); it
+  replaces the standard deck of the game's language. The lobby does not show which deck was picked.
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.

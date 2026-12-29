@@ -32,4 +32,8 @@ public class GameProperties {
     private Resource englishDeck;
     @Value("${prompt.deck-de.location}")
     private Resource germanDeck;
+    @Value("${prompt.dirty-deck-en.location}")
+    private Resource englishDirtyDeck;
+    @Value("${prompt.dirty-deck-de.location}")
+    private Resource germanDirtyDeck;
 }

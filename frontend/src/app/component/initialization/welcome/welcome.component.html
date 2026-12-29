@@ -22,6 +22,14 @@
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
            [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
     <www-language-switch labelKey="language.gameLabel"></www-language-switch>
+    <label class="www-toggle">
+      <span class="www-toggle__text">
+        <span class="www-toggle__title">{{ 'welcome.dirtyDeck' | t }}</span>
+        <span id="welcome-dirty-hint" class="www-muted">{{ 'welcome.dirtyDeckHint' | t }}</span>
+      </span>
+      <input class="www-toggle__input" type="checkbox" role="switch" name="dirtyDeck"
+             [attr.aria-label]="'welcome.dirtyDeck' | t" aria-describedby="welcome-dirty-hint" [(ngModel)]="dirtyDeck"/>
+    </label>
     <p *ngIf="createErrorKey" class="www-error-text">{{ createErrorKey | t }}</p>
   </div>
 

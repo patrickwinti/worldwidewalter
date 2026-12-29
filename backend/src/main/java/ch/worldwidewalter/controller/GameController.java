@@ -58,7 +58,8 @@ public class GameController implements GameControllerApi {
     @Override
     public ResponseEntity<GameCreatedDto> createGame(GameCreationRequestDto requestDto) {
         Game newGame = gameService.createGame(requestDto.getPlayerName().trim(),
-                LanguageMapper.toModel(requestDto.getLanguage()));
+                LanguageMapper.toModel(requestDto.getLanguage()),
+                Boolean.TRUE.equals(requestDto.getDirtyDeck()));
         Player host = newGame.getHost().orElseThrow();
         logger.log(Level.INFO, "created game {0} with host {1}", new Object[]{newGame.getId(), host.getId()});
         return ResponseEntity.ok(new GameCreatedDto(newGame.getId(), credentials(host)));

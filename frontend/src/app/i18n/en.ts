@@ -27,6 +27,8 @@ export const en = {
   'welcome.resumeError': 'The game is no longer available.',
   'welcome.resumeRetry': 'Could not get back to the game. Please try again in a moment.',
   'welcome.createError': 'Could not create the game.',
+  'welcome.dirtyDeck': 'Dirty deck',
+  'welcome.dirtyDeckHint': 'Naughty sentences, for adults only',
   'welcome.newGame': 'New game',
 
   'join.heading': 'Enter the game code',

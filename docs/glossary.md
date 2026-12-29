@@ -12,6 +12,12 @@
 
 **Game language:** German or English, picked by the host when creating the game. Decides the deck and the interface language of everyone in the game.
 
+**Host:** The player who created the game, or the one the role moved on to when they left or dropped out. Starts the game, can add a round in the last round, ends the game and starts another match.
+
+**Last round:** The final one of the rounds the host chose when creating the game. Everyone is told, and the host can extend the game by one round, which becomes the new last round.
+
+**Final screen:** What everyone sees once the game has ended: the final ranking, "Play again" for the host and leaving.
+
 **Player id:** A player's public identifier. Every client of the game sees it (lobby, host marking, sphinx of a round); it is no proof of identity.
 
 **Player token:** A player's secret, handed out only to their own client when they create, join or rejoin a game. It authenticates every request (`X-PLAYER-TOKEN`) and is never shown to the other players.

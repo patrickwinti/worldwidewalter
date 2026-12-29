@@ -1,6 +1,7 @@
 <div class="www-screen">
   <div class="www-stack-lg">
     <h2>{{ 'lobby.heading' | t }}</h2>
+    <p *ngIf="lobby?.numberOfRounds" class="www-muted">{{ 'lobby.rounds' | t: {count: lobby?.numberOfRounds ?? 0} }}</p>
     <p *ngIf="lobby?.dirtyDeck" class="www-badge">{{ 'lobby.dirtyDeck' | t }}</p>
   </div>
 

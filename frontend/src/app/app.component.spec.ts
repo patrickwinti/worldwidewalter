@@ -1,6 +1,7 @@
 import { NO_ERRORS_SCHEMA } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
+import { GameState } from './model/game-state';
 import { GameService } from './service/game.service';
 import { StateService } from './service/state.service';
 import { SessionService } from './service/session.service';
@@ -70,6 +71,18 @@ describe('AppComponent', () => {
       expect(fixture.componentInstance.joinWithId).toBeFalsy();
       expect(stateService.setGameId).not.toHaveBeenCalled();
     });
+  });
+
+  it('asks before leaving a running game, but not on the final screen', async () => {
+    const confirm = spyOn(window, 'confirm').and.returnValue(false);
+    stateService.getCurrentState.and.returnValue(GameState.ENTER_PROPOSITION);
+    await fixture.componentInstance.leaveGame();
+    expect(sessionService.leave).not.toHaveBeenCalled();
+
+    stateService.getCurrentState.and.returnValue(GameState.GAME_ENDED);
+    await fixture.componentInstance.leaveGame();
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(sessionService.leave).toHaveBeenCalledTimes(1);
   });
 
   it('marks the player absent with their token when the page is hidden for good', () => {

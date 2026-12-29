@@ -100,6 +100,17 @@ describe('RoundComponent', () => {
     expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.REQUEST_NEW_ROUND);
   });
 
+  it('leaves the end of the game to the final screen', async () => {
+    failToLoadAnswersWith(410);
+    expect(stateService.setState).not.toHaveBeenCalled();
+
+    gameService.submitProposition.and.returnValue(throwError(() => new HttpErrorResponse({status: 410})));
+    gameService.submitPropositionSelection.and.returnValue(throwError(() => new HttpErrorResponse({status: 410})));
+    await component.sendProposition(['a']);
+    await component.submitSelection('p1');
+    expect(notify).not.toHaveBeenCalled();
+  });
+
   it('sends an answer once, even if the timer expires while it is on its way', async () => {
     const response = new Subject<void>();
     gameService.submitProposition.and.returnValue(response);

@@ -47,15 +47,15 @@ describe('GameService', () => {
   it('should delegate requestNewGame to the generated GameControllerService', () => {
     gameApi.createGame.and.returnValue(of(undefined) as any);
 
-    service.requestNewGame('Host', 'de', true);
+    service.requestNewGame('Host', 'de', true, 7);
 
-    expect(gameApi.createGame.calls.mostRecent().args[0]).toEqual({ playerName: 'Host', language: 'de', dirtyDeck: true });
+    expect(gameApi.createGame.calls.mostRecent().args[0]).toEqual({ playerName: 'Host', language: 'de', dirtyDeck: true, numberOfRounds: 7 });
   });
 
   it('does not retry a throttled game creation, so the welcome page can explain it', () => {
     gameApi.createGame.and.returnValue(of(undefined) as any);
 
-    service.requestNewGame('Host', 'de', false);
+    service.requestNewGame('Host', 'de', false, 7);
 
     const options = gameApi.createGame.calls.mostRecent().args[3] as any;
     expect(options.context.get(RETRY_WHEN_THROTTLED)).toBeFalse();

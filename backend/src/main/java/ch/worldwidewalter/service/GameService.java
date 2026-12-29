@@ -4,6 +4,7 @@ import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
+import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 
 /**
@@ -16,11 +17,12 @@ public interface GameService {
      * @param hostName desired name of the host (creator)
      * @param language language the prompts of the game are in
      * @param dirtyDeck whether the prompts come from the dirty deck instead of the standard one
+     * @param numberOfRounds rounds the game lasts, or null for {@code game.default-number-of-rounds}
      * @return new game with the host registered
      * @throws GameError.TooManyOpenGamesException if the server already holds
      *                                             {@code game.maximum-open-games} games
      */
-    Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck)
+    Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck, @Nullable Integer numberOfRounds)
             throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
 
     /**
@@ -39,16 +41,42 @@ public interface GameService {
 
     /**
      * Ends the game for everybody. Only the host may end it. The final ranking stays available
-     * afterwards, but no further round can be entered.
+     * afterwards, but no further round can be entered. Does nothing if the game has already ended.
      *
      * @param gameId   game identifier
      * @param playerId player requesting the end (must be the host)
      * @return the ended game
      * @throws GameError.NotFoundException if game is not found
      * @throws GameError.NotHostException  if the player is not the host
+     * @throws GameError.NotRunningException if the game has not been started
      */
     Game endGame(@NotNull String gameId, @NotNull String playerId)
-            throws GameError.NotFoundException, GameError.NotHostException;
+            throws GameError.NotFoundException, GameError.NotHostException, GameError.NotRunningException;
+
+    /**
+     * Adds one round to a game that is in its last one, or whose last one has just been played.
+     * Only the host may do so, as often as they like: the added round is the new last one.
+     *
+     * @param gameId   game identifier
+     * @param playerId player requesting the extension (must be the host)
+     * @return the extended game
+     * @throws GameError.NotFoundException     if game is not found
+     * @throws GameError.NotHostException      if the player is not the host
+     * @throws GameError.EndedException        if the game has ended in the meantime
+     * @throws GameError.NotLastRoundException if more rounds are planned already
+     */
+    Game extendGame(@NotNull String gameId, @NotNull String playerId)
+            throws GameError.NotFoundException, GameError.NotHostException, GameError.EndedException,
+            GameError.NotLastRoundException;
+
+    /**
+     * Ends the game if its last round is over and the host has let the time to add another one
+     * pass. Leaves the game untouched otherwise.
+     *
+     * @param gameId game identifier
+     * @throws GameError.NotFoundException if game is not found
+     */
+    void endGameIfNotExtended(@NotNull String gameId) throws GameError.NotFoundException;
 
     /**
      * Puts an ended game back into the lobby for another match with the same players, with the
@@ -65,7 +93,8 @@ public interface GameService {
 
     /**
      * Reassigns the host to a random present player if the current host is no longer present
-     * (left, or disconnected beyond the grace period) and the game has not started yet.
+     * (left, or disconnected beyond the grace period), whether the game is in the lobby, running or
+     * has ended: only the host can start, extend, end and restart it.
      * Best-effort and only touches the game when a reassignment actually happens.
      *
      * @param gameId game identifier
@@ -111,17 +140,20 @@ public interface GameService {
      * @return the current round
      * @throws GameError.NotFoundException      if game is not found
      * @throws RoundError.IllegalStateException if the round has not started yet or the player is not part of it
+     * @throws GameError.EndedException         if the game has ended
      */
     Round getRoundForPlayer(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
     
     /**
      * Player requested to participate in the current round of the game. If round is currently not available a new one
-     * will be created. A player who is already part of the running round simply stays in it.
+     * will be created. A player who is already part of the running round simply stays in it, also of
+     * a finished last round that the host may still extend.
      *
      * @param gameId   game identifier
      * @param playerId player identifier
      * @throws GameError.NotFoundException   if game is not found
      * @throws PlayerError.NotFoundException if player is not found
+     * @throws GameError.EndedException      if the game has ended
      */
     void enterRound(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException;
 

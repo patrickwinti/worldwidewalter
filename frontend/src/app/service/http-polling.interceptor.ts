@@ -10,6 +10,7 @@ import {
 } from '@angular/common/http';
 import { finalize, Observable, retry, timer } from 'rxjs';
 import { StateService } from "./state.service";
+import { GameState } from "../model/game-state";
 import { Injectable } from "@angular/core";
 import { LoadingService } from "./loading.service";
 
@@ -118,6 +119,11 @@ export class HttpPollingInterceptor implements HttpInterceptor {
         this.loadingService.setWaitingForPlayers(false);
       }
       return timer(1000);
+    }
+    if (response.status === HttpStatusCode.Gone) {
+      // The game has ended. Any request of a round may be the first to learn that, if the message
+      // about it got lost.
+      this.stateService.setState(GameState.GAME_ENDED);
     }
     throw response;
   }

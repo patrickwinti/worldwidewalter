@@ -29,6 +29,13 @@
             "title" : "LanguageDto",
             "type" : "string"
           },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts; the server's default (10) if absent. The host can add more once the last round has begun.",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          },
           "playerName" : {
             "description" : "Display name of the host, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.",
             "maxLength" : 42,
@@ -48,7 +55,7 @@
             "type" : "boolean"
           },
           "ended" : {
-            "description" : "Whether the host has ended the game.",
+            "description" : "Whether the game has ended, because the host ended it or the last round is over.",
             "type" : "boolean"
           },
           "hostId" : {
@@ -63,6 +70,11 @@
           },
           "minimumPlayers" : {
             "description" : "How many players must be present before the game can start.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -263,6 +275,11 @@
             "description" : "The prompt statement, with gaps for the player to fill.",
             "type" : "string"
           },
+          "roundNumber" : {
+            "description" : "Number of this round within the game, counted from 1.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "sphinx" : {
             "$ref" : "#/components/schemas/PlayerDto"
           },
@@ -296,12 +313,30 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "extensionRemainingMs" : {
+            "description" : "Only present once the last round is over - the time left for the host to add a round before the game ends by itself, in milliseconds.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
           "gameEnded" : {
-            "description" : "Whether the host ended the game.",
+            "description" : "Whether the game has ended, because the host ended it or the last round is over. Clients show the final ranking then.",
             "type" : "boolean"
+          },
+          "gameStarted" : {
+            "description" : "Whether the game is running or has ended; false while it is in the lobby, also after a restart.",
+            "type" : "boolean"
+          },
+          "hostId" : {
+            "description" : "Id of the player who may extend, end and restart the game. Moves on when the host leaves or drops out.",
+            "type" : "string"
           },
           "missingPlayers" : {
             "description" : "How many more players have to be present before the next round can start; 0 if there are enough. Those who are left can still finish the running round.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts, including those the host has added.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -309,6 +344,11 @@
             "description" : "Phase the round is currently in, from a waiting player's point of view.",
             "enum" : [ "WAITING_FOR_PLAYERS", "PROPOSITIONS", "SELECTIONS", "FINISHED" ],
             "type" : "string"
+          },
+          "roundNumber" : {
+            "description" : "Number of the current round, counted from 1; 0 before the first one.",
+            "format" : "int32",
+            "type" : "integer"
           },
           "waitingFor" : {
             "default" : null,
@@ -404,7 +444,7 @@
             "description" : "Game created"
           },
           "400" : {
-            "description" : "Host name missing, blank or longer than 42 characters, or missing or unsupported language"
+            "description" : "Host name missing, blank or longer than 42 characters, missing or unsupported language, or number of rounds out of range"
           },
           "409" : {
             "description" : "Game exists with that ID"
@@ -471,13 +511,16 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "Game ended"
+            "description" : "Game ended, or had ended already"
           },
           "403" : {
             "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "409" : {
+            "description" : "Game has not been started"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
@@ -498,6 +541,69 @@
           }
         },
         "summary" : "Host ends the game; the final ranking stays available",
+        "tags" : [ "game-controller" ]
+      }
+    },
+    "/api/games/{gameId}/extend" : {
+      "post" : {
+        "description" : "Allowed from the start of the last round until the game ends, so also while its results are shown. The added round becomes the last one, during which the game can be extended again.",
+        "operationId" : "extendGame",
+        "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "gameId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "One round added"
+          },
+          "403" : {
+            "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
+          },
+          "404" : {
+            "description" : "Game has not been found"
+          },
+          "409" : {
+            "description" : "Game is not running, or not in its last round (e.g. it has just been extended)"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Host adds one more round to a game that is in its last round",
         "tags" : [ "game-controller" ]
       }
     },
@@ -979,6 +1085,9 @@
           "404" : {
             "description" : "Game has not been found"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "The round has not started yet, or the player is not part of it"
           },
@@ -1028,7 +1137,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload)"
+            "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload), also of a finished last round that the host may still extend"
           },
           "403" : {
             "description" : "Player cannot enter this round because it's either already running, or the X-PLAYER-TOKEN header does not belong to a player of this game"
@@ -1040,7 +1149,10 @@
             "description" : "Game is at capacity"
           },
           "410" : {
-            "description" : "Game has been ended by the host"
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "425" : {
+            "description" : "Game has not started yet, or its last round is over and the host has not decided yet whether to add another one"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
@@ -1217,6 +1329,9 @@
           "409" : {
             "description" : "The round is over, so there is nothing left to select"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "Not all players have sent their proposition"
           },
@@ -1290,6 +1405,9 @@
           "409" : {
             "description" : "Player has already submitted a different proposition, or the proposition phase is over"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "Round has no sphinx yet"
           },
@@ -1362,6 +1480,9 @@
           "409" : {
             "description" : "Player has already selected a different proposition, or the selection phase is over"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "Proposition phase is still running"
           },
@@ -1430,6 +1551,9 @@
           },
           "405" : {
             "description" : "Not all selections have been submitted yet"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",

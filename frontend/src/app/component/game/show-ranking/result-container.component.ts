@@ -1,12 +1,11 @@
-import { ChangeDetectionStrategy, Component, Input, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { StateService } from "../../../service/state.service";
-import { RankingDto, ResultDto, RoundDto } from "@api";
-import { catchError, distinctUntilChanged, EMPTY, exhaustMap, map, Observable, timer } from "rxjs";
+import { RankingDto, ResultDto, RoundDto, RoundStatusDto } from "@api";
+import { Observable, Subscription } from "rxjs";
 import { GameService } from "../../../service/game.service";
+import { GameStatusService } from "../../../service/game-status.service";
 import { GameState } from "../../../model/game-state";
 import { SessionService } from "../../../service/session.service";
-
-const MISSING_PLAYERS_POLL_MS = 2000;
 
 @Component({
   selector: 'www-result-container',
@@ -14,27 +13,52 @@ const MISSING_PLAYERS_POLL_MS = 2000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class ResultContainerComponent implements OnInit {
+export class ResultContainerComponent implements OnInit, OnDestroy {
   @Input() round: RoundDto;
   result$: Observable<ResultDto>;
+  /** How many players the next round still lacks; continuing is pointless until they are there. */
+  missingPlayers = 0;
+  isHost = false;
   /**
-   * How many players the next round still lacks; continuing is pointless until they are there.
-   * Polled while the results are shown rather than pushed, so it also recovers from a lost socket.
+   * Until when the host can still add a round, on this device's clock; set only once the last round
+   * is over. Kept as first reported, so the countdown does not jump with every update.
    */
-  missingPlayers$: Observable<number>;
+  extensionDeadline?: number;
+
+  private subscription = new Subscription();
 
   constructor(private stateService: StateService,
               private gameService: GameService,
-              private sessionService: SessionService) {
+              private gameStatusService: GameStatusService,
+              private sessionService: SessionService,
+              private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
     this.result$ = this.gameService.getResultsForRound(this.round.id);
-    this.missingPlayers$ = timer(0, MISSING_PLAYERS_POLL_MS).pipe(
-      exhaustMap(() => this.gameService.getRoundStatus(this.gameId).pipe(catchError(() => EMPTY))),
-      map(status => status.missingPlayers ?? 0),
-      distinctUntilChanged()
-    );
+    this.subscription.add(this.gameStatusService.getStatusObservable().subscribe(status => this.onStatus(status)));
+    this.subscription.add(this.gameStatusService.keepFresh().subscribe());
+  }
+
+  ngOnDestroy(): void {
+    this.subscription.unsubscribe();
+  }
+
+  private onStatus(status: RoundStatusDto | null): void {
+    this.missingPlayers = status?.missingPlayers ?? 0;
+    this.isHost = this.gameStatusService.isHost(status);
+    this.extensionDeadline = status?.extensionRemainingMs == null ? undefined
+      : this.extensionDeadline ?? Date.now() + status.extensionRemainingMs;
+    this.cd.markForCheck();
+  }
+
+  extendGame(): void {
+    this.gameStatusService.extendGame();
+  }
+
+  /** The regular end after the last round, so unlike cutting a game short it needs no confirmation. */
+  showFinalRanking(): void {
+    this.gameStatusService.endGame();
   }
 
   continue() {

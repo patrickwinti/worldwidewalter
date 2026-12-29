@@ -88,10 +88,11 @@ export class AppComponent implements OnInit {
   }
 
   /**
-   * Leaves the running game after the player confirmed it, since it removes their points.
+   * Leaves the game. While it is running only after the player confirmed it, since it removes their
+   * points; the final ranking keeps them.
    */
   async leaveGame(): Promise<void> {
-    if (window.confirm(this.languageService.t('app.confirmLeave'))) {
+    if (this.stateService.getCurrentState() === GameState.GAME_ENDED || window.confirm(this.languageService.t('app.confirmLeave'))) {
       await this.sessionService.leave();
     }
   }

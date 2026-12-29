@@ -1,10 +1,11 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { GameState } from "../../model/game-state";
 import { StateService } from "../../service/state.service";
-import { catchError, Observable, switchMap, tap, throwError } from "rxjs";
+import { catchError, Observable, Subscription, switchMap, tap, throwError } from "rxjs";
 import { RoundDto } from "@api";
 import { Timed } from "../../model/timed";
 import { GameService } from "../../service/game.service";
+import { GameStatusService } from "../../service/game-status.service";
 import { TurnSignalService } from "../../service/turn-signal.service";
 import { HttpErrorResponse } from "@angular/common/http";
 
@@ -21,24 +22,33 @@ const STATE_FOR_NEXT_STEP: Record<RoundDto.NextStepEnum, GameState> = {
   changeDetection: ChangeDetectionStrategy.Eager,
   standalone: false,
 })
-export class GameContainerComponent implements OnInit {
+export class GameContainerComponent implements OnInit, OnDestroy {
   gameState: GameState;
   GameState = GameState;
   round$: Observable<Timed<RoundDto>>;
   httpErr: HttpErrorResponse | null = null;
 
+  private stateSubscription = new Subscription();
+
   constructor(private stateService: StateService,
               private gameService: GameService,
+              private gameStatusService: GameStatusService,
               private turnSignalService: TurnSignalService) {
   }
 
   ngOnInit(): void {
     this.subscribeToGameState();
     this.getRoundObservable();
+    this.gameStatusService.follow();
+  }
+
+  ngOnDestroy(): void {
+    this.stateSubscription.unsubscribe();
+    this.gameStatusService.stop();
   }
 
   private subscribeToGameState() {
-    this.stateService.getStateObservable()
+    this.stateSubscription = this.stateService.getStateObservable()
       .subscribe(next => {
         if(next == GameState.REQUEST_NEW_ROUND) {
           this.getRound();
@@ -48,6 +58,7 @@ export class GameContainerComponent implements OnInit {
   }
 
   private getRoundObservable(): void {
+    this.httpErr = null;
     this.round$ = this.gameService.enterRound(this.stateService.getGameId()).pipe(
       switchMap(() => {
         return this.gameService.getRound(this.stateService.getGameId()).pipe(

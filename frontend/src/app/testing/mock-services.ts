@@ -1,5 +1,6 @@
 import { HttpClient } from "@angular/common/http";
 import { GameService } from "../service/game.service";
+import { GameStatusService } from "../service/game-status.service";
 import { StateService } from "../service/state.service";
 import { AppConfigService } from "../service/app-config.service";
 import { LoadingService } from "../service/loading.service";
@@ -32,8 +33,29 @@ export function getGameServiceMock(): jasmine.SpyObj<GameService> {
       'enterRound',
       'getRound',
       'getRoundStatus',
+      'getResults',
+      'extendGame',
+      'endGame',
+      'restartGame',
       'markAbsentAfterDestruction',
       'getVersion'
+    ]
+  )
+}
+
+export function getGameStatusServiceMock(): jasmine.SpyObj<GameStatusService> {
+  return jasmine.createSpyObj(
+    'GameStatusService',
+    [
+      'follow',
+      'stop',
+      'getStatusObservable',
+      'refresh',
+      'keepFresh',
+      'isHost',
+      'extendGame',
+      'endGame',
+      'restartGame'
     ]
   )
 }

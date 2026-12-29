@@ -86,6 +86,7 @@ class RoundServiceImpl implements RoundService {
     public void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) {
         verifyPlayerIsActive(roundId, playerId);
         entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
             if (round.getSphinx() == null) {
                 throw new RoundError.IllegalStateException();
             }
@@ -124,6 +125,16 @@ class RoundServiceImpl implements RoundService {
     }
     
     /**
+     * Keeps the final ranking final, and tells clients that still wait for the round that there is
+     * nothing left to wait for.
+     */
+    private static void verifyGameNotEnded(Game game) {
+        if (game.isEnded()) {
+            throw new GameError.EndedException();
+        }
+    }
+    
+    /**
      * Rejects gaps that cannot be a proposition for this prompt. Each gap is one walter, so a
      * longer list would smuggle extra text into what every player sees; a shorter one would leave
      * walters unfilled. An empty gap is allowed as long as another one is filled, which is what
@@ -148,6 +159,7 @@ class RoundServiceImpl implements RoundService {
         verifyPlayerIsActive(roundId, playerId);
         verifyPropositionExists(roundId, propositionId);
         entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
             if (round.isSphinx(playerId) || round.isOwnUniqueProposition(playerId, propositionId)) {
                 throw new RoundError.IllegalOperationException();
             }
@@ -188,6 +200,7 @@ class RoundServiceImpl implements RoundService {
         closeCompletedPhaseOfRound(roundId);
         var game = entityService.getGameForRound(roundId);
         var round = entityService.getRound(roundId);
+        verifyGameNotEnded(game);
         if (!game.canAcceptSelectionForRound(round)) {
             if (game.isRoundFinished(round)) {
                 // Waiting will not help a player who was cut off during the selection phase.
@@ -205,6 +218,7 @@ class RoundServiceImpl implements RoundService {
         var round = entityService.getRound(roundId);
         verifyPlayerInGameOfRound(roundId, playerId);
         if (!game.isRoundFinished(round)) {
+            verifyGameNotEnded(game);
             throw new RoundError.IllegalStateException();
         }
         return round;

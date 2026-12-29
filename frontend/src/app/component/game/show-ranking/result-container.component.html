@@ -19,13 +19,23 @@
       </www-selection-disclosure>
     </details>
 
-    <div class="www-dock" *ngIf="{count: (missingPlayers$ | async) ?? 0} as missing">
-      <p *ngIf="missing.count > 0" class="www-center www-muted" role="status">
-        {{ (missing.count === 1 ? 'game.missingOne' : 'game.missingMany') | t: {count: missing.count, code: gameId} }}
-      </p>
-      <button type="button" class="www-btn www-btn--primary www-btn--block"
-              [disabled]="missing.count > 0" (click)="continue()">{{ 'common.continue' | t }}</button>
+    <div class="www-dock www-dock--solid" *ngIf="extensionDeadline !== undefined; else nextRound">
+      <www-count-down [deadline]="extensionDeadline"></www-count-down>
+      <p class="www-center www-muted" role="status">{{ (isHost ? 'results.lastRoundHost' : 'results.lastRound') | t }}</p>
+      <ng-container *ngIf="isHost">
+        <button type="button" class="www-btn www-btn--primary www-btn--block" (click)="showFinalRanking()">{{ 'results.showFinal' | t }}</button>
+        <button type="button" class="www-btn www-btn--teal www-btn--block" (click)="extendGame()">{{ 'results.extend' | t }}</button>
+      </ng-container>
     </div>
+    <ng-template #nextRound>
+      <div class="www-dock">
+        <p *ngIf="missingPlayers > 0" class="www-center www-muted" role="status">
+          {{ (missingPlayers === 1 ? 'game.missingOne' : 'game.missingMany') | t: {count: missingPlayers, code: gameId} }}
+        </p>
+        <button type="button" class="www-btn www-btn--primary www-btn--block"
+                [disabled]="missingPlayers > 0" (click)="continue()">{{ 'common.continue' | t }}</button>
+      </div>
+    </ng-template>
   </ng-container>
 
   <ng-template #waitingForSelections>

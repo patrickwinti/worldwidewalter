@@ -27,7 +27,29 @@ properties:
       type: string
   gameEnded:
     type: boolean
-    description: Whether the host ended the game.
+    description: >-
+      Whether the game has ended, because the host ended it or the last round is over. Clients show
+      the final ranking then.
+  gameStarted:
+    type: boolean
+    description: Whether the game is running or has ended; false while it is in the lobby, also after a restart.
+  hostId:
+    type: string
+    description: Id of the player who may extend, end and restart the game. Moves on when the host leaves or drops out.
+  roundNumber:
+    type: integer
+    format: int32
+    description: Number of the current round, counted from 1; 0 before the first one.
+  numberOfRounds:
+    type: integer
+    format: int32
+    description: How many rounds the game lasts, including those the host has added.
+  extensionRemainingMs:
+    type: [integer, 'null']
+    format: int64
+    description: >-
+      Only present once the last round is over - the time left for the host to add a round before
+      the game ends by itself, in milliseconds.
   missingPlayers:
     type: integer
     format: int32

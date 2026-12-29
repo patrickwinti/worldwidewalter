@@ -1,0 +1,25 @@
+post:
+  tags: [game-controller]
+  operationId: extendGame
+  summary: Host adds one more round to a game that is in its last round
+  description: >-
+    Allowed from the start of the last round until the game ends, so also while its results are
+    shown. The added round becomes the last one, during which the game can be extended again.
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  responses:
+    '204':
+      description: One round added
+    '403':
+      $ref: '../components/responses/NotHost.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: Game is not running, or not in its last round (e.g. it has just been extended)
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

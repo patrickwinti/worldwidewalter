@@ -14,6 +14,8 @@ get:
       description: Round has not been found
     '405':
       $ref: '../components/responses/SelectionsIncomplete.yaml'
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

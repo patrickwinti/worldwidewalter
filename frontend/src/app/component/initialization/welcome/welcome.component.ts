@@ -5,7 +5,7 @@ import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { isNonEmptyString } from "../../../shared/util";
-import { MAX_INPUT_LENGTH } from "../../../shared/settings";
+import { DEFAULT_ROUNDS, MAX_INPUT_LENGTH, MAX_ROUNDS, MIN_ROUNDS } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
 import { isSeatGone, SavedSession, SessionService } from "../../../service/session.service";
 import { TranslationKey } from "../../../i18n/en";
@@ -21,6 +21,8 @@ export class WelcomeComponent implements OnInit {
   playerName = '';
   /** Whether the new game is played with the dirty deck. */
   dirtyDeck = false;
+  /** How many rounds the new game lasts. */
+  numberOfRounds = DEFAULT_ROUNDS;
   /** Why creating the game failed, if it did. */
   createErrorKey: TranslationKey | null = null;
   /** A game this browser is still part of, offered to resume. */
@@ -36,9 +38,9 @@ export class WelcomeComponent implements OnInit {
   }
 
   /**
-   * Offers to resume a remembered game, unless it has ended or no longer exists: then it is
-   * forgotten silently. If the check itself fails, the game may well still be there, so it is
-   * offered too.
+   * Offers to resume a remembered game, also one that has ended (to its final ranking), unless it no
+   * longer exists: then it is forgotten silently. If the check itself fails, the game may well still
+   * be there, so it is offered too.
    */
   ngOnInit(): void {
     const saved = this.sessionService.getSavedSession();
@@ -49,12 +51,8 @@ export class WelcomeComponent implements OnInit {
       this.playerName = saved.playerName;
     }
     firstValueFrom(this.gameService.getLobby(saved.gameId)).then(
-      (lobby) => {
-        if (lobby.ended) {
-          this.sessionService.forget();
-        } else {
-          this.savedSession = saved;
-        }
+      () => {
+        this.savedSession = saved;
         this.cd.markForCheck();
       },
       (error: HttpErrorResponse) => {
@@ -68,12 +66,17 @@ export class WelcomeComponent implements OnInit {
     );
   }
 
+  /** Makes the new game longer or shorter, within the bounds the backend accepts. */
+  changeRounds(by: number): void {
+    this.numberOfRounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, this.numberOfRounds + by));
+  }
+
   get canCreateGame(): boolean {
     return isNonEmptyString(this.playerName);
   }
 
   /**
-   * Creates a new game in the current language and with the chosen deck, with the entered name as the host, opens the
+   * Creates a new game in the current language, with the chosen deck and length, with the entered name as the host, opens the
    * WebSocket connection and moves to the lobby.
    */
   async requestNewGame() {
@@ -81,7 +84,8 @@ export class WelcomeComponent implements OnInit {
     if (!isNonEmptyString(name)) {
       return;
     }
-    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.dirtyDeck)).then(
+    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.dirtyDeck,
+      this.numberOfRounds)).then(
       (created) => {
         this.sessionService.start(created.gameId, created.host);
         this.initializationStateEmitter.emit(InitializationState.LOBBY);
@@ -149,4 +153,6 @@ export class WelcomeComponent implements OnInit {
   }
 
   protected readonly MAX_INPUT_LENGTH = MAX_INPUT_LENGTH;
+  protected readonly MIN_ROUNDS = MIN_ROUNDS;
+  protected readonly MAX_ROUNDS = MAX_ROUNDS;
 }

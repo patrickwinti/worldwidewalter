@@ -1,9 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
-import { distinctUntilChanged, firstValueFrom, Subscription } from "rxjs";
+import { distinctUntilChanged, Subscription } from "rxjs";
 import { LoadingService } from "../../service/loading.service";
 import { StateService } from "../../service/state.service";
-import { GameService } from "../../service/game.service";
-import { WsService } from "../../service/ws.service";
+import { GameStatusService } from "../../service/game-status.service";
 import { LanguageService } from "../../service/language.service";
 import { TranslationKey } from "../../i18n/en";
 import { GameState } from "../../model/game-state";
@@ -23,7 +22,6 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   private subscription = new Subscription();
   private waiting = false;
   private status: RoundStatusDto | null = null;
-  private subscribedTopic = '';
 
   get gameId(): string {
     return this.stateService.getGameId();
@@ -31,13 +29,13 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
 
   constructor(private loadingService: LoadingService,
               private stateService: StateService,
-              private gameService: GameService,
-              private wsService: WsService,
+              private gameStatusService: GameStatusService,
               private languageService: LanguageService,
               private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
+    this.subscription.add(this.gameStatusService.getStatusObservable().subscribe(status => this.onRoundStatus(status)));
     // Only say "waiting for the others" when that is actually what is happening; an ordinary
     // request in flight is not the other players' fault.
     // The interceptor re-flags the wait on every 425 retry, i.e. once a second; only the
@@ -47,7 +45,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
     ).subscribe(waiting => {
       this.waiting = waiting;
       if (waiting) {
-        this.followRoundStatus();
+        this.refreshStatus();
       } else {
         // The names belong to the wait that just ended; keeping them would mislabel the next one.
         this.status = null;
@@ -57,9 +55,6 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    if (this.subscribedTopic) {
-      this.wsService.unsubscribe(this.subscribedTopic);
-    }
     this.subscription.unsubscribe();
   }
 
@@ -68,37 +63,16 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Starts (or keeps) listening for what the current round is waiting for. The push subscription
-   * carries later changes; the snapshot is fetched on every wait because a fresh subscription
-   * only receives future messages, and because it keeps the text correct even if the socket is
-   * not currently connected.
+   * Fetches the status at the start of every wait, which keeps the text correct even if the socket
+   * is not connected; {@link GameStatusService} delivers the later changes.
    */
-  private followRoundStatus(): void {
-    const gameId = this.stateService.getGameId();
-    if (!isNonEmptyString(gameId)) {
-      return;
+  private refreshStatus(): void {
+    if (isNonEmptyString(this.stateService.getGameId())) {
+      this.gameStatusService.refresh().subscribe();
     }
-    this.subscribeToRoundTopic(gameId);
-    firstValueFrom(this.gameService.getRoundStatus(gameId)).then(
-      status => this.onRoundStatus(status),
-      () => { /* ignore; a WebSocket update may still follow */ }
-    );
   }
 
-  /**
-   * Subscribes on every wait, even to the same topic: a (re)connect of the WebSocket, e.g. when
-   * resuming a game, drops all subscriptions, and WsService replaces a repeated one anyway.
-   */
-  private subscribeToRoundTopic(gameId: string): void {
-    const topic = '/topic/games/' + gameId + '/round';
-    if (this.subscribedTopic && this.subscribedTopic !== topic) {
-      this.wsService.unsubscribe(this.subscribedTopic);
-    }
-    this.subscribedTopic = topic;
-    this.wsService.subscribe<RoundStatusDto>(topic, status => this.onRoundStatus(status));
-  }
-
-  private onRoundStatus(status: RoundStatusDto): void {
+  private onRoundStatus(status: RoundStatusDto | null): void {
     // A late answer must not put the names back up after the wait has already ended.
     if (!this.waiting) {
       return;
@@ -112,9 +86,17 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
     return this.status?.phase === RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS ? this.status.missingPlayers ?? 0 : 0;
   }
 
+  /** The last round is over; whoever was not part of it waits for the host's decision. */
+  private get isExtensionPending(): boolean {
+    return this.isJoiningGame() && this.status?.extensionRemainingMs != null;
+  }
+
   get displayText(): string {
     if (!this.waiting) {
       return this.languageService.t('overlay.loading');
+    }
+    if (this.isExtensionPending) {
+      return this.languageService.t('overlay.waitingForExtension');
     }
     if (this.missingPlayers > 0) {
       return this.languageService.t(this.missingPlayers === 1 ? 'game.missingOne' : 'game.missingMany',
@@ -128,7 +110,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
 
   get progressText(): string {
     const expected = this.status?.expected ?? 0;
-    if (!this.waiting || expected <= 0 || this.missingPlayers > 0) {
+    if (!this.waiting || expected <= 0 || this.missingPlayers > 0 || this.isExtensionPending) {
       return '';
     }
     return this.languageService.t('overlay.progress', { completed: this.status?.completed ?? 0, expected });

@@ -4,6 +4,8 @@
     <span class="www-appbar__spacer"></span>
     <ng-container *ngIf="showGameChip">
       <span class="www-gamechip">{{ gameId }}</span>
+    </ng-container>
+    <ng-container *ngIf="hasSeat">
       <button type="button" class="www-appbar__exit" [title]="'common.leaveGame' | t" [attr.aria-label]="'common.leaveGame' | t"
               (click)="leaveGame()">
         <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor"

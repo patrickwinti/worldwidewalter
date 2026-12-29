@@ -17,6 +17,7 @@ export const de: Translations = {
   'language.gameLabel': 'Sprache des Spiels',
 
   'app.confirmLeave': 'Spiel wirklich verlassen? Deine Punkte gehen dabei verloren.',
+  'app.confirmLeaveLobby': 'Spiel wirklich verlassen?',
 
   'welcome.titleLead': 'Der wahre',
   'welcome.lede': 'Ein Satz, ein fehlendes Wort. Alle bluffen — du errätst, welcher Vorschlag von der Sphinx stammt.',

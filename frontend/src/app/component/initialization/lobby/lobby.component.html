@@ -39,17 +39,14 @@
 
   <www-custom-prompts [total]="lobby?.customPrompts ?? 0"></www-custom-prompts>
 
-  <div class="www-field-group">
-    <p class="www-label">{{ 'lobby.players' | t }} · {{ players.length }}<span *ngIf="minimumPlayers"> / {{ minimumPlayers }}</span></p>
-    <div class="www-players">
-      <div class="www-player" *ngFor="let player of players">
-        <span class="www-avatar" [style.--hue]="avatarHue(player.playerName)">{{ initials(player.playerName) }}</span>
-        <span class="www-player__name">{{ player.playerName }}</span>
-      </div>
-      <div class="www-player www-player--empty" *ngFor="let slot of emptySlots">
-        <span class="www-avatar www-avatar--empty">+</span>
-        <span class="www-player__name">{{ 'lobby.freeSeat' | t }}</span>
-      </div>
+  <div class="www-players" role="group" [attr.aria-label]="'lobby.players' | t">
+    <div class="www-player" *ngFor="let player of players">
+      <span class="www-avatar" [style.--hue]="avatarHue(player.playerName)">{{ initials(player.playerName) }}</span>
+      <span class="www-player__name">{{ player.playerName }}</span>
+    </div>
+    <div class="www-player www-player--empty" *ngFor="let slot of emptySlots">
+      <span class="www-avatar www-avatar--empty">+</span>
+      <span class="www-player__name">{{ 'lobby.freeSeat' | t }}</span>
     </div>
   </div>
 
@@ -62,6 +59,5 @@
     <ng-template #waitingForHost>
       <p class="www-center www-muted">{{ 'lobby.waitingForHost' | t }}</p>
     </ng-template>
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="leaveGame()">{{ 'common.leaveGame' | t }}</button>
   </div>
 </div>

@@ -466,8 +466,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS), the WebSocket and the
   screen wake lock in sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
   resume the remembered game (lobby if not started yet, final screen if it has ended), and an attempt that fails forgets it
-  only on a 403 or 404: after any other error the player can try again. The app bar and the lobby offer to
-  leave it. Entering a different game leaves the previous one.
+  only on a 403 or 404: after any other error the player can try again. The app bar offers to leave
+  it, in the lobby as well. Entering a different game leaves the previous one.
 - When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
   marks the player **absent** (not "leave"), preserving seat and points. Not sent on
   `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.

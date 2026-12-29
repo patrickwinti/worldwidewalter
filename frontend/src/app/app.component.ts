@@ -58,6 +58,11 @@ export class AppComponent implements OnInit {
     return this.ready && !this.stateService.isInitializing() && isNonEmptyString(this.stateService.getGameId());
   }
 
+  /** Whether the player is in a game they can leave, be it in the lobby, running or over. */
+  get hasSeat(): boolean {
+    return this.ready && isNonEmptyString(this.stateService.getGameId()) && isNonEmptyString(this.stateService.getPlayerId());
+  }
+
   get gameId(): string {
     return this.stateService.getGameId();
   }
@@ -88,11 +93,12 @@ export class AppComponent implements OnInit {
   }
 
   /**
-   * Leaves the game. While it is running only after the player confirmed it, since it removes their
-   * points; the final ranking keeps them.
+   * Leaves the game. In the lobby and while it is running only after the player confirmed it, since it
+   * removes their sentences or points; the final ranking keeps them.
    */
   async leaveGame(): Promise<void> {
-    if (this.stateService.getCurrentState() === GameState.GAME_ENDED || window.confirm(this.languageService.t('app.confirmLeave'))) {
+    const question = this.stateService.isInitializing() ? 'app.confirmLeaveLobby' : 'app.confirmLeave';
+    if (this.stateService.getCurrentState() === GameState.GAME_ENDED || window.confirm(this.languageService.t(question))) {
       await this.sessionService.leave();
     }
   }

@@ -18,6 +18,7 @@ export const en = {
   'language.gameLabel': 'Game language',
 
   'app.confirmLeave': 'Really leave the game? You will lose your points.',
+  'app.confirmLeaveLobby': 'Really leave the game?',
 
   'welcome.titleLead': 'The real',
   'welcome.lede': 'One sentence, one missing word. Everyone bluffs — you guess which suggestion came from the Sphinx.',

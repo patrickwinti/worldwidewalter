@@ -5,6 +5,7 @@ import { catchError, Observable, switchMap, tap, throwError } from "rxjs";
 import { RoundDto } from "@api";
 import { Timed } from "../../model/timed";
 import { GameService } from "../../service/game.service";
+import { TurnSignalService } from "../../service/turn-signal.service";
 import { HttpErrorResponse } from "@angular/common/http";
 
 /** Where a player continues: at the start of a round, or after a reload wherever they left off. */
@@ -27,7 +28,8 @@ export class GameContainerComponent implements OnInit {
   httpErr: HttpErrorResponse | null = null;
 
   constructor(private stateService: StateService,
-              private gameService: GameService) {
+              private gameService: GameService,
+              private turnSignalService: TurnSignalService) {
   }
 
   ngOnInit(): void {
@@ -56,6 +58,7 @@ export class GameContainerComponent implements OnInit {
           })
         );
       }),
+      this.turnSignalService.afterWait(round => round.nextStep === RoundDto.NextStepEnum.PROPOSE),
       catchError((err: HttpErrorResponse) => {
         this.httpErr = err;
         return throwError(() => new Error(err.message));

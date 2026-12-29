@@ -44,6 +44,8 @@ export const de: Translations = {
   'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
   'lobby.qrHint': 'Scannen und direkt mitspielen',
   'lobby.copied': 'Kopiert!',
+  'lobby.share': 'Teilen',
+  'lobby.shareText': 'Spiel mit bei Worldwide Walter!',
   'lobby.players': 'Spieler:innen',
   'lobby.freeSeat': 'frei',
   'lobby.start': 'Spiel starten',

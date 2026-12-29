@@ -45,6 +45,8 @@ export const en = {
   'lobby.qrLabel': 'QR code with the link to this game',
   'lobby.qrHint': 'Scan to join this game',
   'lobby.copied': 'Copied!',
+  'lobby.share': 'Share',
+  'lobby.shareText': 'Join my game of Worldwide Walter!',
   'lobby.players': 'Players',
   'lobby.freeSeat': 'open',
   'lobby.start': 'Start game',

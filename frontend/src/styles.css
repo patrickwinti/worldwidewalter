@@ -814,10 +814,22 @@ www-current-game-info { display: block; }
 }
 
 /* revealed answers */
-.www-reveal--climax { animation: www-climax .6s ease; }
+.www-reveal--climax {
+  border: 2px solid var(--gold);
+  background: linear-gradient(135deg,
+    color-mix(in srgb, var(--gold) 38%, var(--surface)),
+    color-mix(in srgb, var(--gold) 14%, var(--surface)));
+  box-shadow: var(--shadow-pop);
+  animation: www-climax .7s ease;
+}
+.www-reveal--climax .www-prompt { font-size: var(--step-2); }
+.www-reveal--climax .www-kicker { color: var(--accent-text); font-weight: 700; }
 .www-reveal--climax .www-gap--filled { animation: www-pop .5s ease both; }
 .www-reveal__guesses { margin: 0; font-size: var(--step--1); }
-.www-answers { display: flex; flex-direction: column; gap: var(--sp-3); }
+/* no scroll anchoring: it would keep the other answers in place and push the climax and the ranking out of view */
+.www-reveal, .www-answers { overflow-anchor: none; }
+.www-answers { display: flex; flex-direction: column; gap: var(--sp-3); transition: opacity .4s ease; }
+.www-answers--dimmed { opacity: .35; }
 .www-answers .www-label { margin-bottom: 0; }
 .www-answers__item { padding: var(--sp-3) var(--sp-4); animation: www-pop .35s ease; }
 .www-answer { display: flex; align-items: center; gap: var(--sp-3); }
@@ -831,7 +843,7 @@ www-current-game-info { display: block; }
 @keyframes www-pop { from { opacity: 0; transform: scale(.94); } }
 @keyframes www-climax {
   0% { transform: scale(.97); }
-  45% { transform: scale(1.025); box-shadow: var(--shadow-pop); }
+  45% { transform: scale(1.04); box-shadow: var(--shadow-pop); }
 }
 
 .www-laugh {

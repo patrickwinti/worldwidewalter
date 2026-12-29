@@ -65,6 +65,7 @@ export class AnswerRevealComponent implements OnInit, OnDestroy {
     this.followLaughs();
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({top: 0});
     this.show(reducedMotion ? this.lastStep : Math.min(getRevealProgress(this.round.id), this.lastStep));
   }
 
@@ -180,6 +181,10 @@ export class AnswerRevealComponent implements OnInit, OnDestroy {
     this.step = step;
     saveRevealProgress(this.round.id, step);
     this.nextStep.unsubscribe();
+    if (this.sphinxRevealed && !this.finished) {
+      // Whoever scrolled down to the other answers must not miss the climax.
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    }
     if (!this.finished) {
       this.nextStep = timer(nextDelay).subscribe(() => this.show(step + 1));
     }

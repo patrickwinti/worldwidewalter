@@ -84,7 +84,28 @@ describe('AnswerRevealComponent', () => {
   afterEach(() => sessionStorage.clear());
 
   describe('sequence', () => {
-    it('goes from the least picked answer to the Sphinx and then the ranking', fakeAsync(() => {
+    it('scrolls up for the first answer and again for the climax, and dims the others only then', fakeAsync(() => {
+    const scrollTo = spyOn(window, 'scrollTo') as jasmine.Spy;
+    const isDimmed = () => page().querySelector('.www-answers--dimmed') !== null;
+    start([sphinx, answer('cake', [])]);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    after(500);
+    expect(answers()).toEqual(['cake']);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(isDimmed()).toBeFalse();
+
+    after(2000);
+    expect(isSphinxRevealed()).toBeTrue();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(isDimmed()).toBeTrue();
+
+    after(WHOLE_REVEAL_MS);
+    expect(isFinished()).toBeTrue();
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(isDimmed()).toBeFalse();
+  }));
+
+  it('goes from the least picked answer to the Sphinx and then the ranking', fakeAsync(() => {
       start([answer('cake', ['Cleo', 'Dora']), sphinx, answer('soup', [])]);
       expect(answers()).toEqual([]);
 

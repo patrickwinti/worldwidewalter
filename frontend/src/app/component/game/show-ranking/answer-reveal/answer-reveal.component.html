@@ -19,7 +19,8 @@
   <ng-content select="[afterReveal]"></ng-content>
 </ng-container>
 
-<div class="www-answers" [attr.aria-live]="finished ? null : 'polite'">
+<div class="www-answers" [class.www-answers--dimmed]="sphinxRevealed && !finished"
+     [attr.aria-live]="finished ? null : 'polite'">
   <p *ngIf="finished && revealedAnswers.length > 0" class="www-label">{{ 'results.otherSuggestions' | t }}</p>
   <www-revealed-answer *ngFor="let answer of revealedAnswers; trackBy: trackById"
                        class="www-card www-answers__item"

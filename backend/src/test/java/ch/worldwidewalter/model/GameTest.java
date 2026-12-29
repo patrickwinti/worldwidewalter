@@ -175,6 +175,24 @@ class GameTest {
     }
 
     @Test
+    void testRunningRoundStaysOpenForPresentPlayersWhileAnotherIsAbsent() {
+        enableFixedClocked();
+        var game = new Game("12345", 3, 10, 1, Language.EN, PROMPTS);
+        game.addRound(createRound());
+        var players = IntStream.range(0, 3).mapToObj(i -> registerPlayer(game)).toList();
+        players.forEach(game::moveToActivePlayers);
+        assertFalse(game.canAcceptPropositionsForCurrentRound(), "the round has not started without a sphinx");
+        game.getCurrentRound().setSphinx(players.get(0));
+
+        game.markPlayerDisconnected(players.get(2).getId());
+        offsetFixedClockBy(Duration.ofSeconds(11));
+
+        assertFalse(game.hasEnoughPlayers(), "two present players are too few to start a round");
+        assertTrue(game.canAcceptPropositionsForCurrentRound(), "a running round must still take answers");
+        assertTrue(game.canContinueCurrentRound(players.get(1).getId()), "a reload must lead back into the round");
+    }
+
+    @Test
     void testReconnectClearsDisconnectGrace() {
         enableFixedClocked();
         var game = createGame();

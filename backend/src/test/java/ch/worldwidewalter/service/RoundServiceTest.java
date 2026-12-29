@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Prompt;
 import ch.worldwidewalter.model.Round;
@@ -569,7 +570,7 @@ class RoundServiceTest {
      * Sets up a round with a sphinx and three players under a fixed clock, all of whom submit a
      * distinct proposition, so the round is in its selection phase.
      */
-    private SelectionPhase startSelectionPhase() {
+    private RunningRound startSelectionPhase() {
         enableFixedClocked();
         var game = mockRoundInRepository();
         var round = Objects.requireNonNull(game.getCurrentRound());
@@ -580,10 +581,10 @@ class RoundServiceTest {
             roundService.submitProposition(round.getId(), players.get(i).getId(), List.of("Luege " + i));
         }
         assertTrue(game.canAcceptSelectionForRound(round));
-        return new SelectionPhase(game, round, players);
+        return new RunningRound(game, round, players);
     }
     
-    private record SelectionPhase(Game game, Round round, List<Player> players) {
+    private record RunningRound(Game game, Round round, List<Player> players) {
         ch.worldwidewalter.model.Proposition propositionOf(Player player) {
             return round.findPropositionOf(player.getId()).orElseThrow();
         }
@@ -595,7 +596,10 @@ class RoundServiceTest {
     
     /** The prompt decides how many gaps a submission must have; see RoundServiceImpl#submitProposition. */
     private Game mockRoundInRepository(Prompt prompt) {
-        var game = createGame(GAME_ID);
+        return mockRoundInRepository(createGame(GAME_ID), prompt);
+    }
+    
+    private Game mockRoundInRepository(Game game, Prompt prompt) {
         var round = createRound(prompt);
         var sphinx = createPlayer();
         game.addRound(round);
@@ -743,5 +747,64 @@ class RoundServiceTest {
         // Not "too early": the client would keep waiting for a selection that is over.
         assertThrows(RoundError.ConflictException.class,
                 () -> roundService.getRoundReadyForSelections(ctx.round.getId(), absent));
+    }
+    
+    @Test
+    void submitProposition_isAcceptedWhileThirdPlayerIsAbsent() {
+        var ctx = startThreePlayerRoundWithOneAbsent();
+        
+        roundService.submitProposition(ctx.round.getId(), ctx.players.get(0).getId(), List.of("Weg"));
+        roundService.submitProposition(ctx.round.getId(), ctx.players.get(1).getId(), List.of("Luege"));
+        
+        assertEquals(2, ctx.round.getPropositions().size());
+        assertTrue(ctx.round.acceptsPropositions(), "two answers are too few to close the phase early");
+        assertFalse(ctx.game.canAcceptSelectionForRound(ctx.round));
+        
+        // The absent player comes back and completes the round.
+        var absent = ctx.players.get(2).getId();
+        ctx.game.markPlayerConnected(absent);
+        roundService.submitProposition(ctx.round.getId(), absent, List.of("Spaet"));
+        assertFalse(ctx.round.acceptsPropositions());
+        assertTrue(ctx.game.canAcceptSelectionForRound(ctx.round));
+    }
+    
+    @Test
+    void submitProposition_timerClosesPhaseWhileThirdPlayerStaysAbsent() {
+        var ctx = startThreePlayerRoundWithOneAbsent();
+        roundService.submitProposition(ctx.round.getId(), ctx.players.get(0).getId(), List.of("Weg"));
+        
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plusSeconds(1));
+        
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.submitProposition(ctx.round.getId(), ctx.players.get(1).getId(), List.of("Luege")));
+        assertTrue(ctx.game.canAcceptSelectionForRound(ctx.round));
+    }
+    
+    @Test
+    void selectProposition_isTooEarlyWhileThirdPlayerIsAbsent() {
+        var ctx = startThreePlayerRoundWithOneAbsent();
+        roundService.submitProposition(ctx.round.getId(), ctx.players.get(0).getId(), List.of("Weg"));
+        var propositionId = ctx.propositionOf(ctx.players.get(0)).getId();
+        
+        // Too early, not a conflict: the selection phase is yet to come.
+        assertThrows(RoundError.IllegalStateException.class,
+                () -> roundService.selectProposition(ctx.round.getId(), ctx.players.get(1).getId(), propositionId));
+    }
+    
+    /**
+     * Sets up a running round of a three-player game (sphinx included) under a fixed clock, whose
+     * last player has been gone for longer than the disconnect grace.
+     */
+    private RunningRound startThreePlayerRoundWithOneAbsent() {
+        enableFixedClocked();
+        var game = mockRoundInRepository(new Game(GAME_ID, 3, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN,
+                Language.EN, PROMPTS), createRound().getPrompt());
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var sphinx = Objects.requireNonNull(round.getSphinx());
+        game.registerPlayer(sphinx);
+        var others = registerActivePlayers(game, 2);
+        game.markPlayerDisconnected(others.get(1).getId());
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
+        return new RunningRound(game, round, List.of(sphinx, others.get(0), others.get(1)));
     }
 }

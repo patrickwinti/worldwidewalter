@@ -10,7 +10,7 @@ import { countGaps, hasTextAroundGaps, insertGap } from "../../../shared/prompt"
 
 /**
  * Lets a player add sentences of their own to the game while it is in the lobby, and take them out
- * again. Of the others' sentences it only shows how many there are: they are a surprise.
+ * again, in a sheet that opens from a single line in the lobby. Of the others' sentences it only shows how many there are: they are a surprise.
  */
 @Component({
   selector: 'www-custom-prompts',
@@ -121,6 +121,13 @@ export class CustomPromptsComponent implements OnInit, OnDestroy {
       }
       this.setPrompts(this.prompts.filter(other => other.id !== prompt.id));
     });
+  }
+
+  /** Closes the sheet on a tap beside it. The dialog itself is only hit there: its content fills it. */
+  closeFromBackdrop(event: Event, sheet: HTMLDialogElement): void {
+    if (event.target === sheet) {
+      sheet.close();
+    }
   }
 
   private get gameId(): string {

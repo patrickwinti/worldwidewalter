@@ -1,33 +1,41 @@
-<details *ngIf="own" class="www-card www-disclosure www-own-prompts">
-  <summary>
+<ng-container *ngIf="own">
+  <button type="button" class="www-card www-own-prompts-trigger" aria-haspopup="dialog" (click)="sheet.showModal()">
     {{ 'prompts.heading' | t }}
-    <span *ngIf="total > 0" class="www-own-prompts__total">{{ 'prompts.total' | t: {count: total} }}</span>
-  </summary>
+    <span *ngIf="total > 0" class="www-own-prompts-trigger__total">{{ 'prompts.total' | t: {count: total} }}</span>
+  </button>
 
-  <div class="www-stack">
-    <p class="www-muted">{{ 'prompts.hint' | t }}</p>
+  <!-- A native modal: it keeps the focus inside, closes with Escape and lies above everything else. -->
+  <dialog #sheet class="www-sheet www-sheet--dialog" [attr.aria-label]="'prompts.heading' | t"
+          (click)="closeFromBackdrop($event, sheet)">
+    <div class="www-own-prompts">
+      <h3>{{ 'prompts.heading' | t }}</h3>
+      <p class="www-muted">{{ 'prompts.hint' | t }}</p>
 
-    <ul *ngIf="prompts.length" class="www-own-prompts__list">
-      <li *ngFor="let prompt of prompts" class="www-own-prompts__item">
-        <span class="www-own-prompts__text">{{ prompt.text }}</span>
-        <button type="button" class="www-own-prompts__remove" [disabled]="busy"
-                [attr.aria-label]="'prompts.remove' | t: {text: prompt.text}" (click)="remove(prompt)">×</button>
-      </li>
-    </ul>
+      <p *ngIf="fullKey; else form" class="www-muted">{{ fullKey | t }}</p>
+      <ng-template #form>
+        <textarea #field class="www-field www-own-prompts__field" name="customPrompt" rows="3" enterkeyhint="done"
+                  [attr.aria-label]="'prompts.label' | t" [placeholder]="'prompts.placeholder' | t"
+                  aria-describedby="custom-prompt-problem"
+                  maxlength="{{ MAX_PROMPT_LENGTH }}" [(ngModel)]="text"
+                  (keydown.enter)="$event.preventDefault(); add()"></textarea>
+        <p *ngIf="text.trim()" id="custom-prompt-problem" class="www-muted">{{ (problemKey ?? 'prompts.ready') | t: {max: own.maximumGaps} }}</p>
+        <div class="www-own-prompts__actions">
+          <button type="button" class="www-btn www-btn--ghost" (click)="insertGap()">{{ 'prompts.insertGap' | t }}</button>
+          <button type="button" class="www-btn www-btn--teal" [disabled]="!canAdd" (click)="add()">{{ 'prompts.add' | t }}</button>
+        </div>
+      </ng-template>
+      <p *ngIf="errorKey" class="www-error-text" role="alert">{{ errorKey | t }}</p>
 
-    <p *ngIf="fullKey; else form" class="www-muted">{{ fullKey | t }}</p>
-    <ng-template #form>
-      <textarea #field class="www-field www-own-prompts__field" name="customPrompt" rows="3" enterkeyhint="done"
-                [attr.aria-label]="'prompts.label' | t" [placeholder]="'prompts.placeholder' | t"
-                aria-describedby="custom-prompt-problem"
-                maxlength="{{ MAX_PROMPT_LENGTH }}" [(ngModel)]="text"
-                (keydown.enter)="$event.preventDefault(); add()"></textarea>
-      <p *ngIf="text.trim()" id="custom-prompt-problem" class="www-muted">{{ (problemKey ?? 'prompts.ready') | t: {max: own.maximumGaps} }}</p>
-      <div class="www-own-prompts__actions">
-        <button type="button" class="www-btn www-btn--ghost" (click)="insertGap()">{{ 'prompts.insertGap' | t }}</button>
-        <button type="button" class="www-btn www-btn--teal" [disabled]="!canAdd" (click)="add()">{{ 'prompts.add' | t }}</button>
-      </div>
-    </ng-template>
-    <p *ngIf="errorKey" class="www-error-text" role="alert">{{ errorKey | t }}</p>
-  </div>
-</details>
+      <ul *ngIf="prompts.length" class="www-own-prompts__list">
+        <li *ngFor="let prompt of prompts" class="www-own-prompts__item">
+          <span class="www-own-prompts__text">{{ prompt.text }}</span>
+          <button type="button" class="www-own-prompts__remove" [disabled]="busy"
+                  [attr.aria-label]="'prompts.remove' | t: {text: prompt.text}" (click)="remove(prompt)">×</button>
+        </li>
+      </ul>
+
+      <button type="button" class="www-btn www-btn--ghost www-btn--block www-own-prompts__close"
+              (click)="sheet.close()">{{ 'prompts.close' | t }}</button>
+    </div>
+  </dialog>
+</ng-container>

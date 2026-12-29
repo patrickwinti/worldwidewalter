@@ -167,6 +167,27 @@ describe('LobbyComponent', () => {
     expect(qrCode.componentInstance.path).toBe(expected.path);
   });
 
+  it('keeps the QR code out of the way of guests until they ask for it', () => {
+    const qrCode = () => fixture.nativeElement.querySelector('www-qr-code');
+    const toggle = (): HTMLButtonElement | null => fixture.nativeElement.querySelector('[aria-expanded]');
+    fixture.detectChanges();
+    expect(toggle()).toBeNull();
+
+    push(lobby({hostId: 'someone-else'}));
+    fixture.detectChanges();
+    expect(qrCode()).toBeNull();
+    toggle()!.click();
+    fixture.detectChanges();
+    expect(qrCode()).not.toBeNull();
+    toggle()!.click();
+    fixture.detectChanges();
+    expect(qrCode()).toBeNull();
+
+    push(lobby({hostId: 'host-1'}));
+    fixture.detectChanges();
+    expect(qrCode()).withContext('for a guest who becomes the host').not.toBeNull();
+  });
+
   const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share button');
 
   it('opens the share sheet from the icon next to the code', () => {

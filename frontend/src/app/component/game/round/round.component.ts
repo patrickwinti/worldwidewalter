@@ -9,6 +9,7 @@ import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, t
 import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
 import { LanguageService } from "../../../service/language.service";
 import { NotificationService } from "../../../service/notification.service";
+import { TurnSignalService } from "../../../service/turn-signal.service";
 
 @Component({
   selector: 'www-round',
@@ -31,12 +32,14 @@ export class RoundComponent implements OnInit, OnDestroy {
   constructor(private stateService: StateService,
               private gameService: GameService,
               private notificationService: NotificationService,
-              private languageService: LanguageService) {
+              private languageService: LanguageService,
+              private turnSignalService: TurnSignalService) {
   }
 
   ngOnInit(): void {
     this.stateObservable$ = this.stateService.getStateObservable();
     this.propositionSelectionDto$ = this.gameService.getAllPropositions(this.round.id).pipe(
+      this.turnSignalService.afterWait(selection => this.canVote(selection)),
       catchError((error: HttpErrorResponse) => {
         this.leaveClosedRound(error);
         return EMPTY;
@@ -114,6 +117,11 @@ export class RoundComponent implements OnInit, OnDestroy {
     this.stateService.setState(error.status === HttpStatusCode.Conflict
       ? GameState.SHOW_RESULTS_AND_RANKING
       : GameState.REQUEST_NEW_ROUND);
+  }
+
+  /** The sphinx only watches, and a player whose own answer is the only one has nothing to pick. */
+  private canVote(selection: PropositionSelectionDto): boolean {
+    return !this.isSphinx() && selection.propositions.some(proposition => !proposition.readOnly);
   }
 
   private isSphinx(): boolean {

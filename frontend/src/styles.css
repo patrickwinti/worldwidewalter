@@ -413,6 +413,8 @@ img, svg { max-width: 100%; }
   font-size: var(--step-3);
   letter-spacing: .22em;
 }
+.www-code-card__share { display: flex; align-items: center; gap: var(--sp-2); }
+.www-code-card__share-icon { width: 48px; height: 48px; margin-right: -12px; background: none; border: 0; color: var(--text); }
 .www-code-card__qr {
   flex-basis: 100%;
   display: flex;

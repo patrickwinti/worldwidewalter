@@ -6,6 +6,7 @@ import { getGameServiceMock, getStateServiceMock } from "../../testing/mock-serv
 import { StateService } from "../../service/state.service";
 import { GameService } from "../../service/game.service";
 import { GameState } from "../../model/game-state";
+import { TurnSignalService } from "../../service/turn-signal.service";
 import { RoundDto } from "@api";
 import { of } from "rxjs";
 
@@ -52,4 +53,22 @@ describe('GameContainerComponent', () => {
       expect(stateService.setState).toHaveBeenCalledWith(state);
       expect(stateService.setPrompt).toHaveBeenCalledWith('I am Walter');
     }));
+
+  continueAt.forEach(([nextStep]) => {
+    const vibrates = nextStep === RoundDto.NextStepEnum.PROPOSE;
+    it(`${vibrates ? 'vibrates' : 'does not vibrate'} when the round opens after a wait: ${nextStep}`, () => {
+      const vibrate = jasmine.createSpy('vibrate');
+      Object.defineProperty(navigator, 'vibrate', {configurable: true, value: vibrate});
+      stateService.getStateObservable.and.returnValue(of(GameState.REQUEST_NEW_ROUND));
+      gameService.enterRound.and.returnValue(of(undefined));
+      gameService.getRound.and.returnValue(of({id: 'r1', prompt: 'I am Walter', walters: ['Walter'], nextStep}));
+      TestBed.inject(TurnSignalService).endLobbyWait();
+
+      component.ngOnInit();
+      component.round$.subscribe();
+
+      expect(vibrate).toHaveBeenCalledTimes(vibrates ? 1 : 0);
+      delete (navigator as { vibrate?: unknown }).vibrate;
+    });
+  });
 });

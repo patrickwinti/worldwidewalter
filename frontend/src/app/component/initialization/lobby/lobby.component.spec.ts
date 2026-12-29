@@ -11,6 +11,8 @@ import { LobbyDto } from "@api";
 import { InitializationState } from "../../../model/initialization-state";
 import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
+import { ShareService } from "../../../service/share.service";
+import { TurnSignalService } from "../../../service/turn-signal.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { QrCodeComponent } from '../../qr-code/qr-code.component';
 import { Language } from "../../../model/language";
@@ -23,6 +25,8 @@ describe('LobbyComponent', () => {
   let wsService = getWsServiceMock();
   let connected: Subject<void>;
   let sessionService = jasmine.createSpyObj('SessionService', ['leave']);
+  let shareService: jasmine.SpyObj<ShareService>;
+  let turnSignalService: jasmine.SpyObj<TurnSignalService>;
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
     ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
@@ -32,6 +36,8 @@ describe('LobbyComponent', () => {
 
   beforeEach(async () => {
     connected = new Subject<void>();
+    shareService = jasmine.createSpyObj('ShareService', ['canShare', 'shareGame']);
+    turnSignalService = jasmine.createSpyObj('TurnSignalService', ['endLobbyWait']);
     wsService.getConnectedObservable.and.returnValue(connected);
     gameService.refreshLobby.calls.reset();
     await TestBed.configureTestingModule({
@@ -40,7 +46,9 @@ describe('LobbyComponent', () => {
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
         {provide: WsService, useValue: wsService},
-        {provide: SessionService, useValue: sessionService}
+        {provide: SessionService, useValue: sessionService},
+        {provide: ShareService, useValue: shareService},
+        {provide: TurnSignalService, useValue: turnSignalService}
       ]
     }).compileComponents();
 
@@ -135,6 +143,68 @@ describe('LobbyComponent', () => {
     const expected = new QrCodeComponent();
     expected.value = component.joinUrl;
     expect(qrCode.componentInstance.path).toBe(expected.path);
+  });
+
+  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share button');
+
+  it('opens the share sheet from the icon next to the code', () => {
+    shareService.canShare.and.returnValue(true);
+    shareService.shareGame.and.resolveTo(true);
+    fixture.detectChanges();
+
+    shareIcon().click();
+
+    expect(shareIcon().title).toBe(TestBed.inject(LanguageService).t('lobby.share'));
+    expect(shareService.shareGame).toHaveBeenCalledOnceWith('WXYZ');
+  });
+
+  it('copies the link from the same icon where the browser cannot share', () => {
+    const copyLink = spyOn(component, 'copyLink');
+    shareService.canShare.and.returnValue(false);
+    fixture.detectChanges();
+
+    shareIcon().click();
+
+    expect(shareIcon().title).toBe(TestBed.inject(LanguageService).t('common.copyLink'));
+    expect(shareService.shareGame).not.toHaveBeenCalled();
+    expect(copyLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('copies the link if sharing failed, but not if the player closed the share sheet', async () => {
+    const copyLink = spyOn(component, 'copyLink');
+    shareService.canShare.and.returnValue(true);
+    shareService.shareGame.and.resolveTo(true);
+    await component.shareLink();
+    expect(copyLink).not.toHaveBeenCalled();
+
+    shareService.shareGame.and.resolveTo(false);
+    await component.shareLink();
+    expect(copyLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('ends the wait of a player when the host starts the game', () => {
+    stateService.getPlayerId.and.returnValue('someone-else');
+    fixture.detectChanges();
+    expect(turnSignalService.endLobbyWait).not.toHaveBeenCalled();
+
+    push(lobby({started: true}));
+
+    expect(turnSignalService.endLobbyWait).toHaveBeenCalledTimes(1);
+  });
+
+  it('knows no wait for the host, who starts the game themselves', () => {
+    fixture.detectChanges();
+    push(lobby({started: true}));
+
+    expect(turnSignalService.endLobbyWait).not.toHaveBeenCalled();
+  });
+
+  it('knows no wait for a player who joins a running game', () => {
+    stateService.getPlayerId.and.returnValue('someone-else');
+    gameService.getLobby.and.returnValue(of(lobby({started: true})));
+    fixture.detectChanges();
+
+    expect(turnSignalService.endLobbyWait).not.toHaveBeenCalled();
   });
 
   it('shows the interface in the language of the game', () => {

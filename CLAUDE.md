@@ -388,7 +388,8 @@ component/
   count-down/ error/ info/ language-switch/ notification/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             WsService (STOMP), CookieService, NotificationService, LoadingService,
-            AppConfigService, HttpPollingInterceptor, LanguageService
+            AppConfigService, HttpPollingInterceptor, LanguageService,
+            WakeLockService, TurnSignalService, ShareService (phone features)
 i18n/       en.ts / de.ts (interface texts), TranslatePipe (`t`)
 model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
 shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits)
@@ -408,8 +409,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   game ID, player name and state. Components compare against the public id (host, sphinx); only
   `GameService`, the interceptor and `WsService` use the token.
 - `SessionService` owns the player's seat: it keeps `StateService`, the `gameId` / `playerId` /
-  `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS) and the WebSocket in
-  sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
+  `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS), the WebSocket and the
+  screen wake lock in sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
   resume the remembered game (lobby if not started yet), and an attempt that fails forgets it
   only on a 403 or 404: after any other error the player can try again. The app bar and the lobby offer to
   leave it. Entering a different game leaves the previous one.
@@ -432,8 +433,18 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.
-- URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) to
-  copy and as a QR code, which `QrCodeComponent` draws in the browser with `uqr`.
+- URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) as
+  a QR code, which `QrCodeComponent` draws in the browser with `uqr`, and behind a share icon:
+  `ShareService` opens the device's share sheet; without `navigator.share` the icon copies the link.
+- `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
+  holds and releases it). The browser drops the lock when the page is hidden; it is taken again when
+  the page is back, or on the next tap if it was refused. Failures are silent.
+- `TurnSignalService` vibrates when a request that was held back for other players (425), or the wait
+  in the lobby, ends with something to do: enter an answer or vote. Steps that are already open (after
+  a reload or the player's own tap) stay still, and so does the sphinx's screen during the vote.
+  Safari on iOS has no vibration API.
+- These three need HTTPS (or localhost), except vibration, and no `Permissions-Policy` that forbids
+  `screen-wake-lock` or `web-share`; `SecurityHeadersFilter` sends none, which allows them.
 
 ## Testing
 

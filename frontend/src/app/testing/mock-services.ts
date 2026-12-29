@@ -82,6 +82,7 @@ export function getStateServiceMock(): jasmine.SpyObj<StateService> {
   return jasmine.createSpyObj(
     'StateService',
     [
+      'isInitializing',
       'goToNextState',
       'getStateObservable',
       'getCurrentState',

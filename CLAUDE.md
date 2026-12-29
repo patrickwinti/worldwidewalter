@@ -466,8 +466,8 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS), the WebSocket and the
   screen wake lock in sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
   resume the remembered game (lobby if not started yet, final screen if it has ended), and an attempt that fails forgets it
-  only on a 403 or 404: after any other error the player can try again. The app bar and the lobby offer to
-  leave it. Entering a different game leaves the previous one.
+  only on a 403 or 404: after any other error the player can try again. The app bar offers to leave
+  it, in the lobby as well. Entering a different game leaves the previous one.
 - When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API
   marks the player **absent** (not "leave"), preserving seat and points. Not sent on
   `visibilitychange`: a backgrounded tab keeps its live socket, so the backend would ignore it.
@@ -492,13 +492,13 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - The host picks the deck when creating a game (`GameCreationRequestDto.deck`: standard, mixed or dirty, always of the
   game's language). `LobbyDto.deck` shows everyone a badge in the lobby if it contains prompts for adults. The boolean
   `dirtyDeck` in both DTOs is deprecated and only there for pages loaded before `deck` existed.
-- `CustomPromptsComponent` in the lobby adds and removes the player's own sentences. It checks them while typing, but the
+- `CustomPromptsComponent` in the lobby adds and removes the player's own sentences, in a sheet (native `<dialog>`). It checks them while typing, but the
   server has the last word; the number of all sentences comes live with the lobby broadcast.
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.
 - URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) as
-  a QR code, which `QrCodeComponent` draws in the browser with `uqr`, and behind a share icon:
+  a QR code, which `QrCodeComponent` draws in the browser with `uqr` (small in the lobby, enlarged in a `<dialog>` on a tap), and behind a share icon:
   `ShareService` opens the device's share sheet; without `navigator.share` the icon copies the link.
 - `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
   holds and releases it). The browser drops the lock when the page is hidden; it is taken again when

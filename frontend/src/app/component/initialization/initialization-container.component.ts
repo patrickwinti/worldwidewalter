@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core';
+import { skip, Subscription } from "rxjs";
 import { InitializationState } from "../../model/initialization-state";
 import { StateService } from "../../service/state.service";
 import { isNonEmptyString } from "../../shared/util";
@@ -9,14 +10,17 @@ import { isNonEmptyString } from "../../shared/util";
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class InitializationContainerComponent implements OnInit {
+export class InitializationContainerComponent implements OnInit, OnDestroy {
   @Output() startGameEmitter = new EventEmitter<void>();
   @Input() joinWithId: boolean;
   state: InitializationState;
   InitializationState = InitializationState;
   id: string;
 
-  constructor(private stateService: StateService) {
+  private stateChanges = new Subscription();
+
+  constructor(private stateService: StateService,
+              private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
@@ -28,6 +32,17 @@ export class InitializationContainerComponent implements OnInit {
     } else {
       this.state = InitializationState.WELCOME_PAGE;
     }
+    // Leaving from the app bar gives up the seat while the lobby is on screen.
+    this.stateChanges = this.stateService.getStateObservable().pipe(skip(1)).subscribe(() => {
+      if (this.state === InitializationState.LOBBY && !isNonEmptyString(this.stateService.getPlayerId())) {
+        this.state = InitializationState.WELCOME_PAGE;
+        this.cd.markForCheck();
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    this.stateChanges.unsubscribe();
   }
 
   setState(state: InitializationState) {

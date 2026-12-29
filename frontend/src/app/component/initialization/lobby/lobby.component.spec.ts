@@ -10,7 +10,6 @@ import { WsService } from "../../../service/ws.service";
 import { LobbyDto } from "@api";
 import { InitializationState } from "../../../model/initialization-state";
 import { LanguageService } from "../../../service/language.service";
-import { SessionService } from "../../../service/session.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
@@ -27,7 +26,6 @@ describe('LobbyComponent', () => {
   let stateService = getStateServiceMock();
   let wsService = getWsServiceMock();
   let connected: Subject<void>;
-  let sessionService = jasmine.createSpyObj('SessionService', ['leave']);
   let shareService: jasmine.SpyObj<ShareService>;
   let turnSignalService: jasmine.SpyObj<TurnSignalService>;
 
@@ -50,7 +48,6 @@ describe('LobbyComponent', () => {
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
         {provide: WsService, useValue: wsService},
-        {provide: SessionService, useValue: sessionService},
         {provide: ShareService, useValue: shareService},
         {provide: TurnSignalService, useValue: turnSignalService}
       ]
@@ -167,7 +164,21 @@ describe('LobbyComponent', () => {
     expect(qrCode.componentInstance.path).toBe(expected.path);
   });
 
-  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share button');
+  it('enlarges the QR code on a tap and closes it on the next one', () => {
+    fixture.detectChanges();
+    const dialog: HTMLDialogElement = fixture.nativeElement.querySelector('.www-qr-dialog');
+    expect(dialog.open).toBeFalse();
+
+    fixture.nativeElement.querySelector('.www-code-card__qr').click();
+    expect(dialog.open).toBeTrue();
+    expect(dialog.querySelector('www-qr-code path')!.getAttribute('d'))
+      .toBe(fixture.nativeElement.querySelector('.www-code-card__qr path').getAttribute('d'));
+
+    dialog.querySelector('svg')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    expect(dialog.open).toBeFalse();
+  });
+
+  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share-icon');
 
   it('opens the share sheet from the icon next to the code', () => {
     shareService.canShare.and.returnValue(true);
@@ -236,18 +247,6 @@ describe('LobbyComponent', () => {
     expect(TestBed.inject(LanguageService).language()).toBe(Language.en);
   });
 
-  it('leaves the game and returns to the welcome page', fakeAsync(() => {
-    const emitted: InitializationState[] = [];
-    component.initializationStateEmitter.subscribe(state => emitted.push(state));
-    sessionService.leave.and.resolveTo();
-
-    component.leaveGame();
-    tick();
-
-    expect(sessionService.leave).toHaveBeenCalled();
-    expect(emitted).toEqual([InitializationState.WELCOME_PAGE]);
-  }));
-
   it('enables start only for the host once the minimum players joined', () => {
     component['onLobbyUpdate'](lobby({players: [{id: 'host-1', playerName: 'A'}]}));
     expect(component.canStart).toBeFalse();
@@ -257,6 +256,24 @@ describe('LobbyComponent', () => {
         {id: '3', playerName: 'C'}, {id: '4', playerName: 'D'}]
     }));
     expect(component.canStart).toBeTrue();
+  });
+
+  it('shows a free seat for every player still missing, and tells the host how many', () => {
+    const freeSeats = () => fixture.nativeElement.querySelectorAll('.www-player--empty').length;
+    const missing = () => TestBed.inject(LanguageService).t('lobby.missingMany', {count: 2});
+    fixture.detectChanges();
+    push(lobby({minimumPlayers: 3, players: [{id: 'host-1', playerName: 'A'}]}));
+    fixture.detectChanges();
+    expect(freeSeats()).toBe(2);
+    expect(fixture.nativeElement.textContent).toContain(missing());
+
+    push(lobby({
+      minimumPlayers: 3,
+      players: [{id: 'host-1', playerName: 'A'}, {id: '2', playerName: 'B'}, {id: '3', playerName: 'C'}]
+    }));
+    fixture.detectChanges();
+    expect(freeSeats()).toBe(0);
+    expect(fixture.nativeElement.textContent).not.toContain(missing());
   });
 
   it('does not offer start to a non-host', () => {

@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InitializationContainerComponent } from './initialization-container.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { StateService } from "../../service/state.service";
+import { GameState } from "../../model/game-state";
 import { InitializationState } from "../../model/initialization-state";
 
 describe('InitializationContainerComponent', () => {
@@ -29,6 +30,21 @@ describe('InitializationContainerComponent', () => {
     fixture.detectChanges();
 
     expect(component.state).toBe(InitializationState.LOBBY);
+  });
+
+  it('returns to the welcome page when the player leaves the lobby, but not while they have a seat', () => {
+    const state = TestBed.inject(StateService);
+    state.setGameId('ABCD');
+    state.setPlayerId('me');
+    fixture.detectChanges();
+
+    state.setState(GameState.INITIALIZATION);
+    expect(component.state).toBe(InitializationState.LOBBY);
+
+    state.setGameId('');
+    state.setPlayerId('');
+    state.leaveGame();
+    expect(component.state).toBe(InitializationState.WELCOME_PAGE);
   });
 
   it('should create', () => {

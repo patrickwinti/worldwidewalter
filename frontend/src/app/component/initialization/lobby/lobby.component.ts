@@ -3,7 +3,6 @@ import { GameService } from "../../../service/game.service";
 import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
 import { LanguageService } from "../../../service/language.service";
-import { SessionService } from "../../../service/session.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
 import { InitializationState } from "../../../model/initialization-state";
@@ -30,7 +29,6 @@ export class LobbyComponent implements OnInit, OnDestroy {
   constructor(private gameService: GameService,
               private stateService: StateService,
               private wsService: WsService,
-              private sessionService: SessionService,
               private languageService: LanguageService,
               private shareService: ShareService,
               private turnSignalService: TurnSignalService,
@@ -100,14 +98,6 @@ export class LobbyComponent implements OnInit, OnDestroy {
       () => { /* transition happens for everyone via the "started" broadcast */ },
       () => { /* ignore; the button simply stays available */ }
     );
-  }
-
-  /**
-   * Leaves the lobby, e.g. after joining the wrong game, and returns to the welcome page.
-   */
-  async leaveGame(): Promise<void> {
-    await this.sessionService.leave();
-    this.initializationStateEmitter.emit(InitializationState.WELCOME_PAGE);
   }
 
   get minimumPlayers(): number {

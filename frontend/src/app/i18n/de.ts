@@ -17,6 +17,7 @@ export const de: Translations = {
   'language.gameLabel': 'Sprache des Spiels',
 
   'app.confirmLeave': 'Spiel wirklich verlassen? Deine Punkte gehen dabei verloren.',
+  'app.confirmLeaveLobby': 'Spiel wirklich verlassen?',
 
   'welcome.titleLead': 'Der wahre',
   'welcome.lede': 'Ein Satz, ein fehlendes Wort. Alle bluffen — du errätst, welcher Vorschlag von der Sphinx stammt.',
@@ -52,6 +53,7 @@ export const de: Translations = {
   'lobby.rounds': 'Runden: {count}',
   'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
   'lobby.qrHint': 'Scannen und direkt mitspielen',
+  'lobby.enlargeQr': 'QR-Code vergrössern',
   'lobby.copied': 'Kopiert!',
   'lobby.share': 'Teilen',
   'lobby.shareText': 'Spiel mit bei Worldwide Walter!',
@@ -77,6 +79,7 @@ export const de: Translations = {
   'prompts.fullPlayer': 'Mehr Sätze kannst du nicht hinzufügen.',
   'prompts.fullGame': 'Das Spiel hat jetzt genug Sätze.',
   'prompts.duplicate': 'Diesen Satz gibt es im Spiel schon.',
+  'prompts.close': 'Fertig',
   'prompts.error': 'Das hat nicht geklappt. Bitte nochmals versuchen.',
 
   'rules.label': 'Spielregeln',

@@ -18,6 +18,7 @@ export const en = {
   'language.gameLabel': 'Game language',
 
   'app.confirmLeave': 'Really leave the game? You will lose your points.',
+  'app.confirmLeaveLobby': 'Really leave the game?',
 
   'welcome.titleLead': 'The real',
   'welcome.lede': 'One sentence, one missing word. Everyone bluffs — you guess which suggestion came from the Sphinx.',
@@ -53,6 +54,7 @@ export const en = {
   'lobby.rounds': 'Rounds: {count}',
   'lobby.qrLabel': 'QR code with the link to this game',
   'lobby.qrHint': 'Scan to join this game',
+  'lobby.enlargeQr': 'Enlarge the QR code',
   'lobby.copied': 'Copied!',
   'lobby.share': 'Share',
   'lobby.shareText': 'Join my game of Worldwide Walter!',
@@ -78,6 +80,7 @@ export const en = {
   'prompts.fullPlayer': 'You have added as many sentences as you can.',
   'prompts.fullGame': 'The game has enough sentences now.',
   'prompts.duplicate': 'This sentence is already in the game.',
+  'prompts.close': 'Done',
   'prompts.error': 'That did not work. Please try again.',
 
   'rules.label': 'Game rules',

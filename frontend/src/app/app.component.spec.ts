@@ -4,6 +4,7 @@ import { AppComponent } from './app.component';
 import { GameState } from './model/game-state';
 import { GameService } from './service/game.service';
 import { StateService } from './service/state.service';
+import { LanguageService } from './service/language.service';
 import { SessionService } from './service/session.service';
 import { getGameServiceMock, getStateServiceMock } from './testing/mock-services';
 
@@ -82,6 +83,23 @@ describe('AppComponent', () => {
     stateService.getCurrentState.and.returnValue(GameState.GAME_ENDED);
     await fixture.componentInstance.leaveGame();
     expect(confirm).toHaveBeenCalledTimes(1);
+    expect(sessionService.leave).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers to leave as soon as the player has a seat, and asks without mentioning points in the lobby', async () => {
+    const confirm = spyOn(window, 'confirm').and.returnValue(true);
+    stateService.isInitializing.and.returnValue(true);
+    stateService.getCurrentState.and.returnValue(GameState.INITIALIZATION);
+    fixture.componentInstance.ready = true;
+    signedIn('', '', 'ABCD');
+    expect(fixture.componentInstance.hasSeat).toBeFalse();
+    signedIn('public-id', 'secret-token', 'ABCD');
+    expect(fixture.componentInstance.hasSeat).toBeTrue();
+    expect(fixture.componentInstance.showGameChip).toBeFalse();
+
+    await fixture.componentInstance.leaveGame();
+
+    expect(confirm).toHaveBeenCalledOnceWith(TestBed.inject(LanguageService).t('app.confirmLeaveLobby'));
     expect(sessionService.leave).toHaveBeenCalledTimes(1);
   });
 

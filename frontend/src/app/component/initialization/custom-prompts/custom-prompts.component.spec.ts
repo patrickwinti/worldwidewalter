@@ -66,7 +66,36 @@ describe('CustomPromptsComponent', () => {
     show(prompt('a'));
 
     expect(texts()).toEqual(['a likes WALTER']);
-    expect(element().querySelector('summary')!.textContent).toContain(t('prompts.total', {count: 4}));
+    expect(element().querySelector('.www-own-prompts-trigger')!.textContent).toContain(t('prompts.total', {count: 4}));
+  }));
+
+  it('opens in a sheet and closes again, by the button or a tap beside it', fakeAsync(() => {
+    show(prompt('a'));
+    const sheet = element().querySelector('dialog')!;
+    const open = () => element().querySelector<HTMLButtonElement>('.www-own-prompts-trigger')!.click();
+    expect(sheet.open).toBeFalse();
+
+    open();
+    expect(sheet.open).toBeTrue();
+    field().click();
+    expect(sheet.open).toBeTrue();
+    element().querySelector<HTMLButtonElement>('.www-own-prompts__close')!.click();
+    expect(sheet.open).toBeFalse();
+
+    open();
+    sheet.click();
+    expect(sheet.open).toBeFalse();
+  }));
+
+  it('keeps an unfinished sentence when the sheet is closed', fakeAsync(() => {
+    show();
+    const sheet = element().querySelector('dialog')!;
+    sheet.showModal();
+    type('I like');
+    sheet.close();
+    sheet.showModal();
+
+    expect(field().value).toBe('I like');
   }));
 
   it('renders markup in a sentence as text', fakeAsync(() => {
@@ -81,7 +110,7 @@ describe('CustomPromptsComponent', () => {
     fixture.detectChanges();
     tick();
 
-    expect(element().querySelector('details')).toBeNull();
+    expect(element().querySelector('button')).toBeNull();
   }));
 
   it('adds a sentence and empties the field for the next one', fakeAsync(() => {

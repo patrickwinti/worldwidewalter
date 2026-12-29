@@ -179,7 +179,13 @@ class GameServiceImpl implements GameService {
             reassignHost(g);
             return g;
         });
+        // Also sent once the game has started: a client that missed the start while reconnecting
+        // is still on the lobby screen, and only moves on with the next lobby broadcast.
         gameNotifier.notifyLobbyChanged(game);
+        if (game.isStarted()) {
+            // The others may be waiting for the player who just left.
+            gameNotifier.notifyRoundChanged(game);
+        }
     }
 
     @Override

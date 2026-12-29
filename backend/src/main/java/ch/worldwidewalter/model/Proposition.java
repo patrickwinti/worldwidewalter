@@ -8,6 +8,8 @@ import lombok.ToString;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -33,6 +35,9 @@ public class Proposition {
     /** Copy-on-write, because it is read without the lock that guards changes; see Round. */
     @Getter
     private final List<String> playerIds = new CopyOnWriteArrayList<>();
+    /** Ids of the players who laughed about this answer once the round was over. */
+    @Getter
+    private final Set<String> laughs = ConcurrentHashMap.newKeySet();
 
     /**
      * @param id   identifies the proposition

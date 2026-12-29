@@ -459,6 +459,15 @@ class GameControllerTest {
     }
     
     @Test
+    void enterRound_204_resume() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.put("/api/games/{gameId}/rounds", GAME_ID).param("resume", "true")
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
+                .andExpect(status().isNoContent());
+        verify(gameService).resumeRound(GAME_ID, PLAYER_ID);
+        verify(gameService, never()).enterRound(any(), any());
+    }
+
+    @Test
     void enterRound_204() throws Exception {
         doNothing().when(gameService).enterRound(any(), any());
         mvc.perform(MockMvcRequestBuilders.put("/api/games/{gameId}/rounds", GAME_ID)

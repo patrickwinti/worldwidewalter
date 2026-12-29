@@ -20,7 +20,7 @@ describe('GameService', () => {
     gameApi = jasmine.createSpyObj<GameControllerService>('GameControllerService',
       ['createGame', 'enterGame', 'startGame', 'leaveGame', 'rejoinGame', 'getLobby', 'enterRound', 'getRound']);
     roundApi = jasmine.createSpyObj<RoundControllerService>('RoundControllerService',
-      ['getRoundResults', 'selectProposition', 'submitProposition', 'getAllPropositionForRound']);
+      ['getRoundResults', 'selectProposition', 'submitProposition', 'getAllPropositionForRound', 'addLaugh', 'removeLaugh', 'guessAuthors']);
     appInfoApi = jasmine.createSpyObj<AppInfoControllerService>('AppInfoControllerService', ['getVersion']);
     customPromptApi = jasmine.createSpyObj<CustomPromptControllerService>('CustomPromptControllerService',
       ['getCustomPrompts', 'addCustomPrompt', 'removeCustomPrompt']);
@@ -217,5 +217,25 @@ describe('GameService', () => {
 
       expect(deadline).toBeUndefined();
     });
+  });
+
+  it('gives a laugh and takes it back in the background', () => {
+    service.setLaugh('r1', 'p1', true);
+    service.setLaugh('r1', 'p1', false);
+
+    for (const call of [roundApi.addLaugh.calls.mostRecent(), roundApi.removeLaugh.calls.mostRecent()]) {
+      expect(call.args.slice(0, 3)).toEqual(['r1', 'p1', 'secret-token']);
+      expect((call.args[5] as any).context.get(SKIP_LOADING)).toBeTrue();
+    }
+  });
+
+  it('saves the guesses of the Sphinx in the background', () => {
+    const guesses = [{propositionId: 'p1', playerId: 'anna'}];
+
+    service.guessAuthors('r1', guesses);
+
+    const args = roundApi.guessAuthors.calls.mostRecent().args;
+    expect(args.slice(0, 3)).toEqual(['r1', 'secret-token', {guesses}]);
+    expect((args[5] as any).context.get(SKIP_LOADING)).toBeTrue();
   });
 });

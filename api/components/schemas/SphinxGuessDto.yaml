@@ -1,0 +1,12 @@
+title: SphinxGuessDto
+description: Whom the sphinx took for the author of a proposition, and whether that was right.
+type: object
+required:
+  - playerName
+  - correct
+properties:
+  playerName:
+    type: string
+  correct:
+    type: boolean
+    description: True if the player is an author of the proposition; one of several is enough.

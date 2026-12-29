@@ -20,7 +20,8 @@
                               [round]="round"
                               [propositionSelectionDto]="propositionSelectionDto"
                               [currentPlayerId]="getCurrentPlayerId()"
-                              (selectedPropositionEmitter)="submitSelection($event)">
+                              (selectedPropositionEmitter)="submitSelection($event)"
+                              (guessesEmitter)="saveGuesses($event)">
       </www-select-proposition>
       <ng-template #waitingForPropositions>
         <div class="www-wait">

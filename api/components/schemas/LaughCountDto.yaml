@@ -1,0 +1,12 @@
+title: LaughCountDto
+description: How many players laughed about one proposition.
+type: object
+required:
+  - propositionId
+  - count
+properties:
+  propositionId:
+    type: string
+  count:
+    type: integer
+    format: int32

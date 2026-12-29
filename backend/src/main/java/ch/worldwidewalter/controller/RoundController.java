@@ -1,19 +1,26 @@
 package ch.worldwidewalter.controller;
 
 import ch.worldwidewalter.api.RoundControllerApi;
+import ch.worldwidewalter.dto.AuthorGuessDto;
+import ch.worldwidewalter.dto.AuthorGuessesDto;
+import ch.worldwidewalter.dto.LaughsDto;
 import ch.worldwidewalter.dto.PropositionSelectionDto;
 import ch.worldwidewalter.dto.PropositionSubmissionDto;
 import ch.worldwidewalter.dto.ResultDto;
+import ch.worldwidewalter.mapper.LaughsMapper;
 import ch.worldwidewalter.mapper.ResultMapper;
 import ch.worldwidewalter.mapper.RoundMapper;
 import ch.worldwidewalter.service.PlayerAuthenticationService;
+import ch.worldwidewalter.service.RoundError;
 import ch.worldwidewalter.service.RoundService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -68,7 +75,7 @@ public class RoundController implements RoundControllerApi {
         String playerId = authenticationService.authenticateForRound(roundId, playerToken).getId();
         var round = roundService.getRoundReadyForSelections(roundId, playerId);
         logger.log(Level.INFO, "round selections returned {0}", round);
-        return ResponseEntity.ok(RoundMapper.toSelectionDto(roundId, round, playerId));
+        return ResponseEntity.ok(RoundMapper.toSelectionDto(roundId, roundService.getGameForRound(roundId), round, playerId));
     }
 
     @Override
@@ -77,6 +84,41 @@ public class RoundController implements RoundControllerApi {
         var round = roundService.getRoundClosedForSelections(roundId, playerId);
         var game = roundService.getGameForRound(roundId);
         logger.log(Level.INFO, "game results returned {0}", game.getId());
-        return ResponseEntity.ok(ResultMapper.toRoundResults(game, round));
+        return ResponseEntity.ok(ResultMapper.toRoundResults(game, round, playerId));
+    }
+
+    @Override
+    public ResponseEntity<Void> guessAuthors(String roundId, String playerToken, AuthorGuessesDto guesses) {
+        String playerId = authenticationService.authenticateForRound(roundId, playerToken).getId();
+        roundService.guessAuthors(roundId, playerId, toMap(guesses));
+        logger.log(Level.INFO, "sphinx guessed {0} authors", guesses.getGuesses().size());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<LaughsDto> addLaugh(String roundId, String propositionId, String playerToken) {
+        return setLaugh(roundId, propositionId, playerToken, true);
+    }
+
+    @Override
+    public ResponseEntity<LaughsDto> removeLaugh(String roundId, String propositionId, String playerToken) {
+        return setLaugh(roundId, propositionId, playerToken, false);
+    }
+
+    private ResponseEntity<LaughsDto> setLaugh(String roundId, String propositionId, String playerToken, boolean laughing) {
+        String playerId = authenticationService.authenticateForRound(roundId, playerToken).getId();
+        var round = roundService.setLaugh(roundId, playerId, propositionId, laughing);
+        return ResponseEntity.ok(LaughsMapper.toDto(round));
+    }
+
+    private static Map<String, String> toMap(AuthorGuessesDto guesses) {
+        Map<String, String> authorPerProposition = new HashMap<>();
+        for (AuthorGuessDto guess : guesses.getGuesses()) {
+            // A JSON null entry passes Bean Validation.
+            if (guess == null || authorPerProposition.put(guess.getPropositionId(), guess.getPlayerId()) != null) {
+                throw new RoundError.InvalidGuessException("an entry is null, or a proposition is named twice");
+            }
+        }
+        return authorPerProposition;
     }
 }

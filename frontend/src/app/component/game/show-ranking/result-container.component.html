@@ -1,23 +1,11 @@
 <div class="www-screen">
   <ng-container *ngIf="result$ | async as result; else waitingForSelections">
-    <div class="www-reveal">
-      <p class="www-kicker">{{ (getSphinxProposition(result) ? 'results.sphinxAnswer' : 'results.noSphinxAnswer') | t }}</p>
-      <www-prompt-display [prompt]="prompt"
-                          [proposition]="getSphinxProposition(result) ?? []">
-      </www-prompt-display>
-    </div>
-
-    <div class="www-field-group">
+    <www-answer-reveal [round]="round" [result]="result" [prompt]="prompt">
+    <div class="www-field-group" afterReveal>
       <p class="www-label">{{ 'results.ranking' | t }}</p>
       <www-ranking-display [sortedResults]="sortRanking(result.ranking)">
       </www-ranking-display>
     </div>
-
-    <details class="www-card www-disclosure">
-      <summary>{{ 'results.allSuggestions' | t }}</summary>
-      <www-selection-disclosure [selections]="result.selections">
-      </www-selection-disclosure>
-    </details>
 
     <div class="www-dock www-dock--solid" *ngIf="extensionDeadline !== undefined; else nextRound">
       <www-count-down [deadline]="extensionDeadline"></www-count-down>
@@ -36,6 +24,7 @@
                 [disabled]="missingPlayers > 0" (click)="continue()">{{ 'common.continue' | t }}</button>
       </div>
     </ng-template>
+    </www-answer-reveal>
   </ng-container>
 
   <ng-template #waitingForSelections>

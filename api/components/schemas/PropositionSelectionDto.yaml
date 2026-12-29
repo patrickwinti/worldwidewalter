@@ -24,3 +24,15 @@ properties:
       Time left for picking a proposition when the response was built, in milliseconds; 0 once the
       deadline has passed. Clients count down from this rather than comparing the deadline with
       their own clock, which may be wrong. Absent when the phase has no deadline.
+  authorCandidates:
+    type: array
+    description: >-
+      Only for the sphinx, who may guess the authors during the voting - the other players who
+      submitted a proposition, sorted by name so that the order gives nothing away.
+    items:
+      $ref: './PlayerDto.yaml'
+  authorGuesses:
+    type: array
+    description: Only for the sphinx - the guesses saved so far, e.g. to go on after a reload.
+    items:
+      $ref: './AuthorGuessDto.yaml'

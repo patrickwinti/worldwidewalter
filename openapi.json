@@ -1,6 +1,87 @@
 {
   "components" : {
     "schemas" : {
+      "AuthorGuessDto" : {
+        "description" : "The sphinx's guess who wrote one proposition.",
+        "properties" : {
+          "playerId" : {
+            "description" : "Public id of the player the sphinx takes for the author.",
+            "type" : "string"
+          },
+          "propositionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "playerId", "propositionId" ],
+        "title" : "AuthorGuessDto"
+      },
+      "AuthorGuessesDto" : {
+        "description" : "All guesses of the sphinx in a round. Replaces the ones sent before.",
+        "properties" : {
+          "guesses" : {
+            "default" : null,
+            "description" : "At most one guess per proposition, and every player at most once, as each wrote only one. Empty to take all guesses back.",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthorGuessDto"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "guesses" ],
+        "title" : "AuthorGuessesDto"
+      },
+      "AwardDto" : {
+        "description" : "An award for the whole match, computed from its finished rounds. Awards without a meaningful winner are left out.",
+        "properties" : {
+          "type" : {
+            "description" : "BEST_BLUFFER - lured the most votes away from the sphinx with their own suggestions; BEST_SPHINX_READER - found the sphinx's answer most often; MOST_PREDICTABLE_SPHINX - as the sphinx, was found by the largest share of the votes; FUNNIEST_ANSWER - the suggestion with the most laughs.",
+            "enum" : [ "BEST_BLUFFER", "BEST_SPHINX_READER", "MOST_PREDICTABLE_SPHINX", "FUNNIEST_ANSWER" ],
+            "type" : "string"
+          },
+          "value" : {
+            "description" : "What the winner achieved - votes received (BEST_BLUFFER), correct picks (BEST_SPHINX_READER), share of the votes in percent (MOST_PREDICTABLE_SPHINX) or laughs (FUNNIEST_ANSWER).",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "winners" : {
+            "default" : null,
+            "description" : "Usually one entry; several if they are tied.",
+            "items" : {
+              "$ref" : "#/components/schemas/AwardWinnerDto"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "type", "value", "winners" ],
+        "title" : "AwardDto"
+      },
+      "AwardWinnerDto" : {
+        "description" : "One winner of an award - a player, or for FUNNIEST_ANSWER an answer with its authors.",
+        "properties" : {
+          "gaps" : {
+            "default" : null,
+            "description" : "The winning answer, one entry per gap of the prompt. Only for FUNNIEST_ANSWER.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "playerNames" : {
+            "default" : null,
+            "description" : "The winning player. Several only for an answer that more than one player wrote.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "prompt" : {
+            "description" : "Prompt of the winning answer, with its gaps marked. Only for FUNNIEST_ANSWER.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "playerNames" ],
+        "title" : "AwardWinnerDto"
+      },
       "CustomPromptDto" : {
         "description" : "A prompt a player wrote for this game. Only ever returned to its author.",
         "properties" : {
@@ -110,6 +191,44 @@
         },
         "required" : [ "language", "playerName" ],
         "title" : "GameCreationRequestDto"
+      },
+      "LaughCountDto" : {
+        "description" : "How many players laughed about one proposition.",
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "propositionId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "count", "propositionId" ],
+        "title" : "LaughCountDto"
+      },
+      "LaughsDto" : {
+        "description" : "The laughs of a finished round, as one count per proposition; who laughed is not told. Also pushed on the /topic/games/{gameId}/laughs WebSocket topic whenever one is given or taken back.",
+        "properties" : {
+          "counts" : {
+            "default" : null,
+            "description" : "One entry per proposition of the round.",
+            "items" : {
+              "$ref" : "#/components/schemas/LaughCountDto"
+            },
+            "type" : "array"
+          },
+          "revision" : {
+            "description" : "Grows with every change in the round. Of two payloads the one with the higher revision is the newer, in whatever order they arrive.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "roundId" : {
+            "description" : "The round the laughs belong to. Players may still be looking at the results of an earlier round than others.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "counts", "revision", "roundId" ],
+        "title" : "LaughsDto"
       },
       "LobbyDto" : {
         "description" : "Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.",
@@ -237,17 +356,37 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "own" : {
+            "description" : "Whether the requesting player wrote this proposition, alone or with others.",
+            "type" : "boolean"
+          },
           "readOnly" : {
             "description" : "True when this player may not select this proposition - the sphinx selects nothing, and nobody may select a proposition only they themselves wrote.",
             "type" : "boolean"
           }
         },
-        "required" : [ "gaps", "id", "numberOfAuthors", "readOnly" ],
+        "required" : [ "gaps", "id", "numberOfAuthors", "own", "readOnly" ],
         "title" : "PropositionDto"
       },
       "PropositionSelectionDto" : {
         "description" : "Every proposition of the round, shuffled, for the players to pick from.",
         "properties" : {
+          "authorCandidates" : {
+            "default" : null,
+            "description" : "Only for the sphinx, who may guess the authors during the voting - the other players who submitted a proposition, sorted by name so that the order gives nothing away.",
+            "items" : {
+              "$ref" : "#/components/schemas/PlayerDto"
+            },
+            "type" : "array"
+          },
+          "authorGuesses" : {
+            "default" : null,
+            "description" : "Only for the sphinx - the guesses saved so far, e.g. to go on after a reload.",
+            "items" : {
+              "$ref" : "#/components/schemas/AuthorGuessDto"
+            },
+            "type" : "array"
+          },
           "propositions" : {
             "default" : null,
             "items" : {
@@ -312,6 +451,17 @@
       "ResultDto" : {
         "description" : "The scoreboard, plus how the round's propositions were voted on.",
         "properties" : {
+          "awards" : {
+            "default" : null,
+            "description" : "Awards of the match so far, in the order to present them. Only on the whole-game results; empty if none is deserved yet.",
+            "items" : {
+              "$ref" : "#/components/schemas/AwardDto"
+            },
+            "type" : "array"
+          },
+          "laughs" : {
+            "$ref" : "#/components/schemas/LaughsDto"
+          },
           "ranking" : {
             "default" : null,
             "items" : {
@@ -440,6 +590,11 @@
       "SelectionDto" : {
         "description" : "One proposition of the finished round, with its authors and who picked it.",
         "properties" : {
+          "authorPoints" : {
+            "description" : "Points its author earned with this proposition. Zero if several players wrote it, as nobody earns anything then.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "authors" : {
             "default" : null,
             "description" : "Names of the players who wrote this proposition.",
@@ -455,6 +610,22 @@
             },
             "type" : "array"
           },
+          "laughedByMe" : {
+            "description" : "Whether the requesting player has laughed about this proposition.",
+            "type" : "boolean"
+          },
+          "own" : {
+            "description" : "Whether the requesting player is an author; nobody may laugh about their own.",
+            "type" : "boolean"
+          },
+          "propositionId" : {
+            "type" : "string"
+          },
+          "selectorPoints" : {
+            "description" : "Points each player who picked this proposition earned with that.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "selectors" : {
             "default" : null,
             "description" : "Names of the players who picked this proposition.",
@@ -463,13 +634,30 @@
             },
             "type" : "array"
           },
+          "sphinxGuess" : {
+            "$ref" : "#/components/schemas/SphinxGuessDto"
+          },
           "sphinxResponse" : {
             "description" : "Whether this was the sphinx's proposition - the one players were hunting for.",
             "type" : "boolean"
           }
         },
-        "required" : [ "authors", "gaps", "selectors", "sphinxResponse" ],
+        "required" : [ "authorPoints", "authors", "gaps", "laughedByMe", "own", "propositionId", "selectorPoints", "selectors", "sphinxResponse" ],
         "title" : "SelectionDto"
+      },
+      "SphinxGuessDto" : {
+        "description" : "Whom the sphinx took for the author of a proposition, and whether that was right.",
+        "properties" : {
+          "correct" : {
+            "description" : "True if the player is an author of the proposition; one of several is enough.",
+            "type" : "boolean"
+          },
+          "playerName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "correct", "playerName" ],
+        "title" : "SphinxGuessDto"
       },
       "VersionDto" : {
         "description" : "Which build of the application is running.",
@@ -1424,6 +1612,17 @@
             "type" : "string"
           },
           "style" : "simple"
+        }, {
+          "description" : "Set when coming back, e.g. after a reload, rather than continuing on purpose. A player who took part in the current round then stays in it even if it is finished, so that they still get to see its results; otherwise this makes no difference.",
+          "explode" : true,
+          "in" : "query",
+          "name" : "resume",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          },
+          "style" : "form"
         } ],
         "responses" : {
           "204" : {
@@ -1573,6 +1772,85 @@
         },
         "summary" : "Host starts the game so the first round can begin",
         "tags" : [ "game-controller" ]
+      }
+    },
+    "/api/rounds/{roundId}/author-guesses" : {
+      "put" : {
+        "description" : "Optional and without points; the voting never waits for it. Replaces the guesses sent before. Whether they are right is only told by the round results.",
+        "operationId" : "guessAuthors",
+        "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "roundId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AuthorGuessesDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Guesses saved"
+          },
+          "400" : {
+            "description" : "A guess names a proposition or player that cannot be guessed (unknown, or the sphinx's own), or one of them twice"
+          },
+          "403" : {
+            "description" : "Player is not the sphinx of the round, or the X-PLAYER-TOKEN header does not belong to a player of this round's game"
+          },
+          "404" : {
+            "description" : "Either round or player has not been found"
+          },
+          "409" : {
+            "description" : "The voting is over"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "425" : {
+            "description" : "Proposition phase is still running"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Sphinx guesses who wrote which proposition while the others vote",
+        "tags" : [ "round-controller" ]
       }
     },
     "/api/rounds/{roundId}/propositions" : {
@@ -1795,6 +2073,164 @@
           }
         },
         "summary" : "Player selects proposition",
+        "tags" : [ "round-controller" ]
+      }
+    },
+    "/api/rounds/{roundId}/propositions/{propositionId}/laugh" : {
+      "delete" : {
+        "description" : "Changes nothing if the player has not laughed about it.",
+        "operationId" : "removeLaugh",
+        "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "roundId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Id of the proposition.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "propositionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaughsDto"
+                }
+              }
+            },
+            "description" : "The laughs of the round after the change"
+          },
+          "403" : {
+            "description" : "Player is an author of the proposition, or the X-PLAYER-TOKEN header does not belong to a player of this round's game"
+          },
+          "404" : {
+            "description" : "Either round, proposition or player has not been found"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "425" : {
+            "description" : "The round is still running"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Player takes their laugh about a proposition back",
+        "tags" : [ "round-controller" ]
+      },
+      "put" : {
+        "description" : "Repeating it changes nothing. Possible as long as the round is kept, also after the others have moved on to the next one. Laughs score no points.",
+        "operationId" : "addLaugh",
+        "parameters" : [ {
+          "description" : "Id of the round.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "roundId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Id of the proposition.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "propositionId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LaughsDto"
+                }
+              }
+            },
+            "description" : "The laughs of the round after the change"
+          },
+          "403" : {
+            "description" : "Player is an author of the proposition, or the X-PLAYER-TOKEN header does not belong to a player of this round's game"
+          },
+          "404" : {
+            "description" : "Either round, proposition or player has not been found"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "425" : {
+            "description" : "The round is still running, so laughs could give an answer away"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Player laughs about a proposition of a finished round",
         "tags" : [ "round-controller" ]
       }
     },

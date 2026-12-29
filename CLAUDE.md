@@ -174,7 +174,7 @@ ch.worldwidewalter/
   controller/   GameController, RoundController, CustomPromptController (REST under /api, @CrossOrigin per controller),
                 CapacityExceptionHandler (503 + Retry-After when the server is full)
   service/      GameService, RoundService, CustomPromptService, EntityService, EvaluationService,
-                CleanUpService, LobbyMaintenanceService, RoundMaintenanceService,
+                AwardService, CleanUpService, LobbyMaintenanceService, RoundMaintenanceService,
                 GameNotifier (interface),
                 GameError / RoundError / PlayerError / PropositionError / CustomPromptError hierarchies
   websocket/    WebSocketConfig, ClientDestinationInterceptor, PresenceController,
@@ -183,13 +183,13 @@ ch.worldwidewalter/
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Answer (duplicate rules), Prompt, CustomPrompt,
-                WalterText (the placeholder in a sentence), Deck, Language
+                WalterText (the placeholder in a sentence), Deck, Language, Award
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
   dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
   mapper/       model -> DTO mapping (LobbyMapper, LanguageMapper, DeckMapper, CustomPromptMapper, RoundStatusMapper,
-                RoundMapper, ResultMapper)
+                RoundMapper, ResultMapper, LaughsMapper)
   utils/        RandomProvider, InstantWrapper, GameTransaction, RoundTransaction
   GameProperties   @Value-bound durations/limits from application.properties
 ```
@@ -252,6 +252,18 @@ ch.worldwidewalter/
   scores the selector; the sphinx scores only if some non-sphinx proposition was also selected;
   the sole submitter of a chosen non-sphinx proposition scores; the sphinx may not select, and a
   player may not select their own unique proposition.
+- **Laughs** (`RoundService.setLaugh`): one per player and proposition, not on one's own (nor a shared one),
+  idempotent, without points. Refused with 425 until the round is over, so neither a count nor the
+  403 for an own answer can give an author away; possible afterwards for every round still kept, also
+  by players who are behind the others. `LaughsDto.revision` orders the counts, which reach a
+  client by response, broadcast and refetch.
+- **The sphinx's guesses** who wrote what (`RoundService.guessAuthors`, during the selection phase
+  only) replace each other as a whole. No phase waits for them and they give no points. Only the
+  sphinx's own `PropositionSelectionDto` carries the candidates (sorted by name) and saved guesses; whether
+  they are right is first told by the round results, like all authors.
+- `AwardService` computes the awards of the match for `GET /games/{id}/results` from
+  `Game.getFinishedRounds()` (a round running when the game ends never counts). Its Javadoc and
+  constants define the rules: tied winners share, more than three or too little data means no award.
 - **Duplicate answers:** `Answer` decides by the rules of the game's language whether two answers are
   the same; `docs/glossary.md` lists the rules with examples and `AnswerTest` has them as a table.
   Change all three together. A wrong merge is worse than a missed duplicate (merged answers score
@@ -327,7 +339,7 @@ chosen number of rounds.
 - Clients may only send to `/app/...`: `ClientDestinationInterceptor` silently drops every other
   client message on the inbound channel, since the simple broker would relay one sent to `/topic/...`
   to all subscribers (forged lobby and round messages). They may only subscribe to the exact topics
-  `/topic/games/{gameId}/lobby` and `/topic/games/{gameId}/round` with a literal game id (letters and
+  `/topic/games/{gameId}/lobby`, `.../round` and `.../laughs` with a literal game id (letters and
   digits): the broker takes patterns, so `/topic/**` would receive every game's broadcasts. A new
   topic must be added to `ClientDestinationInterceptor`. It is always on, also with
   `rate-limit.enabled=false`, and runs after `StompRateLimitInterceptor`, so that dropped frames
@@ -335,6 +347,8 @@ chosen number of rounds.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
 - `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
   being waited for, host, round number and total, gameStarted, gameEnded, time left to extend).
+- `/topic/games/{gameId}/laughs` → `LaughsDto` (counts of one finished round, named by `roundId`: players
+  may be looking at different rounds). `AnswerRevealComponent` follows it while the results are open.
 - The service layer only depends on the `GameNotifier` interface; `GameNotifierImpl` in
   `websocket/` is the transport.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an
@@ -371,20 +385,23 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 | GET / POST | `/games/{gameId}/prompts` | Own custom prompts and the limits / add one (lobby only) |
 | DELETE | `/games/{gameId}/prompts/{promptId}` | Remove an own custom prompt (lobby only) |
 | POST | `/games/{gameId}/start` / `/extend` / `/end` / `/restart` | Host-only lifecycle |
-| PUT | `/games/{gameId}/rounds` | Enter/continue into the current round |
+| PUT | `/games/{gameId}/rounds` | Enter/continue into the current round (`?resume=true`: stay at the results of a finished one) |
 | GET | `/games/{gameId}/rounds` | Current round for this player and their next step |
 | GET | `/games/{gameId}/rounds/status` | What the round is waiting for |
-| GET | `/games/{gameId}/results` | Overall ranking |
+| GET | `/games/{gameId}/results` | Overall ranking and awards |
 | POST | `/rounds/{roundId}/propositions` | Submit proposition |
 | GET | `/rounds/{roundId}/propositions` | Propositions to select from |
 | POST | `/rounds/{roundId}/propositions/{propositionId}` | Select proposition |
+| PUT / DELETE | `/rounds/{roundId}/propositions/{propositionId}/laugh` | Laugh about a proposition, or take it back |
+| PUT | `/rounds/{roundId}/author-guesses` | Sphinx guesses the authors (optional) |
 | GET | `/rounds/{roundId}/results` | Round results |
 
 **Game flow:**
 1. Create game (host) → others join via `?gameId=xyz` → **lobby** (live over WS) → host starts
-2. Round: enter/continue → submit proposition → select proposition → results + ranking
+2. Round: enter/continue → submit proposition → select proposition (the sphinx guesses the authors
+   meanwhile) → reveal of the propositions one by one + ranking
 3. Repeat for the chosen number of rounds, plus those the host adds, or until the host ends the game →
-   final screen for everybody; `restart` puts the same players back in the lobby with
+   final screen with the ranking and awards for everybody; `restart` puts the same players back in the lobby with
    scores reset (the prompt deck continues where it left off).
 
 **Configuration** (`backend/src/main/resources/application.properties`; the `dev` profile in
@@ -419,8 +436,8 @@ app.module.ts            NgModule-based (no standalone components), bootstrapped
 component/
   initialization/        InitializationContainer, Welcome, Join, Lobby, CustomPrompts
   game/                  GameContainer, GameProgress, FinalScreen, Round (EnterProposition, SelectProposition,
-                         SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
-                         SelectionDisclosure), CurrentGameInfo, PromptDisplay
+                         AuthorGuess, SphinxDisplay), ShowRanking (ResultContainer, AnswerReveal,
+                         RevealedAnswer, RankingDisplay, Awards), CurrentGameInfo, PromptDisplay
   count-down/ error/ info/ language-switch/ notification/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
             GameStatusService (round topic, host actions), WsService (STOMP), CookieService, NotificationService, LoadingService,
@@ -429,7 +446,7 @@ service/    GameService (facade over @api), SessionService (join/resume/leave), 
 i18n/       en.ts / de.ts (interface texts), TranslatePipe (`t`)
 model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
 shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits),
-            prompt.ts (gaps in a sentence being typed)
+            prompt.ts (gaps in a sentence being typed), reveal-progress.ts
 testing/    mock-services.ts (Jasmine spy factories used by the specs)
 api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import via '@api'
 ```
@@ -459,7 +476,14 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   response arrives (`withDeadline` in `model/timed.ts`). The `*InUtc` deadlines are no longer read
   by the frontend; they stay for pages loaded before this change.
 - `RoundDto.nextStep` (propose / select / results) tells a client where the player left off, so a
-  reload continues the running round in any phase.
+  reload continues the running round in any phase. The first `enterRound` of a page load passes
+  `resume=true`, or a reload at the results would already start the next round.
+- `AnswerRevealComponent` plays the reveal locally from the round results: least picked proposition
+  first, the sphinx's last, then the projected ranking and "Continue". It can be skipped, is not played
+  with `prefers-reduced-motion`, and its progress is kept in `sessionStorage` (`shared/reveal-progress.ts`)
+  so that a reload goes on instead of starting over.
+- `AwardsComponent` (`<www-awards [awards]="result.awards">`) shows the awards of
+  `GameService.getResults` on the final screen; it renders nothing if there are none.
 - `NotificationService` surfaces submissions that never reached the backend (shown as a toast by
   `NotificationComponent`); `GameService` retries
   a player's own proposition/selection twice before giving up.

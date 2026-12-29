@@ -23,6 +23,8 @@ import static ch.worldwidewalter.utils.InstantWrapper.isInFuture;
 @EqualsAndHashCode
 @RequiredArgsConstructor
 public class Round {
+    /** What {@code EvaluationService} awards for picking the sphinx's answer. */
+    private static final int POINTS_FOR_FINDING_SPHINX = 1;
     @NotNull
     private final String id;
     @NotNull
@@ -66,6 +68,14 @@ public class Round {
      */
     private final Map<String, Integer> pointsAwarded = new ConcurrentHashMap<>();
     
+    /**
+     * Whom the sphinx takes for the author of which proposition (proposition id to player id).
+     * Replaced as a whole and never changed, as it is read without the lock.
+     */
+    private volatile Map<String, String> authorGuesses = Map.of();
+    /** Grows with every change of the laughs, so that clients can tell which counts are newer. */
+    private volatile int laughRevision = 0;
+
     @Nullable
     private Player sphinx;
     @Nullable
@@ -227,7 +237,17 @@ public class Round {
      * @return boolean if proposition exists in round
      */
     public boolean hasProposition(String propositionId) {
-        return propositions.stream().anyMatch(proposition -> proposition.getId().equals(propositionId));
+        return findProposition(propositionId).isPresent();
+    }
+
+    /**
+     * Finds the proposition with the given id.
+     *
+     * @param propositionId the id to look for
+     * @return the proposition, or empty if this round has none with that id
+     */
+    public Optional<Proposition> findProposition(String propositionId) {
+        return propositions.stream().filter(proposition -> proposition.getId().equals(propositionId)).findFirst();
     }
 
     /**
@@ -248,6 +268,111 @@ public class Round {
      */
     public Optional<String> findSelectionOf(String playerId) {
         return Optional.ofNullable(selections.get(playerId));
+    }
+
+    /**
+     * Checks whether the sphinx wrote the given proposition, alone or together with others.
+     *
+     * @param proposition a proposition of this round
+     * @return true if it is the answer the others look for
+     */
+    public boolean isSphinxAnswer(Proposition proposition) {
+        return proposition.getPlayerIds().stream().anyMatch(this::isSphinx);
+    }
+
+    /**
+     * Finds the answer of the sphinx.
+     *
+     * @return the sphinx's proposition, or empty if they have not submitted one
+     */
+    public Optional<Proposition> getSphinxAnswer() {
+        return propositions.stream().filter(this::isSphinxAnswer).findFirst();
+    }
+
+    /**
+     * Lists who picked the given proposition.
+     *
+     * @param proposition a proposition of this round
+     * @return ids of the players who selected it
+     */
+    public List<String> getSelectorsOf(Proposition proposition) {
+        return selections.entrySet().stream()
+                .filter(entry -> entry.getValue().equals(proposition.getId()))
+                .map(Map.Entry::getKey)
+                .toList();
+    }
+
+    /**
+     * How many of the points awarded in this round an author earned with the given proposition, as
+     * opposed to those for finding the sphinx's answer.
+     *
+     * @param proposition a proposition of this round
+     * @return the points of its author, 0 if it has several, as they earn nothing
+     */
+    public int getAuthorPoints(Proposition proposition) {
+        if (proposition.hasDuplicates()) {
+            return 0;
+        }
+        String authorId = proposition.getPlayerIds().getFirst();
+        boolean foundSphinx = getSphinxAnswer()
+                .map(answer -> answer.getId().equals(selections.get(authorId)))
+                .orElse(false);
+        return Math.max(0, pointsAwarded.getOrDefault(authorId, 0) - (foundSphinx ? POINTS_FOR_FINDING_SPHINX : 0));
+    }
+
+    /**
+     * How many points each player who picked the given proposition got for that.
+     *
+     * @param proposition a proposition of this round
+     * @return the points per selector
+     */
+    public int getSelectorPoints(Proposition proposition) {
+        return isSphinxAnswer(proposition) ? POINTS_FOR_FINDING_SPHINX : 0;
+    }
+
+    /**
+     * Replaces the sphinx's guesses who wrote what.
+     *
+     * @param guesses player id per proposition id
+     */
+    public void setAuthorGuesses(Map<String, String> guesses) {
+        this.authorGuesses = Map.copyOf(guesses);
+    }
+
+    /**
+     * Records whether a player laughs about a proposition.
+     *
+     * @param playerId    the laughing player
+     * @param proposition a proposition of this round
+     * @param laughing    true to laugh, false to take it back
+     * @return true if that changed anything
+     */
+    public boolean setLaugh(String playerId, Proposition proposition, boolean laughing) {
+        boolean changed = laughing ? proposition.getLaughs().add(playerId) : proposition.getLaughs().remove(playerId);
+        if (changed) {
+            laughRevision++;
+        }
+        return changed;
+    }
+
+    /**
+     * Whether the round was over at the given moment.
+     *
+     * @param moment the moment to check
+     * @return true if both phases had ended by then
+     */
+    public boolean isFinishedAt(Instant moment) {
+        return sphinx != null && selectionSubmissionEnd != null && !selectionSubmissionEnd.isAfter(moment);
+    }
+
+    /**
+     * Whether the given player did anything in this round.
+     *
+     * @param playerId the player to look for
+     * @return true for the sphinx and for everybody who submitted a proposition or a selection
+     */
+    public boolean hasParticipant(String playerId) {
+        return isSphinx(playerId) || selections.containsKey(playerId) || findPropositionOf(playerId).isPresent();
     }
 
     /**

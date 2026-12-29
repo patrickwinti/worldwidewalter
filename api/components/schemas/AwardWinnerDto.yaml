@@ -1,0 +1,20 @@
+title: AwardWinnerDto
+description: One winner of an award - a player, or for FUNNIEST_ANSWER an answer with its authors.
+type: object
+required:
+  - playerNames
+properties:
+  playerNames:
+    type: array
+    description: >-
+      The winning player. Several only for an answer that more than one player wrote.
+    items:
+      type: string
+  prompt:
+    type: string
+    description: Prompt of the winning answer, with its gaps marked. Only for FUNNIEST_ANSWER.
+  gaps:
+    type: array
+    description: The winning answer, one entry per gap of the prompt. Only for FUNNIEST_ANSWER.
+    items:
+      type: string

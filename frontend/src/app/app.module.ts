@@ -22,9 +22,10 @@ import { CountDownComponent } from './component/count-down/count-down.component'
 import { RankingDisplayComponent } from './component/game/show-ranking/ranking-display/ranking-display.component';
 import { EnterPropositionComponent } from "./component/game/round/enter-proposition/enter-proposition.component";
 import { SelectPropositionComponent } from "./component/game/round/select-proposition/select-proposition.component";
-import {
-  SelectionDisclosureComponent
-} from './component/game/show-ranking/selection-disclosure/selection-disclosure.component';
+import { AnswerRevealComponent } from './component/game/show-ranking/answer-reveal/answer-reveal.component';
+import { RevealedAnswerComponent } from './component/game/show-ranking/revealed-answer/revealed-answer.component';
+import { AwardsComponent } from './component/game/show-ranking/awards/awards.component';
+import { AuthorGuessComponent } from './component/game/round/author-guess/author-guess.component';
 import { ErrorComponent } from './component/error/error.component';
 import { InfoComponent } from "./component/info/info.component";
 import { NgOptimizedImage } from "@angular/common";
@@ -58,7 +59,10 @@ import { VersionComponent } from "./component/version/version.component";
     CountDownComponent,
     RankingDisplayComponent,
     SphinxDisplayComponent,
-    SelectionDisclosureComponent,
+    AnswerRevealComponent,
+    RevealedAnswerComponent,
+    AwardsComponent,
+    AuthorGuessComponent,
     ErrorComponent,
     InfoComponent,
     CurrentGameInfoComponent,

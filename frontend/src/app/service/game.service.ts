@@ -6,11 +6,13 @@ import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
 import {
   AppInfoControllerService,
+  AuthorGuessDto,
   CustomPromptControllerService,
   CustomPromptDto,
   CustomPromptsDto,
   GameControllerService,
   GameCreatedDto,
+  LaughsDto,
   LobbyDto,
   PlayerCredentialsDto,
   PlayerJoinRequestDto,
@@ -130,8 +132,12 @@ export class GameService {
       { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false) });
   }
 
-  enterRound(gameId: string): Observable<void> {
-    return this.gameApi.enterRound(gameId, this.playerToken, 'body', false, roundRequest());
+  /**
+   * Enters the current round, or the next one if it is finished. With {@code resume}, a player who
+   * comes back to a finished round they played stays in it, to see its results.
+   */
+  enterRound(gameId: string, resume = false): Observable<void> {
+    return this.gameApi.enterRound(gameId, this.playerToken, resume, 'body', false, roundRequest());
   }
 
   getRound(gameId: string): Observable<Timed<RoundDto>> {
@@ -152,6 +158,25 @@ export class GameService {
   submitPropositionSelection(roundId: string, id: string): Observable<void> {
     return this.roundApi.selectProposition(roundId, id, this.playerToken, 'body', false, roundRequest())
       .pipe(retry({ count: SUBMIT_RETRIES, delay: SUBMIT_RETRY_DELAY_MS }));
+  }
+
+  /**
+   * Saves whom the Sphinx takes for the author of which proposition, replacing earlier guesses. In
+   * the background, so that the answers stay readable.
+   */
+  guessAuthors(roundId: string, guesses: AuthorGuessDto[]): Observable<void> {
+    return this.roundApi.guessAuthors(roundId, this.playerToken, { guesses }, 'body', false, roundRequest(true));
+  }
+
+  /**
+   * Laughs about an answer of a finished round, or takes that back.
+   *
+   * @return the laughs of the round after the change
+   */
+  setLaugh(roundId: string, propositionId: string, laughing: boolean): Observable<LaughsDto> {
+    return laughing
+      ? this.roundApi.addLaugh(roundId, propositionId, this.playerToken, 'body', false, roundRequest(true))
+      : this.roundApi.removeLaugh(roundId, propositionId, this.playerToken, 'body', false, roundRequest(true));
   }
 
   getResultsForRound(roundId: string, skipLoading = false): Observable<ResultDto> {

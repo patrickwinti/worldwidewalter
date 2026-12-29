@@ -26,6 +26,14 @@
 
 **Player token:** A player's secret, handed out only to their own client when they create, join or rejoin a game. It authenticates every request (`X-PLAYER-TOKEN`) and is never shown to the other players.
 
+**Reveal:** The start of the results of a round: the propositions appear one by one with their authors, votes and points, the Sphinx's last.
+
+**Laugh:** A player's reaction to a proposition of a finished round. One per player and proposition, not on one's own, without points.
+
+**Author guess:** The Sphinx's guess who wrote a proposition, made while the others vote. Optional and without points.
+
+**Award:** A distinction for a whole match, computed from its finished rounds: best bluffer, best Sphinx reader, most predictable Sphinx and funniest answer.
+
 ## Duplicate answers
 
 Two propositions are duplicates if every gap is the same after the rules below. The rules are only

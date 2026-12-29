@@ -2,11 +2,18 @@ title: SelectionDto
 description: One proposition of the finished round, with its authors and who picked it.
 type: object
 required:
+  - propositionId
   - authors
   - gaps
   - selectors
   - sphinxResponse
+  - authorPoints
+  - selectorPoints
+  - own
+  - laughedByMe
 properties:
+  propositionId:
+    type: string
   authors:
     type: array
     description: Names of the players who wrote this proposition.
@@ -24,3 +31,21 @@ properties:
   sphinxResponse:
     type: boolean
     description: Whether this was the sphinx's proposition - the one players were hunting for.
+  authorPoints:
+    type: integer
+    format: int32
+    description: >-
+      Points its author earned with this proposition. Zero if several players wrote it, as nobody
+      earns anything then.
+  selectorPoints:
+    type: integer
+    format: int32
+    description: Points each player who picked this proposition earned with that.
+  own:
+    type: boolean
+    description: Whether the requesting player is an author; nobody may laugh about their own.
+  laughedByMe:
+    type: boolean
+    description: Whether the requesting player has laughed about this proposition.
+  sphinxGuess:
+    $ref: './SphinxGuessDto.yaml'

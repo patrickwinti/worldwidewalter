@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Round;
 
 /**
  * Notifies subscribers of a game that its state changed: the lobby (a player joined or left,
@@ -24,4 +25,13 @@ public interface GameNotifier {
      * @param game the game whose round changed
      */
     void notifyRoundChanged(Game game);
+
+    /**
+     * Notifies all clients of the game that somebody laughed about an answer of a finished round,
+     * or took it back.
+     *
+     * @param game  the game the round belongs to
+     * @param round the round the answer belongs to, not necessarily the current one
+     */
+    void notifyLaughsChanged(Game game, Round round);
 }

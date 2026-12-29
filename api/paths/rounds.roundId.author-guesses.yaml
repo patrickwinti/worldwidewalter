@@ -1,0 +1,39 @@
+put:
+  tags: [round-controller]
+  operationId: guessAuthors
+  summary: Sphinx guesses who wrote which proposition while the others vote
+  description: >-
+    Optional and without points; the voting never waits for it. Replaces the guesses sent before.
+    Whether they are right is only told by the round results.
+  parameters:
+    - $ref: '../components/parameters/RoundIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/AuthorGuessesDto.yaml'
+  responses:
+    '204':
+      description: Guesses saved
+    '400':
+      description: >-
+        A guess names a proposition or player that cannot be guessed (unknown, or the sphinx's
+        own), or one of them twice
+    '403':
+      description: >-
+        Player is not the sphinx of the round, or the X-PLAYER-TOKEN header does not belong to a
+        player of this round's game
+    '404':
+      description: Either round or player has not been found
+    '409':
+      description: The voting is over
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
+    '425':
+      description: Proposition phase is still running
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

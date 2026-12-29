@@ -1,7 +1,7 @@
 import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject, throwError } from "rxjs";
-import { RankingDto, RoundStatusDto } from "@api";
+import { AwardDto, RankingDto, RoundStatusDto } from "@api";
 import { FinalScreenComponent } from './final-screen.component';
 import { GameService } from "../../../service/game.service";
 import { GameStatusService } from "../../../service/game-status.service";
@@ -56,6 +56,20 @@ describe('FinalScreenComponent', () => {
     expect(gameService.getResults).toHaveBeenCalledWith('ABCD');
     expect(entries!.map((entry: RankingDto) => entry.playerName)).toEqual(['Ben', 'Cleo', 'Anna']);
     expect(element().querySelector('h2')!.textContent).toBe('Ben wins!');
+  });
+
+  it('starts at the top, where the winner is', () => {
+    const scrollTo = spyOn(window, 'scrollTo');
+    fixture.detectChanges();
+    expect(scrollTo.calls.mostRecent().args as unknown[]).toEqual([{ top: 0 }]);
+  });
+
+  it('hands the awards of the match to their component', () => {
+    const awards: AwardDto[] = [{ type: 'BEST_BLUFFER', value: 4, winners: [{ playerNames: ['Ben'] }] }];
+    gameService.getResults.and.returnValue(of({ ranking: ranking({ Ben: 4 }), selections: [], awards }));
+    fixture.detectChanges();
+    const shown: { awards?: AwardDto[] } | null = element().querySelector('www-awards') as any;
+    expect(shown?.awards).toEqual(awards);
   });
 
   it('names everybody who won, or nobody', () => {

@@ -33,6 +33,16 @@ put:
   parameters:
     - $ref: '../components/parameters/GameIdPath.yaml'
     - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+    - name: resume
+      in: query
+      required: false
+      description: >-
+        Set when coming back, e.g. after a reload, rather than continuing on purpose. A player who
+        took part in the current round then stays in it even if it is finished, so that they still
+        get to see its results; otherwise this makes no difference.
+      schema:
+        type: boolean
+        default: false
   responses:
     '204':
       description: >-

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
-import { PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@api";
+import { AuthorGuessDto, PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@api";
 import { GameState } from "../../../model/game-state";
 import { Timed } from "../../../model/timed";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
@@ -33,6 +33,9 @@ export class RoundComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   /** A submission may take a while on a bad connection; the expiring timer must not repeat it. */
   private submitting = false;
+  /** Guesses waiting to be saved; only the latest ones matter. */
+  private unsavedGuesses: AuthorGuessDto[] | undefined;
+  private savingGuesses = false;
 
   constructor(private stateService: StateService,
               private gameService: GameService,
@@ -108,6 +111,24 @@ export class RoundComponent implements OnInit, OnDestroy {
     }
     this.submitting = false;
     this.stateService.setState(GameState.SELECT_PROPOSITION);
+  }
+
+  /**
+   * Saves the Sphinx's guesses in the background, one request after the other so that an older one
+   * cannot arrive last. They are only for fun: one that comes too late or fails is let go.
+   */
+  async saveGuesses(guesses: AuthorGuessDto[]): Promise<void> {
+    this.unsavedGuesses = guesses;
+    if (this.savingGuesses) {
+      return;
+    }
+    this.savingGuesses = true;
+    while (this.unsavedGuesses) {
+      const next: AuthorGuessDto[] = this.unsavedGuesses;
+      this.unsavedGuesses = undefined;
+      await firstValueFrom(this.gameService.guessAuthors(this.round.id, next)).catch(() => undefined);
+    }
+    this.savingGuesses = false;
   }
 
   getCurrentPlayerId(): string {

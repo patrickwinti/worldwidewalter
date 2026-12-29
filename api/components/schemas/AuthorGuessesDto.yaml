@@ -1,0 +1,13 @@
+title: AuthorGuessesDto
+description: All guesses of the sphinx in a round. Replaces the ones sent before.
+type: object
+required:
+  - guesses
+properties:
+  guesses:
+    type: array
+    description: >-
+      At most one guess per proposition, and every player at most once, as each wrote only one.
+      Empty to take all guesses back.
+    items:
+      $ref: './AuthorGuessDto.yaml'

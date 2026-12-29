@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { SelectPropositionComponent } from './select-proposition.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
+import { By } from '@angular/platform-browser';
+import { RoundDto } from '@api';
 import { TranslatePipe } from '../../../../i18n/translate.pipe';
 
 describe('SelectPropositionComponent', () => {
@@ -32,7 +34,7 @@ describe('SelectPropositionComponent', () => {
     });
 
     it('submits the pick that was marked but not confirmed', () => {
-      component.pick({id: 'p1', gaps: ['a'], numberOfAuthors: 1, readOnly: false});
+      component.pick({id: 'p1', gaps: ['a'], numberOfAuthors: 1, readOnly: false, own: false});
 
       component.continue();
 
@@ -44,5 +46,22 @@ describe('SelectPropositionComponent', () => {
 
       expect(emitted).toHaveBeenCalledOnceWith(undefined);
     });
+  });
+
+  it('lets the Sphinx guess the authors instead of voting', () => {
+    component.currentPlayerId = 'me';
+    component.round = {id: 'r1', sphinx: {id: 'me', playerName: 'Me'}} as RoundDto;
+    component.propositionSelectionDto = {roundId: 'r1', propositions: [
+      {id: 'p1', gaps: ['a'], numberOfAuthors: 1, readOnly: true, own: false}]};
+    const guesses = jasmine.createSpy('guesses');
+    component.guessesEmitter.subscribe(guesses);
+    fixture.detectChanges();
+
+    const authorGuess = fixture.debugElement.query(By.css('www-author-guess'));
+    authorGuess.triggerEventHandler('guessesChanged', []);
+
+    expect(guesses).toHaveBeenCalledOnceWith([]);
+    expect(fixture.nativeElement.querySelector('.www-choices')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.www-dock button')).toBeNull();
   });
 });

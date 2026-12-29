@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { GameState } from "../../model/game-state";
 import { StateService } from "../../service/state.service";
-import { catchError, Observable, Subscription, switchMap, tap, throwError } from "rxjs";
+import { catchError, identity, Observable, Subscription, switchMap, tap, throwError, timeout } from "rxjs";
 import { RoundDto } from "@api";
 import { Timed } from "../../model/timed";
 import { GameService } from "../../service/game.service";
@@ -15,6 +15,9 @@ const STATE_FOR_NEXT_STEP: Record<RoundDto.NextStepEnum, GameState> = {
   [RoundDto.NextStepEnum.SELECT]: GameState.SELECT_PROPOSITION,
   [RoundDto.NextStepEnum.RESULTS]: GameState.SHOW_RESULTS_AND_RANKING,
 };
+
+/** See {@code getRoundObservable}. */
+const RESUME_TIMEOUT_MS = 5000;
 
 @Component({
   selector: 'www-game-container',
@@ -38,7 +41,7 @@ export class GameContainerComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.subscribeToGameState();
-    this.getRoundObservable();
+    this.getRoundObservable(true);
     this.gameStatusService.follow();
   }
 
@@ -57,11 +60,21 @@ export class GameContainerComponent implements OnInit, OnDestroy {
       });
   }
 
-  private getRoundObservable(): void {
+  /**
+   * Enters a round and waits for it to start.
+   *
+   * @param resume for the first round this page shows. After a reload that may be a finished one,
+   *   whose results the player should still see. If the others start the next round in the very
+   *   moment between the two requests, this player is in neither and would wait in vain; so after a
+   *   while they just enter, which changes nothing for somebody who is in the round.
+   */
+  private getRoundObservable(resume = false): void {
     this.httpErr = null;
-    this.round$ = this.gameService.enterRound(this.stateService.getGameId()).pipe(
+    const gameId = this.stateService.getGameId();
+    this.round$ = this.gameService.enterRound(gameId, resume).pipe(
       switchMap(() => {
-        return this.gameService.getRound(this.stateService.getGameId()).pipe(
+        return this.gameService.getRound(gameId).pipe(
+          resume ? timeout({ first: RESUME_TIMEOUT_MS, with: () => this.enterAndGetRound(gameId) }) : identity,
           tap(round => {
             // Set here too: a player coming back to the results never sees the round screen.
             this.stateService.setPrompt(round.prompt);
@@ -75,6 +88,10 @@ export class GameContainerComponent implements OnInit, OnDestroy {
         return throwError(() => new Error(err.message));
       })
     )
+  }
+
+  private enterAndGetRound(gameId: string): Observable<Timed<RoundDto>> {
+    return this.gameService.enterRound(gameId).pipe(switchMap(() => this.gameService.getRound(gameId)));
   }
 
   showRoundComponent(): boolean {

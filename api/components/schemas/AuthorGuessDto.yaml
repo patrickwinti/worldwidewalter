@@ -1,0 +1,12 @@
+title: AuthorGuessDto
+description: The sphinx's guess who wrote one proposition.
+type: object
+required:
+  - propositionId
+  - playerId
+properties:
+  propositionId:
+    type: string
+  playerId:
+    type: string
+    description: Public id of the player the sphinx takes for the author.

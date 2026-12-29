@@ -17,6 +17,7 @@ import ch.worldwidewalter.mapper.RoundMapper;
 import ch.worldwidewalter.mapper.RoundStatusMapper;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
+import ch.worldwidewalter.service.AwardService;
 import ch.worldwidewalter.service.GameService;
 import ch.worldwidewalter.service.PlayerAuthenticationService;
 import ch.worldwidewalter.websocket.PlayerSessionRegistry;
@@ -48,12 +49,14 @@ public class GameController implements GameControllerApi {
     private final GameService gameService;
     private final PlayerSessionRegistry sessionRegistry;
     private final PlayerAuthenticationService authenticationService;
+    private final AwardService awardService;
 
     GameController(GameService gameService, PlayerSessionRegistry sessionRegistry,
-                   PlayerAuthenticationService authenticationService) {
+                   PlayerAuthenticationService authenticationService, AwardService awardService) {
         this.gameService = gameService;
         this.sessionRegistry = sessionRegistry;
         this.authenticationService = authenticationService;
+        this.awardService = awardService;
     }
 
     @Override
@@ -129,7 +132,7 @@ public class GameController implements GameControllerApi {
     public ResponseEntity<ResultDto> getGameResults(String gameId) {
         Game game = gameService.getGame(gameId);
         logger.log(Level.INFO, "game results returned {0}", game.getId());
-        return ResponseEntity.ok(ResultMapper.toGameResults(game));
+        return ResponseEntity.ok(ResultMapper.toGameResults(game, awardService.getAwards(game)));
     }
 
     @Override
@@ -141,9 +144,13 @@ public class GameController implements GameControllerApi {
     }
 
     @Override
-    public ResponseEntity<Void> enterRound(String gameId, String playerToken) {
+    public ResponseEntity<Void> enterRound(String gameId, String playerToken, Boolean resume) {
         String playerId = authenticationService.authenticate(gameId, playerToken).getId();
-        gameService.enterRound(gameId, playerId);
+        if (Boolean.TRUE.equals(resume)) {
+            gameService.resumeRound(gameId, playerId);
+        } else {
+            gameService.enterRound(gameId, playerId);
+        }
         logger.log(Level.INFO, "{0} will participate next round", playerId);
         return ResponseEntity.noContent().build();
     }

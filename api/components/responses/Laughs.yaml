@@ -1,0 +1,5 @@
+description: The laughs of the round after the change
+content:
+  application/json:
+    schema:
+      $ref: '../schemas/LaughsDto.yaml'

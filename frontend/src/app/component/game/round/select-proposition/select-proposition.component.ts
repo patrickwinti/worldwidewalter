@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
-import { PropositionDto, PropositionSelectionDto, RoundDto } from "@api";
+import { AuthorGuessDto, PropositionDto, PropositionSelectionDto, RoundDto } from "@api";
 import { Timed } from "../../../../model/timed";
 
 
@@ -14,6 +14,8 @@ export class SelectPropositionComponent {
   @Input() propositionSelectionDto: Timed<PropositionSelectionDto>;
   @Input() currentPlayerId: string;
   @Output() selectedPropositionEmitter = new EventEmitter<string>();
+  /** The Sphinx's guesses who wrote what, whenever they change. */
+  @Output() guessesEmitter = new EventEmitter<AuthorGuessDto[]>();
 
   selectedId: string | undefined;
 
@@ -38,9 +40,9 @@ export class SelectPropositionComponent {
     return this.round.sphinx?.id === this.currentPlayerId;
   }
 
-  /** True for the player's own proposition(s) — shown but not selectable. */
+  /** True for the player's own proposition(s) — shown but not selectable. Not used for the sphinx. */
   isOwn(proposition: PropositionDto): boolean {
-    return proposition.readOnly && !this.isSphinx();
+    return proposition.readOnly;
   }
 
   showContinueButton(): boolean {

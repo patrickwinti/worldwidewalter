@@ -195,6 +195,67 @@ class RoundServiceImpl implements RoundService {
     }
     
     @Override
+    public void guessAuthors(@NotNull String roundId, @NotNull String playerId, @NotNull Map<String, String> guesses) {
+        verifyPlayerIsActive(roundId, playerId);
+        entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
+            if (!round.isSphinx(playerId)) {
+                throw new RoundError.IllegalOperationException();
+            }
+            if (!game.canAcceptSelectionForRound(round)) {
+                if (game.canAcceptPropositionsForRound(round)) {
+                    throw new RoundError.IllegalStateException();
+                }
+                throw new RoundError.ConflictException("Round no longer accepts guesses");
+            }
+            // The propositions may have been completed by a dropout nobody has noticed yet.
+            game.closeCompletedPhase(round);
+            verifyGuessesFitRound(round, guesses);
+            round.setAuthorGuesses(guesses);
+            return round;
+        });
+    }
+
+    /**
+     * Rejects guesses that could not possibly be right. The reasons only repeat what the sphinx
+     * knows anyway: their own answer, and who submitted one.
+     */
+    private static void verifyGuessesFitRound(Round round, Map<String, String> guesses) {
+        for (String propositionId : guesses.keySet()) {
+            boolean canBeGuessed = round.findProposition(propositionId)
+                    .map(proposition -> !round.isSphinxAnswer(proposition))
+                    .orElse(false);
+            if (!canBeGuessed) {
+                throw new RoundError.InvalidGuessException("not a proposition of another player");
+            }
+        }
+        if (guesses.values().stream().anyMatch(id -> round.isSphinx(id) || round.findPropositionOf(id).isEmpty())) {
+            throw new RoundError.InvalidGuessException("not a player who submitted a proposition");
+        }
+        if (Set.copyOf(guesses.values()).size() != guesses.size()) {
+            throw new RoundError.InvalidGuessException("a player is named twice");
+        }
+    }
+
+    @Override
+    public Round setLaugh(@NotNull String roundId, @NotNull String playerId, @NotNull String propositionId, boolean laughing) {
+        // Before the end of the round, a laugh or a refused one could give an author away.
+        Round closedRound = getRoundClosedForSelections(roundId, playerId);
+        Game changedGame = entityService.editRound(roundId, (game, round) -> {
+            var proposition = round.findProposition(propositionId)
+                    .orElseThrow(() -> new PropositionError.NotFoundException(propositionId));
+            if (proposition.hasSubmitter(playerId)) {
+                throw new RoundError.IllegalOperationException();
+            }
+            return round.setLaugh(playerId, proposition, laughing) ? game : null;
+        });
+        if (changedGame != null) {
+            gameNotifier.notifyLaughsChanged(changedGame, closedRound);
+        }
+        return closedRound;
+    }
+
+    @Override
     public Round getRoundReadyForSelections(final @NotNull String roundId, final @NotNull String playerId) throws RoundError.NotFoundException, RoundError.IllegalStateException, PlayerError.NotFoundException {
         verifyPlayerIsActive(roundId, playerId);
         closeCompletedPhaseOfRound(roundId);

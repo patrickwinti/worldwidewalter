@@ -1,0 +1,34 @@
+title: AwardDto
+description: >-
+  An award for the whole match, computed from its finished rounds. Awards without a meaningful
+  winner are left out.
+type: object
+required:
+  - type
+  - value
+  - winners
+properties:
+  type:
+    type: string
+    description: >-
+      BEST_BLUFFER - lured the most votes away from the sphinx with their own suggestions;
+      BEST_SPHINX_READER - found the sphinx's answer most often;
+      MOST_PREDICTABLE_SPHINX - as the sphinx, was found by the largest share of the votes;
+      FUNNIEST_ANSWER - the suggestion with the most laughs.
+    enum:
+      - BEST_BLUFFER
+      - BEST_SPHINX_READER
+      - MOST_PREDICTABLE_SPHINX
+      - FUNNIEST_ANSWER
+  value:
+    type: integer
+    format: int32
+    description: >-
+      What the winner achieved - votes received (BEST_BLUFFER), correct picks
+      (BEST_SPHINX_READER), share of the votes in percent (MOST_PREDICTABLE_SPHINX) or laughs
+      (FUNNIEST_ANSWER).
+  winners:
+    type: array
+    description: Usually one entry; several if they are tied.
+    items:
+      $ref: './AwardWinnerDto.yaml'

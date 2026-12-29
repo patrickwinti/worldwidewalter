@@ -261,7 +261,7 @@ class GameEndingTest {
         gameService.leaveGame(gameId, players.getLast().getId());
         gameService.enterGame(gameId, "Next match");
 
-        assertEquals(ranking, ResultMapper.toGameResults(game).getRanking().stream()
+        assertEquals(ranking, ResultMapper.toGameResults(game, List.of()).getRanking().stream()
                 .map(entry -> new Standing(entry.getPlayerName(), entry.getPoints()))
                 .toList());
     }

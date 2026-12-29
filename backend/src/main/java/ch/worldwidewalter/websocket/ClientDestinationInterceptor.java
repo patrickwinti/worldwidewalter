@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 /**
  * Lets clients send messages to the application only ({@code /app/...}), never to the broker, and
- * subscribe only to the lobby and round topics of one game they name.
+ * subscribe only to the lobby, round and laughs topics of one game they name.
  *
  * <p>The simple broker listens on the client inbound channel too and relays whatever a client
  * sends to a {@code /topic} destination to all its subscribers. Without this check anybody who
@@ -34,7 +34,7 @@ class ClientDestinationInterceptor implements ChannelInterceptor {
      * The topics {@link GameNotifierImpl} broadcasts to. The game id is limited to letters and
      * digits (room codes are letters), which rules out every pattern character.
      */
-    private static final Pattern ALLOWED_TOPIC = Pattern.compile("/topic/games/[A-Za-z0-9]+/(lobby|round)");
+    private static final Pattern ALLOWED_TOPIC = Pattern.compile("/topic/games/[A-Za-z0-9]+/(lobby|round|laughs)");
 
     /**
      * Lets the frame through, or drops it ({@code null}) if it is a message that is not addressed

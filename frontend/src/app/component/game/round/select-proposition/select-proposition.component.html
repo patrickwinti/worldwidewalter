@@ -1,13 +1,16 @@
-<h3 class="www-select__heading">
-  {{ (isSphinx() ? 'selection.headingSphinx' : 'selection.heading') | t }}
-</h3>
+<www-author-guess *ngIf="isSphinx()"
+                  [propositionSelectionDto]="propositionSelectionDto"
+                  (guessesChanged)="guessesEmitter.emit($event)">
+</www-author-guess>
 
-<div class="www-choices">
+<h3 *ngIf="!isSphinx()" class="www-select__heading">{{ 'selection.heading' | t }}</h3>
+
+<div *ngIf="!isSphinx()" class="www-choices">
   <button *ngFor="let proposition of propositionSelectionDto.propositions" type="button"
           class="www-choice"
           [class.www-choice--selected]="selectedId === proposition.id"
           [class.www-choice--own]="isOwn(proposition)"
-          [disabled]="proposition.readOnly || isSphinx()"
+          [disabled]="proposition.readOnly"
           (click)="pick(proposition)">
     <span class="www-choice__tick" *ngIf="!isOwn(proposition)"></span>
     <span class="www-choice__mark" *ngIf="isOwn(proposition)" aria-hidden="true">

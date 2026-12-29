@@ -1,10 +1,12 @@
 package ch.worldwidewalter.mapper;
 
+import ch.worldwidewalter.dto.AuthorGuessDto;
 import ch.worldwidewalter.dto.PlayerDto;
 import ch.worldwidewalter.dto.PropositionDto;
 import ch.worldwidewalter.dto.PropositionSelectionDto;
 import ch.worldwidewalter.dto.RoundDto;
 import ch.worldwidewalter.dto.RoundDto.NextStepEnum;
+import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.InstantWrapper;
@@ -13,6 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -40,14 +43,16 @@ public final class RoundMapper {
     }
 
     /**
-     * Lists the round's propositions in random order for the given player to pick from.
+     * Lists the round's propositions in random order for the given player to pick from. The sphinx,
+     * who cannot pick, gets the players to guess the authors from instead.
      *
      * @param roundId  id the round was requested under, echoed back to the client
+     * @param game     the game the round belongs to
      * @param round    the round to map
      * @param playerId id of the player the payload is for
      * @return the selection payload
      */
-    public static PropositionSelectionDto toSelectionDto(String roundId, Round round, String playerId) {
+    public static PropositionSelectionDto toSelectionDto(String roundId, Game game, Round round, String playerId) {
         boolean isSphinx = isSphinx(round, playerId);
         List<PropositionDto> propositions = new ArrayList<>(round.getPropositions()
                 .stream()
@@ -55,13 +60,36 @@ public final class RoundMapper {
                         proposition.getId(),
                         proposition.getGaps(),
                         proposition.getPlayerIds().size(),
-                        isReadOnly(proposition, playerId, isSphinx)))
+                        isReadOnly(proposition, playerId, isSphinx),
+                        proposition.hasSubmitter(playerId)))
                 .toList());
         Collections.shuffle(propositions);
 
         return new PropositionSelectionDto(roundId, propositions)
+                .authorCandidates(isSphinx ? authorCandidates(game, round) : List.of())
+                .authorGuesses(isSphinx ? authorGuesses(round) : List.of())
                 .selectionSubmissionEndInUtc(round.getSelectionSubmissionEnd())
                 .selectionRemainingMs(remainingMs(round.getSelectionSubmissionEnd()));
+    }
+
+    /**
+     * The other players who submitted something. Which ones is no secret, since everybody sees whom
+     * the round waits for, but the order must not follow that of the propositions.
+     */
+    private static List<PlayerDto> authorCandidates(Game game, Round round) {
+        return round.getPropositions().stream()
+                .flatMap(proposition -> proposition.getPlayerIds().stream())
+                .filter(id -> !round.isSphinx(id))
+                .map(id -> new PlayerDto(id, game.getPlayerNameFromId(id)))
+                .filter(player -> player.getPlayerName() != null)
+                .sorted(Comparator.comparing(PlayerDto::getPlayerName, String.CASE_INSENSITIVE_ORDER))
+                .toList();
+    }
+
+    private static List<AuthorGuessDto> authorGuesses(Round round) {
+        return round.getAuthorGuesses().entrySet().stream()
+                .map(guess -> new AuthorGuessDto(guess.getKey(), guess.getValue()))
+                .toList();
     }
 
     /**

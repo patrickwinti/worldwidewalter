@@ -86,7 +86,7 @@ class RoundMapperTest {
     }
 
     private Long selectionRemainingMs() {
-        return RoundMapper.toSelectionDto(round.getId(), round, player.getId()).getSelectionRemainingMs();
+        return RoundMapper.toSelectionDto(round.getId(), createGame(), round, player.getId()).getSelectionRemainingMs();
     }
 
     private NextStepEnum nextStep() {

@@ -10,6 +10,8 @@
         <p class="www-label">{{ 'final.ranking' | t }}</p>
         <www-ranking-display [sortedResults]="entries"></www-ranking-display>
       </div>
+
+      <www-awards [awards]="ranking.awards"></www-awards>
     </ng-container>
     <ng-template #unavailable>
       <p class="www-lede">{{ 'final.unavailable' | t }}</p>

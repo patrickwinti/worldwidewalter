@@ -14,3 +14,12 @@ properties:
     description: Empty on the whole-game results, which have no single round to break down.
     items:
       $ref: './SelectionDto.yaml'
+  laughs:
+    $ref: './LaughsDto.yaml'
+  awards:
+    type: array
+    description: >-
+      Awards of the match so far, in the order to present them. Only on the whole-game results;
+      empty if none is deserved yet.
+    items:
+      $ref: './AwardDto.yaml'

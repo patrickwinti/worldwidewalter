@@ -1,13 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnDestroy, OnInit } from '@angular/core';
 import { catchError, map, Observable, of, Subscription } from "rxjs";
-import { RankingDto, RoundStatusDto } from "@api";
+import { AwardDto, RankingDto, RoundStatusDto } from "@api";
 import { GameService } from "../../../service/game.service";
 import { GameStatusService } from "../../../service/game-status.service";
 import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
 import { StateService } from "../../../service/state.service";
 
-/** Shown to everybody once the game has ended: the final ranking and the way to another match. */
+/** Shown to everybody once the game has ended: the final ranking, the awards and the way to another match. */
 @Component({
   selector: 'www-final-screen',
   templateUrl: './final-screen.component.html',
@@ -17,7 +17,7 @@ import { StateService } from "../../../service/state.service";
 export class FinalScreenComponent implements OnInit, OnDestroy {
   readonly status$ = this.gameStatusService.getStatusObservable();
   /** Best player first; null if the ranking could not be loaded, e.g. because the game is gone. */
-  ranking$: Observable<{ entries: RankingDto[] | null }>;
+  ranking$: Observable<{ entries: RankingDto[] | null, awards?: AwardDto[] }>;
 
   private polling = new Subscription();
 
@@ -29,8 +29,10 @@ export class FinalScreenComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    // Whoever had scrolled down in the results must not miss who won.
+    window.scrollTo({ top: 0 });
     this.ranking$ = this.gameService.getResults(this.stateService.getGameId()).pipe(
-      map(result => ({ entries: [...result.ranking].sort((a, b) => b.points - a.points) })),
+      map(result => ({ entries: [...result.ranking].sort((a, b) => b.points - a.points), awards: result.awards })),
       catchError(() => of({ entries: null }))
     );
     this.polling = this.gameStatusService.keepFresh().subscribe();

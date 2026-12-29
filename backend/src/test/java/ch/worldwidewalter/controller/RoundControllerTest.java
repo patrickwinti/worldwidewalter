@@ -20,13 +20,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.web.WebAppConfiguration;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.time.Duration;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.Map;
 import static ch.worldwidewalter.TestHelper.*;
 import static ch.worldwidewalter.TimeHelper.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -46,6 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebAppConfiguration
 class RoundControllerTest {
     private static final String PROPOSITION_ID = "-0-";
+    private static final String LAUGH_PATH = "/api/rounds/{roundId}/propositions/{propositionId}/laugh";
     private static final String GAME_ID = "123";
     private static final String PLAYER_ID = "456";
     private static final String ROUND_ID = "789";
@@ -167,6 +170,7 @@ class RoundControllerTest {
         round.addProposition(createProposition(PLAYER_ID, "prop 2", "prop 3"));
         List<Proposition> propositions = round.getPropositions();
         when(roundService.getRoundReadyForSelections(any(), any())).thenReturn(round);
+        when(roundService.getGameForRound(any())).thenReturn(createGame());
         doReturn(sphinx).when(authenticationService).authenticateForRound(ROUND_ID, sphinx.getToken());
         mvc.perform(MockMvcRequestBuilders.get("/api/rounds/{roundId}/propositions", ROUND_ID)
                         .header(HEADER_PLAYER, sphinx.getToken()))
@@ -208,7 +212,7 @@ class RoundControllerTest {
     
     @Test
     void testFetchResults_200() throws Exception {
-        var round = mock(Round.class);
+        var round = createRound();
         var game = mock(Game.class);
         var p1Id = "p1Id";
         var p2Id = "p2Id";
@@ -219,22 +223,19 @@ class RoundControllerTest {
         var p2prop = "prop2";
         var p1propId = "p1propId";
         var p2propId = "p2propId";
-        var propositions = new ArrayList<Proposition>();
         var prop1 = new Proposition(p1propId, Collections.singletonList(p1prop));
         prop1.submittedBy(p1Id);
         var prop2 = new Proposition(p2propId, Collections.singletonList(p2prop));
         prop2.submittedBy(p2Id);
-        propositions.add(prop1);
-        propositions.add(prop2);
+        round.addProposition(prop1);
+        round.addProposition(prop2);
         
         var points = Map.of(p1Id, 3, p2Id, 1);
-        var selections = Map.of(p2Id, p1propId);
+        round.addSelection(p2Id, p1propId);
         
         when(roundService.getRoundClosedForSelections(any(), any())).thenReturn(round);
         when(roundService.getGameForRound(any())).thenReturn(game);
         when(game.getPoints()).thenReturn(points);
-        when(round.getSelections()).thenReturn(selections);
-        when(round.getPropositions()).thenReturn(propositions);
         when(game.getPlayerNameFromId(p1Id)).thenReturn(p1Name);
         when(game.getPlayerNameFromId(p2Id)).thenReturn(p2Name);
         
@@ -349,6 +350,80 @@ class RoundControllerTest {
                         .header(HEADER_PLAYER, PLAYER_TOKEN)
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isBadRequest());
+    }
+    //endregion
+
+    //region laughs and guesses
+    @Test
+    void testLaugh_200() throws Exception {
+        var round = createRound();
+        var proposition = createProposition("1", "prop 1");
+        round.addProposition(proposition);
+        round.setLaugh(PLAYER_ID, proposition, true);
+        when(roundService.setLaugh(any(), any(), any(), anyBoolean())).thenReturn(round);
+        String expected = String.format("{\"roundId\":\"%s\",\"revision\":1,\"counts\":[{\"propositionId\":\"%s\",\"count\":1}]}",
+                round.getId(), proposition.getId());
+
+        mvc.perform(MockMvcRequestBuilders.put(LAUGH_PATH, ROUND_ID, PROPOSITION_ID).header(HEADER_PLAYER, PLAYER_TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(content().json(expected, JsonCompareMode.STRICT));
+        verify(roundService).setLaugh(ROUND_ID, PLAYER_ID, PROPOSITION_ID, true);
+
+        mvc.perform(MockMvcRequestBuilders.delete(LAUGH_PATH, ROUND_ID, PROPOSITION_ID).header(HEADER_PLAYER, PLAYER_TOKEN))
+                .andExpect(status().isOk());
+        verify(roundService).setLaugh(ROUND_ID, PLAYER_ID, PROPOSITION_ID, false);
+    }
+
+    @Test
+    void testLaugh_errors() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.put(LAUGH_PATH, ROUND_ID, PROPOSITION_ID).header(HEADER_PLAYER, OTHER_TOKEN))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(roundService);
+
+        when(roundService.setLaugh(any(), any(), any(), anyBoolean()))
+                .thenThrow(new RoundError.IllegalOperationException())
+                .thenThrow(new RoundError.IllegalStateException())
+                .thenThrow(new PropositionError.NotFoundException(PROPOSITION_ID));
+        for (int expected : new int[]{403, 425, 404}) {
+            mvc.perform(MockMvcRequestBuilders.put(LAUGH_PATH, ROUND_ID, PROPOSITION_ID).header(HEADER_PLAYER, PLAYER_TOKEN))
+                    .andExpect(status().is(expected));
+        }
+    }
+
+    @Test
+    void testGuessAuthors_204() throws Exception {
+        guessAuthors(PLAYER_TOKEN, "[{\"propositionId\":\"a\",\"playerId\":\"1\"}]").andExpect(status().isNoContent());
+        guessAuthors(PLAYER_TOKEN, "[]").andExpect(status().isNoContent());
+
+        verify(roundService).guessAuthors(ROUND_ID, PLAYER_ID, Map.of("a", "1"));
+        verify(roundService).guessAuthors(ROUND_ID, PLAYER_ID, Map.of());
+    }
+
+    @Test
+    void testGuessAuthors_400_malformed() throws Exception {
+        for (String guesses : List.of("null", "[null]", "[{\"propositionId\":\"a\"}]", "[{\"playerId\":\"1\"}]",
+                "[{\"propositionId\":\"a\",\"playerId\":\"1\"},{\"propositionId\":\"a\",\"playerId\":\"2\"}]")) {
+            guessAuthors(PLAYER_TOKEN, guesses).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(roundService);
+    }
+
+    @Test
+    void testGuessAuthors_errors() throws Exception {
+        guessAuthors(OTHER_TOKEN, "[]").andExpect(status().isForbidden());
+
+        doThrow(new RoundError.InvalidGuessException("x")).doThrow(new RoundError.IllegalOperationException())
+                .doThrow(new RoundError.ConflictException("over")).when(roundService).guessAuthors(any(), any(), any());
+        for (int expected : new int[]{400, 403, 409}) {
+            guessAuthors(PLAYER_TOKEN, "[]").andExpect(status().is(expected));
+        }
+    }
+
+    private ResultActions guessAuthors(String token, String guesses) throws Exception {
+        return mvc.perform(MockMvcRequestBuilders.put("/api/rounds/{roundId}/author-guesses", ROUND_ID)
+                .content("{\"guesses\":" + guesses + "}")
+                .header(HEADER_PLAYER, token)
+                .contentType(MediaType.APPLICATION_JSON));
     }
     //endregion
 }

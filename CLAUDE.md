@@ -421,7 +421,7 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which
   defines the keys) and `i18n/de.ts`; templates use the `t` pipe, code uses `LanguageService.t()`.
 - The host may switch on the dirty deck when creating a game (`GameCreationRequestDto.dirtyDeck`, off by default); it
-  replaces the standard deck of the game's language. The lobby does not show which deck was picked.
+  replaces the standard deck of the game's language. `LobbyDto.dirtyDeck` shows it to everyone as a badge in the lobby.
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.

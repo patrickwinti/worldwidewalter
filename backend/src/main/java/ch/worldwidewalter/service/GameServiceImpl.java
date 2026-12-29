@@ -53,6 +53,7 @@ class GameServiceImpl implements GameService {
                     gameProperties.getMaximumAmountOfActivePlayersPerGame(),
                     DEFAULT_NUMBER_OF_ROUNDS,
                     language,
+                    dirtyDeck,
                     promptRepository.getPrompts(language, dirtyDeck));
             game.registerPlayer(host);
             game.setHostId(host.getId());

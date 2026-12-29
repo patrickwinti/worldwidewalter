@@ -40,6 +40,7 @@ export const de: Translations = {
 
   'lobby.kicker': 'Warteraum',
   'lobby.heading': 'Teile den Code oder den Link',
+  'lobby.dirtyDeck': 'Versautes Deck · nur für Erwachsene',
   'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
   'lobby.qrHint': 'Scannen und direkt mitspielen',
   'lobby.copied': 'Kopiert!',

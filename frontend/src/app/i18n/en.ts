@@ -41,6 +41,7 @@ export const en = {
 
   'lobby.kicker': 'Waiting room',
   'lobby.heading': 'Share the code or the link',
+  'lobby.dirtyDeck': 'Dirty deck · adults only',
   'lobby.qrLabel': 'QR code with the link to this game',
   'lobby.qrHint': 'Scan to join this game',
   'lobby.copied': 'Copied!',

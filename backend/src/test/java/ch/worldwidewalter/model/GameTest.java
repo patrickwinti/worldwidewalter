@@ -177,7 +177,7 @@ class GameTest {
     @Test
     void testRunningRoundStaysOpenForPresentPlayersWhileAnotherIsAbsent() {
         enableFixedClocked();
-        var game = new Game("12345", 3, 10, 1, Language.EN, PROMPTS);
+        var game = new Game("12345", 3, 10, 1, Language.EN, false, PROMPTS);
         game.addRound(createRound());
         var players = IntStream.range(0, 3).mapToObj(i -> registerPlayer(game)).toList();
         players.forEach(game::moveToActivePlayers);
@@ -310,7 +310,7 @@ class GameTest {
                 new Prompt(WALTER_MARKER + " " + WALTER_MARKER + " hello", List.of("WALTER", "WALTER")),
                 new Prompt(WALTER_MARKER + " says hi", List.of("WALTER")));
         
-        Game game = new Game("12345", 4, 10, 1, Language.EN, originalList);
+        Game game = new Game("12345", 4, 10, 1, Language.EN, false, originalList);
         
         var prompt1 = game.consumePrompt();
         assertEquals(prompt1, originalList.get(0));
@@ -340,7 +340,7 @@ class GameTest {
         Map<String, Integer> evaluation = new HashMap<>();
         evaluation.put(player1, 2);
         evaluation.put(player2, 1);
-        Game game = new Game("12345", 4, 10, 1, Language.EN, List.of());
+        Game game = new Game("12345", 4, 10, 1, Language.EN, false, List.of());
         
         game.addPoints(evaluation);
         assertTrue(game.getPoints().containsKey(player1));

@@ -29,6 +29,9 @@ properties:
     description: How many players must be present before the game can start.
   language:
     $ref: './LanguageDto.yaml'
+  dirtyDeck:
+    type: boolean
+    description: Whether the prompts come from the dirty deck (innuendo, for adults) instead of the standard one.
   ended:
     type: boolean
     description: Whether the host has ended the game.

@@ -61,6 +61,7 @@ class GameServiceTest {
         when(randomProvider.getRoomCode()).thenReturn("WXYZ");
         var dirtyDeck = promptRepository.getPrompts(Language.EN, true);
 
+        assertTrue(gameService.createGame("Host", Language.EN, true).isDirtyDeck());
         assertTrue(dirtyDeck.contains(gameService.createGame("Host", Language.EN, true).consumePrompt()));
         assertFalse(dirtyDeck.contains(gameService.createGame("Host", Language.EN, false).consumePrompt()));
     }

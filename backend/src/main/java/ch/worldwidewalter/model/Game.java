@@ -44,6 +44,9 @@ public class Game {
     @Getter
     @NotNull
     private final Language language;
+    /** Whether the prompts are those of the dirty deck, so that the lobby can say so. */
+    @Getter
+    private final boolean dirtyDeck;
     // The collections below are changed only under the lock of EntityService, but requests and
     // broadcasts read them without it. They must therefore tolerate a change while being iterated.
     private final List<Round> rounds = new CopyOnWriteArrayList<>();

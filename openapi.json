@@ -43,6 +43,10 @@
       "LobbyDto" : {
         "description" : "Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.",
         "properties" : {
+          "dirtyDeck" : {
+            "description" : "Whether the prompts come from the dirty deck (innuendo, for adults) instead of the standard one.",
+            "type" : "boolean"
+          },
           "ended" : {
             "description" : "Whether the host has ended the game.",
             "type" : "boolean"

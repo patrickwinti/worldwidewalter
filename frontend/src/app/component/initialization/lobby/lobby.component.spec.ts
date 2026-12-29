@@ -145,29 +145,34 @@ describe('LobbyComponent', () => {
     expect(qrCode.componentInstance.path).toBe(expected.path);
   });
 
-  const actions = (): HTMLButtonElement[] =>
-    Array.from(fixture.nativeElement.querySelectorAll('.www-code-card__actions button'));
+  const shareIcon = (): HTMLButtonElement => fixture.nativeElement.querySelector('.www-code-card__share button');
 
-  it('offers to share the game next to copying the link', () => {
+  it('opens the share sheet from the icon next to the code', () => {
     shareService.canShare.and.returnValue(true);
     shareService.shareGame.and.resolveTo(true);
     fixture.detectChanges();
-    expect(actions().length).toBe(2);
 
-    actions()[0].click();
+    shareIcon().click();
 
+    expect(shareIcon().title).toBe(TestBed.inject(LanguageService).t('lobby.share'));
     expect(shareService.shareGame).toHaveBeenCalledOnceWith('WXYZ');
   });
 
-  it('only offers to copy the link where the browser cannot share', () => {
+  it('copies the link from the same icon where the browser cannot share', () => {
+    const copyLink = spyOn(component, 'copyLink');
     shareService.canShare.and.returnValue(false);
     fixture.detectChanges();
 
-    expect(actions().length).toBe(1);
+    shareIcon().click();
+
+    expect(shareIcon().title).toBe(TestBed.inject(LanguageService).t('common.copyLink'));
+    expect(shareService.shareGame).not.toHaveBeenCalled();
+    expect(copyLink).toHaveBeenCalledTimes(1);
   });
 
   it('copies the link if sharing failed, but not if the player closed the share sheet', async () => {
     const copyLink = spyOn(component, 'copyLink');
+    shareService.canShare.and.returnValue(true);
     shareService.shareGame.and.resolveTo(true);
     await component.shareLink();
     expect(copyLink).not.toHaveBeenCalled();

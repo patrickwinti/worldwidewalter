@@ -64,7 +64,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
     return this.stateService.getGameId();
   }
 
-  /** Link behind the QR code, the copy button and the share button. */
+  /** Link behind both the QR code and the share icon. */
   get joinUrl(): string {
     return getJoinUrl(this.gameId);
   }
@@ -129,11 +129,11 @@ export class LobbyComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * Opens the share sheet of the device. If that fails, the link is copied instead, so the tap does
-   * not go unanswered.
+   * Opens the share sheet of the device, which also offers to copy the link. Where there is none, or
+   * it fails, the link is copied right away, so the tap does not go unanswered.
    */
   async shareLink(): Promise<void> {
-    if (!await this.shareService.shareGame(this.gameId)) {
+    if (!this.canShare || !await this.shareService.shareGame(this.gameId)) {
       this.copyLink();
     }
   }

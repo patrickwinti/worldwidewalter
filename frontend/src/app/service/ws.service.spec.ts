@@ -32,4 +32,23 @@ describe('WsService', () => {
       headers: {gameId: 'ABCD', playerToken: 'secret-token'}
     });
   });
+
+  it('reports every (re)connect once the topics are subscribed', () => {
+    spyOn(Client.prototype, 'publish');
+    spyOnProperty(Client.prototype, 'connected').and.returnValue(true);
+    const subscribe = spyOn(Client.prototype, 'subscribe').and.returnValue({id: '1', unsubscribe: () => {}});
+    const subscribedBefore: number[] = [];
+    service.getConnectedObservable().subscribe(() => subscribedBefore.push(subscribe.calls.count()));
+
+    service.connect('ABCD', 'secret-token');
+    const client = (service as unknown as { client: Client }).client;
+    service.subscribe('/topic/games/ABCD/lobby', () => {});
+    subscribe.calls.reset();
+    expect(subscribedBefore).toEqual([]);
+
+    client.onConnect({} as IFrame);
+    client.onConnect({} as IFrame);
+
+    expect(subscribedBefore).toEqual([1, 2]);
+  });
 });

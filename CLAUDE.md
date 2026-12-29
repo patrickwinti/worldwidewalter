@@ -309,7 +309,9 @@ the game, when the present players of a running game changed.
 - The service layer only depends on the `GameNotifier` interface; `GameNotifierImpl` in
   `websocket/` is the transport.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an
-  initial snapshot over REST (`LobbyComponent` does exactly this with `GET /games/{id}/lobby`).
+  initial snapshot over REST. Messages sent while the socket is down are lost too, so
+  `LobbyComponent` fetches `GET /games/{id}/lobby` again after every (re)connect
+  (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
 - `OverlaySpinnerComponent` consumes the round topic (plus a `GET /games/{id}/rounds/status`
   snapshot at the start of each wait) to name the players a round is waiting for.
 
@@ -319,9 +321,9 @@ server-side timers as a backstop. A state that waiting cannot change is a **409*
 asking for the propositions of a finished round). A **429** is retried after `Retry-After`
 (1–30 s, at most 5 times in a row), except for creating and joining a game
 (`RETRY_WHEN_THROTTLED` = false), where the page shows `common.tooManyRequests`; a **503** on
-creation shows `common.serverFull`. Requests of a running round also carry `RETRY_UNREACHABLE`:
-they are repeated while the backend cannot be reached (no response, 502–504), so they must stay
-idempotent.
+creation shows `common.serverFull`. Requests of a running round, and the lobby
+refresh after a reconnect, also carry `RETRY_UNREACHABLE`: they are repeated while the backend
+cannot be reached (no response, 502–504), so they must stay idempotent.
 
 **REST endpoints** (all under `/api`):
 

@@ -1,5 +1,6 @@
 import { Injectable, OnDestroy } from '@angular/core';
 import { Client, StompSubscription } from '@stomp/stompjs';
+import { Observable, Subject } from 'rxjs';
 import { AppConfigService } from './app-config.service';
 
 @Injectable({
@@ -12,6 +13,8 @@ export class WsService implements OnDestroy {
   private subscriptions = new Map<string, (body: unknown) => void>();
   // Live STOMP subscriptions of the current connection, so a topic is never subscribed twice.
   private active = new Map<string, StompSubscription>();
+
+  private connected = new Subject<void>();
 
   constructor(private appConfigService: AppConfigService) {}
 
@@ -37,9 +40,20 @@ export class WsService implements OnDestroy {
         // Subscriptions of a dropped connection died with it.
         this.active.clear();
         this.subscriptions.forEach((callback, topic) => this.activateSubscription(topic, callback));
+        this.connected.next();
       }
     });
     this.client.activate();
+  }
+
+  /**
+   * Emits each time the connection has been (re)established and all remembered topics have been
+   * subscribed again. Messages sent while the socket was down are lost, so whoever relies on a
+   * topic should fetch the current state over REST at this point. A connection that is already
+   * up is not reported to a late observer.
+   */
+  getConnectedObservable(): Observable<void> {
+    return this.connected.asObservable();
   }
 
   /**

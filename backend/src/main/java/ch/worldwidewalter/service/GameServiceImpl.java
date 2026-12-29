@@ -238,26 +238,40 @@ class GameServiceImpl implements GameService {
      * backstop would never be reached: a single player idling on the results screen would keep
      * everybody else waiting forever.
      * <p>
-     * The game is read first and only written when the round actually starts, so that polling
-     * does not keep an abandoned game alive past the idle cleanup.
+     * The game is read first and only written when the round can actually start, so that polling
+     * does not keep an abandoned game alive past the idle cleanup. {@code selectSphinx} checks
+     * again under the lock, so of several concurrent polls only one starts and announces the round.
      *
      * @param gameId game identifier
      * @return the game, with the round started if it was due
      */
     private Game startRoundIfWaitElapsed(@NotNull String gameId) {
         Game game = entityService.getGame(gameId);
-        boolean roundWaitingToStart = game.isStarted()
-                && game.getCurrentRoundOptional().map(round -> round.getSphinx() == null).orElse(false)
+        boolean roundReadyToStart = game.isStarted()
+                && isRoundWithoutSphinx(game)
+                && game.hasEnoughPlayers()
                 && game.allExpectedPlayersEntered();
-        if (!roundWaitingToStart) {
+        if (!roundReadyToStart) {
             return game;
         }
-        Game started = entityService.editGame(gameId, g -> {
+        boolean startedByThisPoll = entityService.editGame(gameId, g -> {
+            boolean wasWaiting = isRoundWithoutSphinx(g);
             roundService.selectSphinx(g);
-            return g;
+            return wasWaiting && !isRoundWithoutSphinx(g);
         });
-        gameNotifier.notifyRoundChanged(started);
-        return started;
+        Game current = entityService.getGame(gameId);
+        if (startedByThisPoll) {
+            gameNotifier.notifyRoundChanged(current);
+        }
+        return current;
+    }
+
+    /**
+     * @param game the game to check
+     * @return true if the game has a current round that has not started yet, i.e. has no sphinx
+     */
+    private static boolean isRoundWithoutSphinx(Game game) {
+        return game.getCurrentRoundOptional().map(round -> round.getSphinx() == null).orElse(false);
     }
 
     @Override

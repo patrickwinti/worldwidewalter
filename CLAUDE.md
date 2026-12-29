@@ -198,7 +198,8 @@ ch.worldwidewalter/
 - `EntityService` is the only way to mutate a game/round: `editGame(id, transaction)` applies the
   change under a pessimistic lock and saves — never mutate a `Game` fetched via `getGame`.
 - `CleanUpService` removes games idle > `game.idle-time-before-removal` (scheduled via
-  `@EnableScheduling`).
+  `@EnableScheduling`). Every edit counts as activity, so polls must not edit a game they cannot
+  change: players who only wait (e.g. for a third player) do not keep it alive.
 - **Flood protection** keeps a request flood from exhausting the in-memory state; everything is
   in-process (no external store) and configured under `rate-limit.*`:
   - At most `game.maximum-open-games` games exist at once. `EntityService.saveNewGame` checks the

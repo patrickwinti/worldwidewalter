@@ -1,6 +1,7 @@
 package ch.worldwidewalter.controller;
 
 import ch.worldwidewalter.TestHelper;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -224,13 +225,13 @@ class GameControllerTest {
         var host = createPlayer("Host");
         game.registerPlayer(host);
         game.setHostId(host.getId());
-        when(gameService.createGame("Host", Language.EN, false)).thenReturn(game);
+        when(gameService.createGame("Host", Language.EN, Deck.STANDARD)).thenReturn(game);
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("{\"gameId\":\"" + GAME_ID + "\",\"host\":{\"id\":\"" + host.getId() + "\",\"playerName\":\"Host\",\"token\":\"" + host.getToken() + "\"}}"));
-        verify(gameService).createGame("Host", Language.EN, false);
+        verify(gameService).createGame("Host", Language.EN, Deck.STANDARD);
     }
 
     @Test
@@ -239,27 +240,27 @@ class GameControllerTest {
         var host = createPlayer("Host");
         game.registerPlayer(host);
         game.setHostId(host.getId());
-        when(gameService.createGame("Host", Language.EN, true)).thenReturn(game);
+        when(gameService.createGame("Host", Language.EN, Deck.DIRTY)).thenReturn(game);
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerName\":\"Host\",\"language\":\"en\",\"dirtyDeck\":true}"))
                 .andExpect(status().isOk());
-        verify(gameService).createGame("Host", Language.EN, true);
+        verify(gameService).createGame("Host", Language.EN, Deck.DIRTY);
     }
 
     @Test
     void testCreateGame_409() throws Exception {
-        doThrow(new GameError.ExistAlready()).when(gameService).createGame(anyString(), any(), anyBoolean());
+        doThrow(new GameError.ExistAlready()).when(gameService).createGame(anyString(), any(), any(Deck.class));
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
                 .andExpect(status().isConflict());
-        verify(gameService).createGame(anyString(), any(), anyBoolean());
+        verify(gameService).createGame(anyString(), any(), any(Deck.class));
     }
 
     @Test
     void testCreateGame_503_withRetryAfterWhenTheServerIsFull() throws Exception {
-        doThrow(new GameError.TooManyOpenGamesException()).when(gameService).createGame(anyString(), any(), anyBoolean());
+        doThrow(new GameError.TooManyOpenGamesException()).when(gameService).createGame(anyString(), any(), any(Deck.class));
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerName\":\"Host\",\"language\":\"en\"}"))
@@ -274,7 +275,7 @@ class GameControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isBadRequest());
-        verify(gameService, never()).createGame(any(), any(), anyBoolean());
+        verify(gameService, never()).createGame(any(), any(), any(Deck.class));
     }
 
     @Test
@@ -515,12 +516,12 @@ class GameControllerTest {
         var host = createPlayer(NAME_AT_LIMIT);
         game.registerPlayer(host);
         game.setHostId(host.getId());
-        when(gameService.createGame(NAME_AT_LIMIT, Language.DE, false)).thenReturn(game);
+        when(gameService.createGame(NAME_AT_LIMIT, Language.DE, Deck.STANDARD)).thenReturn(game);
         mvc.perform(MockMvcRequestBuilders.post("/api/games")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"playerName\":\"" + NAME_AT_LIMIT + "\",\"language\":\"de\"}"))
                 .andExpect(status().isOk());
-        verify(gameService).createGame(NAME_AT_LIMIT, Language.DE, false);
+        verify(gameService).createGame(NAME_AT_LIMIT, Language.DE, Deck.STANDARD);
     }
     
     @ParameterizedTest

@@ -1,0 +1,26 @@
+title: CustomPromptsDto
+description: The prompts the requesting player added and that are still to be played, and the limits for adding more.
+type: object
+required:
+  - prompts
+  - maximumPerPlayer
+  - maximumPerGame
+  - maximumGaps
+properties:
+  prompts:
+    type: array
+    description: The player's own prompts that have not been played yet, oldest first.
+    items:
+      $ref: './CustomPromptDto.yaml'
+  maximumPerPlayer:
+    type: integer
+    format: int32
+    description: How many prompts a player may have waiting to be played.
+  maximumPerGame:
+    type: integer
+    format: int32
+    description: How many prompts of all players together may be waiting to be played.
+  maximumGaps:
+    type: integer
+    format: int32
+    description: How many placeholders a prompt may contain.

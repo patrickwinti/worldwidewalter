@@ -1,5 +1,6 @@
 package ch.worldwidewalter.service;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -62,6 +63,26 @@ class RoundServiceTest {
         assertEquals(players.get(0).getId(), round.getPropositions().get(0).getPlayerIds().get(0));
         assertEquals(players.get(1).getId(), round.getPropositions().get(0).getPlayerIds().get(1));
         assertEquals(players.get(2).getId(), round.getPropositions().get(0).getPlayerIds().get(2));
+    }
+    
+    @Test
+    void submitProposition_mergesDuplicatesByTheRulesOfTheGamesLanguage() {
+        enableFixedClocked();
+        var game = mockRoundInRepository(new Game(GAME_ID, 3, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN,
+                Language.DE, Deck.STANDARD, PROMPTS), createRound().getPrompt());
+        var round = Objects.requireNonNull(game.getCurrentRound());
+        var sphinx = Objects.requireNonNull(round.getSphinx());
+        var players = registerActivePlayers(game, 3);
+        
+        roundService.submitProposition(round.getId(), sphinx.getId(), List.of("Der Käse!"));
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("kaese"));
+        roundService.submitProposition(round.getId(), players.get(1).getId(), List.of("the Käse"));
+        // A retry, although by now the answer is shown in the spelling of the sphinx.
+        roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("kaese"));
+        
+        assertEquals(List.of(List.of(sphinx.getId(), players.get(0).getId()), List.of(players.get(1).getId())),
+                round.getPropositions().stream().map(proposition -> List.copyOf(proposition.getPlayerIds())).toList());
+        assertEquals(List.of("Der Käse!"), round.getPropositions().getFirst().getGaps());
     }
     
     @Test
@@ -807,7 +828,7 @@ class RoundServiceTest {
     private RunningRound startThreePlayerRoundWithOneAbsent() {
         enableFixedClocked();
         var game = mockRoundInRepository(new Game(GAME_ID, 3, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN,
-                Language.EN, false, PROMPTS), createRound().getPrompt());
+                Language.EN, Deck.STANDARD, PROMPTS), createRound().getPrompt());
         var round = Objects.requireNonNull(game.getCurrentRound());
         var sphinx = Objects.requireNonNull(round.getSphinx());
         game.registerPlayer(sphinx);

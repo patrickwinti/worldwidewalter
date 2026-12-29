@@ -1,6 +1,7 @@
 package ch.worldwidewalter.repository;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Prompt;
 import org.junit.jupiter.api.Test;
@@ -42,9 +43,9 @@ class PromptRepositoryTest {
 
         PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
 
-        assertEquals(english.size(), promptRepository.getPrompts(Language.EN, false).size());
-        assertTrue(promptRepository.getPrompts(Language.EN, false).containsAll(english));
-        assertEquals(german, promptRepository.getPrompts(Language.DE, false));
+        assertEquals(english.size(), promptRepository.getPrompts(Language.EN, Deck.STANDARD).size());
+        assertTrue(promptRepository.getPrompts(Language.EN, Deck.STANDARD).containsAll(english));
+        assertEquals(german, promptRepository.getPrompts(Language.DE, Deck.STANDARD));
     }
 
     @Test
@@ -60,9 +61,28 @@ class PromptRepositoryTest {
 
         PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
 
-        assertEquals(english, promptRepository.getPrompts(Language.EN, true));
-        assertEquals(german, promptRepository.getPrompts(Language.DE, true));
-        assertTrue(promptRepository.getPrompts(Language.EN, false).isEmpty());
+        assertEquals(english, promptRepository.getPrompts(Language.EN, Deck.DIRTY));
+        assertEquals(german, promptRepository.getPrompts(Language.DE, Deck.DIRTY));
+        assertTrue(promptRepository.getPrompts(Language.EN, Deck.STANDARD).isEmpty());
+    }
+
+    @Test
+    void getPrompts_mixesBothDecksOfTheLanguage() {
+        Resource dirtyDeck = mock(Resource.class);
+        when(gameProperties.getEnglishDeck()).thenReturn(resource);
+        when(gameProperties.getEnglishDirtyDeck()).thenReturn(dirtyDeck);
+        Prompt harmless = new Prompt(WALTER_MARKER + " says hi", List.of("WALTER"));
+        Prompt naughty = new Prompt(WALTER_MARKER + " is naughty", List.of("WALTER"));
+        when(resourceReader.readResource(resource)).thenReturn(List.of(harmless));
+        when(resourceReader.readResource(dirtyDeck)).thenReturn(List.of(naughty));
+
+        PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
+
+        List<Prompt> mixed = promptRepository.getPrompts(Language.EN, Deck.MIXED);
+        assertEquals(2, mixed.size());
+        assertTrue(mixed.containsAll(List.of(harmless, naughty)));
+        assertEquals(List.of(harmless), promptRepository.getPrompts(Language.EN, Deck.STANDARD));
+        assertTrue(promptRepository.getPrompts(Language.DE, Deck.MIXED).isEmpty());
     }
 
     @Test

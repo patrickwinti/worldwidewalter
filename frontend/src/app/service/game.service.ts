@@ -6,6 +6,9 @@ import { AppConfigService } from "./app-config.service";
 import { StateService } from "./state.service";
 import {
   AppInfoControllerService,
+  CustomPromptControllerService,
+  CustomPromptDto,
+  CustomPromptsDto,
   GameControllerService,
   GameCreatedDto,
   LobbyDto,
@@ -19,6 +22,7 @@ import {
   RoundStatusDto,
   VersionDto
 } from "@api";
+import { Deck } from "../model/deck";
 import { Language } from "../model/language";
 import { Timed, withDeadline } from "../model/timed";
 
@@ -59,7 +63,8 @@ export class GameService {
               private roundApi: RoundControllerService,
               private appInfoApi: AppInfoControllerService,
               private stateService: StateService,
-              private appConfigService: AppConfigService) {
+              private appConfigService: AppConfigService,
+              private customPromptApi: CustomPromptControllerService) {
   }
 
   private get playerToken(): string {
@@ -67,11 +72,11 @@ export class GameService {
   }
 
   /**
-   * Creates a game, with the prompts of the dirty deck if asked for. A 429 (too many games from this network) or 503 (server full) is not retried:
+   * Creates a game that draws its prompts from the given deck. A 429 (too many games from this network) or 503 (server full) is not retried:
    * the player asked for it, so the welcome page says why it did not work.
    */
-  requestNewGame(playerName: string, language: Language, dirtyDeck: boolean): Observable<GameCreatedDto> {
-    return this.gameApi.createGame({ playerName, language, dirtyDeck }, 'body', false,
+  requestNewGame(playerName: string, language: Language, deck: Deck): Observable<GameCreatedDto> {
+    return this.gameApi.createGame({ playerName, language, deck }, 'body', false,
       { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false) });
   }
 
@@ -90,6 +95,31 @@ export class GameService {
    */
   refreshLobby(gameId: string): Observable<LobbyDto> {
     return this.gameApi.getLobby(gameId, 'body', false, roundRequest(true));
+  }
+
+  /**
+   * The sentences this player has added to the game and the limits for adding more. Loaded in the
+   * background, as the lobby is usable without them.
+   */
+  getCustomPrompts(gameId: string): Observable<CustomPromptsDto> {
+    return this.customPromptApi.getCustomPrompts(gameId, this.playerToken, 'body', false, roundRequest(true));
+  }
+
+  /**
+   * Adds a sentence to the game. Neither a 429 nor a lost connection is retried: the player is
+   * looking at the form, which says so and keeps the sentence.
+   */
+  addCustomPrompt(gameId: string, text: string): Observable<CustomPromptDto> {
+    return this.customPromptApi.addCustomPrompt(gameId, this.playerToken, { text }, 'body', false,
+      { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false).set(SKIP_LOADING, true) });
+  }
+
+  /**
+   * Removes a sentence this player has added; see {@link addCustomPrompt}.
+   */
+  removeCustomPrompt(gameId: string, promptId: string): Observable<void> {
+    return this.customPromptApi.removeCustomPrompt(gameId, promptId, this.playerToken, 'body', false,
+      { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false).set(SKIP_LOADING, true) });
   }
 
   /**

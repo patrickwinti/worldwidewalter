@@ -96,7 +96,7 @@ class RoundServiceImpl implements RoundService {
             // must still succeed.
             var ownProposition = round.findPropositionOf(playerId);
             if (ownProposition.isPresent()) {
-                if (ownProposition.get().hasSameGaps(gaps)) {
+                if (ownProposition.get().hasSameGaps(gaps, game.getLanguage())) {
                     return round;
                 }
                 throw new RoundError.ConflictException("Player has already submitted a different proposition");
@@ -106,9 +106,9 @@ class RoundServiceImpl implements RoundService {
             }
             round.getPropositions()
                     .stream()
-                    .filter(proposition -> proposition.hasSameGaps(gaps))
+                    .filter(proposition -> proposition.hasSameGaps(gaps, game.getLanguage()))
                     .findFirst()
-                    .ifPresentOrElse(proposition -> proposition.submittedBy(playerId), () -> {
+                    .ifPresentOrElse(proposition -> proposition.submittedBy(playerId, gaps), () -> {
                         Proposition proposition = new Proposition(UUID.randomUUID().toString(), gaps);
                         proposition.submittedBy(playerId);
                         round.addProposition(proposition);

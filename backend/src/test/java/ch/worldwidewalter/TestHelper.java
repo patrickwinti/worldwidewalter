@@ -84,11 +84,11 @@ public class TestHelper {
     }
     
     public static Game createGame(String id) {
-        return new Game(id, MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN, Language.EN, false, PROMPTS);
+        return new Game(id, MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN, Language.EN, Deck.STANDARD, PROMPTS);
     }
     
     public static Game createGame(int roundsPerTurn) {
-        return new Game(UUID.randomUUID().toString(), MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, roundsPerTurn, Language.EN, false, PROMPTS);
+        return new Game(UUID.randomUUID().toString(), MIN_NUMBER_OF_PLAYERS, MAX_NUMBER_OF_PLAYERS, roundsPerTurn, Language.EN, Deck.STANDARD, PROMPTS);
     }
     
     private static String getId() {

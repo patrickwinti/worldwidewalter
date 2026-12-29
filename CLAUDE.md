@@ -171,23 +171,25 @@ Layered MVC: **Controller → Service → Repository → Model**
 
 ```
 ch.worldwidewalter/
-  controller/   GameController, RoundController (REST under /api, @CrossOrigin per controller),
+  controller/   GameController, RoundController, CustomPromptController (REST under /api, @CrossOrigin per controller),
                 CapacityExceptionHandler (503 + Retry-After when the server is full)
-  service/      GameService, RoundService, EntityService, EvaluationService,
+  service/      GameService, RoundService, CustomPromptService, EntityService, EvaluationService,
                 CleanUpService, LobbyMaintenanceService, RoundMaintenanceService,
                 GameNotifier (interface),
-                GameError / RoundError / PlayerError / PropositionError hierarchies
+                GameError / RoundError / PlayerError / PropositionError / CustomPromptError hierarchies
   websocket/    WebSocketConfig, ClientDestinationInterceptor, PresenceController,
                 WebSocketEventListener, PlayerSessionRegistry, GameNotifierImpl (STOMP broadcast)
   config/       HttpsRedirectFilter, SecurityHeadersFilter, JacksonConfig (UTC timestamp wire format)
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
-  model/        Game, Round, Player, Proposition, Prompt, Language
+  model/        Game, Round, Player, Proposition, Answer (duplicate rules), Prompt, CustomPrompt,
+                WalterText (the placeholder in a sentence), Deck, Language
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
   dto/          generated request/response models (target/generated-sources, from api/openapi.yaml)
-  mapper/       model -> DTO mapping (LobbyMapper, LanguageMapper, RoundStatusMapper, RoundMapper, ResultMapper)
+  mapper/       model -> DTO mapping (LobbyMapper, LanguageMapper, DeckMapper, CustomPromptMapper, RoundStatusMapper,
+                RoundMapper, ResultMapper)
   utils/        RandomProvider, InstantWrapper, GameTransaction, RoundTransaction
   GameProperties   @Value-bound durations/limits from application.properties
 ```
@@ -250,6 +252,18 @@ ch.worldwidewalter/
   scores the selector; the sphinx scores only if some non-sphinx proposition was also selected;
   the sole submitter of a chosen non-sphinx proposition scores; the sphinx may not select, and a
   player may not select their own unique proposition.
+- **Duplicate answers:** `Answer` decides by the rules of the game's language whether two answers are
+  the same; `docs/glossary.md` lists the rules with examples and `AnswerTest` has them as a table.
+  Change all three together. A wrong merge is worse than a missed duplicate (merged answers score
+  nothing), so no typo matching. It is for comparison only: `Proposition` keeps every author's
+  spelling and shows the most common one, chosen from the texts alone, so that it says nothing
+  about the sphinx or who answered first.
+- **Custom prompts:** any player may add prompts in the lobby (`CustomPromptService`), within the
+  limits `game.custom-prompts.*`, which count prompts still to be played. `WalterText` recognises the
+  placeholder in any case and stores the sentence the way the decks do. `Game.consumePrompt` plays
+  them before the deck, each once, in turns by author (`shuffleCustomPrompts` at the start); those
+  not reached stay for the next match. A player who leaves takes theirs along, an absent one does
+  not. The texts go only to their author: broadcasts and `LobbyDto` just carry the number.
 - `HttpsRedirectFilter` redirects HTTP→HTTPS behind the reverse proxy; enabled by
   `app.https-redirect.enabled` (off in the `dev` and `test` Spring profiles). See
   `docs/tls-www-setup.md`.
@@ -338,6 +352,8 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 | POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on `pagehide`) |
 | POST | `/games/{gameId}/players/{playerId}/rejoin` | Rejoin after reload |
 | GET | `/games/{gameId}/lobby` | Lobby snapshot |
+| GET / POST | `/games/{gameId}/prompts` | Own custom prompts and the limits / add one (lobby only) |
+| DELETE | `/games/{gameId}/prompts/{promptId}` | Remove an own custom prompt (lobby only) |
 | POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
 | PUT | `/games/{gameId}/rounds` | Enter/continue into the current round |
 | GET | `/games/{gameId}/rounds` | Current round for this player and their next step |
@@ -360,6 +376,8 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
+- `game.custom-prompts.maximum-per-player=5`, `game.custom-prompts.maximum-per-game=40`,
+  `game.custom-prompts.maximum-gaps=3`; the maximum length (200) is in `api/`, like the 42 for names
 - `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`,
   `round.phase-check.interval=PT2S`
 - `rate-limit.enabled=true`, `rate-limit.trusted-proxies=127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7`,
@@ -381,7 +399,7 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 ```
 app.module.ts            NgModule-based (no standalone components), bootstrapped from main.ts
 component/
-  initialization/        InitializationContainer, Welcome, Join, Lobby
+  initialization/        InitializationContainer, Welcome, Join, Lobby, CustomPrompts
   game/                  GameContainer, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
@@ -391,7 +409,8 @@ service/    GameService (facade over @api), SessionService (join/resume/leave), 
             AppConfigService, HttpPollingInterceptor, LanguageService
 i18n/       en.ts / de.ts (interface texts), TranslatePipe (`t`)
 model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
-shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits)
+shared/     util.ts, avatar.ts (deterministic initials/hue), settings.ts (input limits),
+            prompt.ts (gaps in a sentence being typed)
 testing/    mock-services.ts (Jasmine spy factories used by the specs)
 api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import via '@api'
 ```
@@ -427,8 +446,11 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   a player's own proposition/selection twice before giving up.
 - The UI is mobile-first and available in German and English. Its texts live in `i18n/en.ts` (which
   defines the keys) and `i18n/de.ts`; templates use the `t` pipe, code uses `LanguageService.t()`.
-- The host may switch on the dirty deck when creating a game (`GameCreationRequestDto.dirtyDeck`, off by default); it
-  replaces the standard deck of the game's language. `LobbyDto.dirtyDeck` shows it to everyone as a badge in the lobby.
+- The host picks the deck when creating a game (`GameCreationRequestDto.deck`: standard, mixed or dirty, always of the
+  game's language). `LobbyDto.deck` shows everyone a badge in the lobby if it contains prompts for adults. The boolean
+  `dirtyDeck` in both DTOs is deprecated and only there for pages loaded before `deck` existed.
+- `CustomPromptsComponent` in the lobby adds and removes the player's own sentences. It checks them while typing, but the
+  server has the last word; the number of all sentences comes live with the lobby broadcast.
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
   player's own choice (`language` cookie), or else the browser's language.

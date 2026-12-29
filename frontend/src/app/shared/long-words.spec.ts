@@ -20,6 +20,8 @@ describe('long words on a phone', () => {
       <span class="www-ranklist__points">10</span></div>`,
     'lobby': `<div class="www-players">${`<div class="www-player"><span class="www-avatar">WW</span>
       <span class="www-player__name">${WORD}</span></div>`.repeat(4)}</div>`,
+    'own sentence': `<ul class="www-own-prompts__list"><li class="www-own-prompts__item">
+      <span class="www-own-prompts__text">${WORD}</span><button class="www-own-prompts__remove">×</button></li></ul>`,
     'sphinx': `<div class="www-sphinx"><span class="www-sphinx__badge"><span class="www-sphinx__eye"></span>Sphinx: ${WORD}</span>
       <p class="www-sphinx__q">What would ${WORD} say?</p></div>`,
     'prompt': `<p class="www-prompt"><span>I love </span><span class="www-gap www-gap--filled">${WORD}</span></p>`,

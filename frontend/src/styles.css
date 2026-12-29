@@ -459,6 +459,37 @@ img, svg { max-width: 100%; }
   white-space: nowrap;
 }
 
+/* the players' own sentences */
+.www-own-prompts p { margin: 0; }
+.www-own-prompts.www-disclosure summary { color: var(--text); font-size: var(--step-0); font-weight: 600; }
+.www-own-prompts summary::before { content: "+ "; color: var(--accent-text); }
+.www-own-prompts[open] summary::before { content: "– "; }
+.www-own-prompts__total { color: var(--text-dim); font-weight: 400; font-size: var(--step--1); }
+.www-own-prompts__field { display: block; resize: vertical; font: inherit; }
+.www-own-prompts__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.www-own-prompts__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-left: var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.www-own-prompts__text { flex: 1; min-width: 0; padding: var(--sp-2) 0; overflow-wrap: anywhere; }
+.www-own-prompts__remove {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: var(--step-1);
+  cursor: pointer;
+}
+.www-own-prompts__remove:hover { color: var(--text); }
+.www-own-prompts__actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.www-own-prompts__actions .www-btn { flex: 1 0 auto; padding-inline: var(--sp-3); }
+
 /* waiting-for-others message */
 .www-wait {
   display: flex;

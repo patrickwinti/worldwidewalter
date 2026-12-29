@@ -1,0 +1,14 @@
+title: CustomPromptDto
+description: A prompt a player wrote for this game. Only ever returned to its author.
+type: object
+required:
+  - id
+  - text
+properties:
+  id:
+    type: string
+  text:
+    type: string
+    description: >-
+      The sentence as it will be played, its placeholders in capitals. Untrusted text of a player;
+      render it escaped.

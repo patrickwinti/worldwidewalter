@@ -1,6 +1,7 @@
 package ch.worldwidewalter.repository;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Prompt;
 import org.springframework.stereotype.Repository;
@@ -13,11 +14,11 @@ import java.util.Map;
 @Repository
 class PromptRepositoryImpl implements PromptRepository {
     
-    private final Map<Language, List<Prompt>> decks;
+    private final Map<Language, List<Prompt>> standardDecks;
     private final Map<Language, List<Prompt>> dirtyDecks;
     
     PromptRepositoryImpl(ResourceReader resourceReader, GameProperties gameProperties) {
-        decks = Map.of(
+        standardDecks = Map.of(
                 Language.EN, resourceReader.readResource(gameProperties.getEnglishDeck()),
                 Language.DE, resourceReader.readResource(gameProperties.getGermanDeck()));
         dirtyDecks = Map.of(
@@ -26,8 +27,14 @@ class PromptRepositoryImpl implements PromptRepository {
     }
     
     @Override
-    public List<Prompt> getPrompts(Language language, boolean dirty) {
-        List<Prompt> prompts = new ArrayList<>((dirty ? dirtyDecks : decks).get(language));
+    public List<Prompt> getPrompts(Language language, Deck deck) {
+        List<Prompt> prompts = new ArrayList<>();
+        if (deck != Deck.DIRTY) {
+            prompts.addAll(standardDecks.get(language));
+        }
+        if (deck != Deck.STANDARD) {
+            prompts.addAll(dirtyDecks.get(language));
+        }
         Collections.shuffle(prompts);
         return prompts;
     }

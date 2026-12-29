@@ -9,6 +9,7 @@ import { MAX_INPUT_LENGTH } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
 import { isSeatGone, SavedSession, SessionService } from "../../../service/session.service";
 import { TranslationKey } from "../../../i18n/en";
+import { Deck } from "../../../model/deck";
 
 @Component({
   selector: 'www-welcome',
@@ -19,8 +20,13 @@ import { TranslationKey } from "../../../i18n/en";
 export class WelcomeComponent implements OnInit {
   @Output() initializationStateEmitter = new EventEmitter<InitializationState>()
   playerName = '';
-  /** Whether the new game is played with the dirty deck. */
-  dirtyDeck = false;
+  /** Which prompts the new game draws from. */
+  deck: Deck = Deck.standard;
+  readonly deckOptions: { deck: Deck, labelKey: TranslationKey, hintKey: TranslationKey }[] = [
+    { deck: Deck.standard, labelKey: 'welcome.deckStandard', hintKey: 'welcome.deckStandardHint' },
+    { deck: Deck.mixed, labelKey: 'welcome.deckMixed', hintKey: 'welcome.deckMixedHint' },
+    { deck: Deck.dirty, labelKey: 'welcome.deckDirty', hintKey: 'welcome.deckDirtyHint' }
+  ];
   /** Why creating the game failed, if it did. */
   createErrorKey: TranslationKey | null = null;
   /** A game this browser is still part of, offered to resume. */
@@ -81,7 +87,7 @@ export class WelcomeComponent implements OnInit {
     if (!isNonEmptyString(name)) {
       return;
     }
-    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.dirtyDeck)).then(
+    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.deck)).then(
       (created) => {
         this.sessionService.start(created.gameId, created.host);
         this.initializationStateEmitter.emit(InitializationState.LOBBY);

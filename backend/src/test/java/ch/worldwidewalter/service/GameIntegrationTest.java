@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
@@ -53,7 +54,7 @@ class GameIntegrationTest {
     
     @Test
     void enterGame_StartsNewRound() throws InterruptedException {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted(); // bypass the lobby; these tests exercise round mechanics
         String gameId = game.getId();
 
@@ -89,7 +90,7 @@ class GameIntegrationTest {
     
     @Test
     void playersGetDistinctUnguessableTokensThatAreNotTheirPublicIds() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         Player host = game.getHost().orElseThrow();
         Player anna = gameService.enterGame(game.getId(), "Anna");
 
@@ -184,7 +185,7 @@ class GameIntegrationTest {
 
     @Test
     void roundActionsCannotBeTakenInSomebodyElsesName() throws Exception {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         String gameId = game.getId();
         var players = IntStream.range(1, 5)
@@ -217,7 +218,7 @@ class GameIntegrationTest {
 
     @Test
     void testStartOfGame() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         var mariaPlayer = gameService.enterGame(game.getId(), "Maria");
         gameService.enterRound(game.getId(), mariaPlayer.getId());
@@ -237,7 +238,7 @@ class GameIntegrationTest {
     @Test
     void testWaitingRoomWhileRoundRunning() {
         enableFixedClocked();
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         var gameId = game.getId();
         var caelanPlayer = gameService.enterGame(gameId, " Caelan");
@@ -297,7 +298,7 @@ class GameIntegrationTest {
     
     @Test
     void testNextRoundWaitsForAllPlayersToContinue() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         var gameId = game.getId();
         // Five players play round one (one more than the minimum of four).
@@ -329,7 +330,7 @@ class GameIntegrationTest {
 
     @Test
     void retriedSubmissionsAndSelectionsDoNotScoreTwice() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         var gameId = game.getId();
         var players = IntStream.range(1, 5)
@@ -361,7 +362,7 @@ class GameIntegrationTest {
     
     @Test
     void testRacingConditionAtEndOfRound() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         game.markStarted();
         var gameId = game.getId();
         var players = IntStream.range(1, 5)
@@ -397,7 +398,7 @@ class GameIntegrationTest {
      */
     @Test
     void restartingMidRoundStartsTheNextMatchWithAFreshRound() {
-        var game = gameService.createGame("Host", Language.EN, false);
+        var game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
         String gameId = game.getId();
         String hostId = game.getHostId();
         IntStream.range(1, 4).forEach(i -> gameService.enterGame(gameId, "p" + i));

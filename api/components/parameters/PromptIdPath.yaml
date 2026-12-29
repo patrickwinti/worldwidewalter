@@ -1,0 +1,6 @@
+name: promptId
+in: path
+required: true
+description: Id of a prompt the calling player added.
+schema:
+  type: string

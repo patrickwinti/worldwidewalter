@@ -1,6 +1,7 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -44,7 +45,7 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
-    public Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck)
+    public Game createGame(@NotNull String hostName, @NotNull Language language, @NotNull Deck deck)
             throws GameError.ExistAlready {
         Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), hostName.trim());
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
@@ -53,8 +54,8 @@ class GameServiceImpl implements GameService {
                     gameProperties.getMaximumAmountOfActivePlayersPerGame(),
                     DEFAULT_NUMBER_OF_ROUNDS,
                     language,
-                    dirtyDeck,
-                    promptRepository.getPrompts(language, dirtyDeck));
+                    deck,
+                    promptRepository.getPrompts(language, deck));
             game.registerPlayer(host);
             game.setHostId(host.getId());
             try {
@@ -75,6 +76,7 @@ class GameServiceImpl implements GameService {
             if (!g.hasEnoughPlayersToStart()) {
                 throw new GameError.NotEnoughPlayersException();
             }
+            g.shuffleCustomPrompts(randomProvider::getRandomIndex);
             g.markStarted();
             LOGGER.log(Level.INFO, "Game {0} started by host {1}", new Object[]{gameId, playerId});
             return g;

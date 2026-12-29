@@ -15,9 +15,12 @@ properties:
     pattern: '.*\S.*'
   language:
     $ref: './LanguageDto.yaml'
+  deck:
+    $ref: './DeckDto.yaml'
   dirtyDeck:
     type: boolean
     default: false
+    deprecated: true
     description: >-
-      Whether the prompts come from the dirty deck (innuendo, for adults) of the language
-      instead of the standard one.
+      Superseded by `deck` and only read when that is absent, i.e. from pages loaded before it
+      existed: true means `dirty`, false `standard`.

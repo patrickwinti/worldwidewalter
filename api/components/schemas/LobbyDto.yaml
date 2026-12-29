@@ -29,9 +29,20 @@ properties:
     description: How many players must be present before the game can start.
   language:
     $ref: './LanguageDto.yaml'
+  deck:
+    $ref: './DeckDto.yaml'
   dirtyDeck:
     type: boolean
-    description: Whether the prompts come from the dirty deck (innuendo, for adults) instead of the standard one.
+    deprecated: true
+    description: >-
+      Whether the deck contains prompts for adults, i.e. is `mixed` or `dirty`. Superseded by
+      `deck`; kept so that pages loaded before that existed still show their warning.
+  customPrompts:
+    type: integer
+    format: int32
+    description: >-
+      How many prompts written by the players are waiting to be played. Their texts are left out on
+      purpose: they are a surprise.
   ended:
     type: boolean
     description: Whether the game has ended, because the host ended it or the last round is over.

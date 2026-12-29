@@ -16,7 +16,7 @@ post:
           schema:
             $ref: '../components/schemas/GameCreatedDto.yaml'
     '400':
-      description: Host name missing, blank or longer than 42 characters, missing or unsupported language, or number of rounds out of range
+      description: Host name missing, blank or longer than 42 characters, missing or unsupported language, unsupported deck, or number of rounds out of range
     '409':
       description: Game exists with that ID
     '429':

@@ -1,5 +1,6 @@
 package ch.worldwidewalter.repository;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Prompt;
 
@@ -14,8 +15,8 @@ public interface PromptRepository {
      * Returns the shuffled deck of the given language
      *
      * @param language language of the prompts
-     * @param dirty    true for the dirty deck of the language, false for the standard one
+     * @param deck     which prompts of the language to return
      * @return List of prompts
      */
-    List<Prompt> getPrompts(Language language, boolean dirty);
+    List<Prompt> getPrompts(Language language, Deck deck);
 }

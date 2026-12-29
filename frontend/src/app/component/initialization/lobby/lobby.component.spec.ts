@@ -16,6 +16,9 @@ import { TurnSignalService } from "../../../service/turn-signal.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { QrCodeComponent } from '../../qr-code/qr-code.component';
 import { Language } from "../../../model/language";
+import { Deck } from "../../../model/deck";
+import { FormsModule } from "@angular/forms";
+import { CustomPromptsComponent } from "../custom-prompts/custom-prompts.component";
 
 describe('LobbyComponent', () => {
   let component: LobbyComponent;
@@ -41,7 +44,8 @@ describe('LobbyComponent', () => {
     wsService.getConnectedObservable.and.returnValue(connected);
     gameService.refreshLobby.calls.reset();
     await TestBed.configureTestingModule({
-      declarations: [LobbyComponent, QrCodeComponent, TranslatePipe],
+      imports: [FormsModule],
+      declarations: [LobbyComponent, CustomPromptsComponent, QrCodeComponent, TranslatePipe],
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: StateService, useValue: stateService},
@@ -57,6 +61,8 @@ describe('LobbyComponent', () => {
     stateService.getGameId.and.returnValue('WXYZ');
     stateService.getPlayerId.and.returnValue('host-1');
     gameService.getLobby.and.returnValue(of(lobby({})));
+    gameService.getCustomPrompts.and.returnValue(
+      of({prompts: [], maximumPerPlayer: 2, maximumPerGame: 40, maximumGaps: 3}));
   });
 
   it('should create', () => {
@@ -71,15 +77,31 @@ describe('LobbyComponent', () => {
     expect(component.isHost).toBeTrue();
   }));
 
-  it('tells everyone when the dirty deck is played', () => {
+  it('tells everyone when the deck contains dirty prompts', () => {
     const badge = () => fixture.nativeElement.querySelector('.www-badge');
     fixture.detectChanges();
     expect(badge()).toBeNull();
 
-    push(lobby({dirtyDeck: true}));
+    for (const [deck, key] of [[Deck.mixed, 'lobby.mixedDeck'], [Deck.dirty, 'lobby.dirtyDeck']] as const) {
+      push(lobby({deck}));
+      fixture.detectChanges();
+      expect(badge().textContent).toBe(TestBed.inject(LanguageService).t(key));
+    }
+
+    push(lobby({deck: Deck.standard}));
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
+  });
+
+  it('passes on live how many sentences the players have added', () => {
+    fixture.detectChanges();
+    const customPrompts = fixture.debugElement.query(By.directive(CustomPromptsComponent)).componentInstance;
+    expect(customPrompts.total).toBe(0);
+
+    push(lobby({customPrompts: 3}));
     fixture.detectChanges();
 
-    expect(badge().textContent).toBe(TestBed.inject(LanguageService).t('lobby.dirtyDeck'));
+    expect(customPrompts.total).toBe(3);
   });
 
   it('picks up a start it missed while the WebSocket was down', () => {

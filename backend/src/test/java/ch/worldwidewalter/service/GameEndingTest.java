@@ -2,6 +2,7 @@ package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.mapper.ResultMapper;
 import ch.worldwidewalter.mapper.RoundStatusMapper;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -56,7 +57,7 @@ class GameEndingTest {
     @BeforeEach
     void startGameOfTwoRounds() {
         enableFixedClocked();
-        game = gameService.createGame("Host", Language.EN, false, 2);
+        game = gameService.createGame("Host", Language.EN, Deck.STANDARD, 2);
         gameId = game.getId();
         host = game.getHost().orElseThrow();
         players = new ArrayList<>(List.of(host));
@@ -72,7 +73,7 @@ class GameEndingTest {
     //region length of the game
     @Test
     void aGameWithoutAChosenLengthLastsTheDefault() {
-        assertEquals(10, gameService.createGame("Host", Language.EN, false, null).getNumberOfRounds());
+        assertEquals(10, gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getNumberOfRounds());
     }
 
     @Test

@@ -32,14 +32,17 @@
                 [disabled]="numberOfRounds >= MAX_ROUNDS" (click)="changeRounds(1)">+</button>
       </span>
     </div>
-    <label class="www-toggle">
-      <span class="www-toggle__text">
-        <span class="www-toggle__title">{{ 'welcome.dirtyDeck' | t }}</span>
-        <span id="welcome-dirty-hint" class="www-muted">{{ 'welcome.dirtyDeckHint' | t }}</span>
-      </span>
-      <input class="www-toggle__input" type="checkbox" role="switch" name="dirtyDeck"
-             [attr.aria-label]="'welcome.dirtyDeck' | t" aria-describedby="welcome-dirty-hint" [(ngModel)]="dirtyDeck"/>
-    </label>
+    <div class="www-field-group" role="group" [attr.aria-label]="'welcome.deck' | t">
+      <span class="www-label">{{ 'welcome.deck' | t }}</span>
+      <div class="www-segmented">
+        <button *ngFor="let option of deckOptions" type="button" class="www-segmented__option"
+                [class.www-segmented__option--selected]="deck === option.deck"
+                [attr.aria-pressed]="deck === option.deck" (click)="deck = option.deck">{{ option.labelKey | t }}</button>
+      </div>
+      <ng-container *ngFor="let option of deckOptions">
+        <span *ngIf="deck === option.deck" class="www-muted" role="status">{{ option.hintKey | t }}</span>
+      </ng-container>
+    </div>
     <p *ngIf="createErrorKey" class="www-error-text">{{ createErrorKey | t }}</p>
   </div>
 

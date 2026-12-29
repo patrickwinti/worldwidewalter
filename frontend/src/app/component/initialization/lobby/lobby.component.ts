@@ -11,6 +11,8 @@ import { LobbyDto, PlayerDto } from "@api";
 import { catchError, EMPTY, firstValueFrom, map, Observable, startWith, Subject, Subscription, switchMap, takeUntil } from "rxjs";
 import { avatarHue, initials } from "../../../shared/avatar";
 import { getJoinUrl } from "../../../shared/util";
+import { Deck } from "../../../model/deck";
+import { TranslationKey } from "../../../i18n/en";
 
 @Component({
   selector: 'www-lobby',
@@ -71,6 +73,18 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   get players(): PlayerDto[] {
     return this.lobby?.players ?? [];
+  }
+
+  /** Tells everybody, not only the host who chose it, if the deck is for adults. */
+  get deckWarningKey(): TranslationKey | null {
+    switch (this.lobby?.deck) {
+      case Deck.mixed:
+        return 'lobby.mixedDeck';
+      case Deck.dirty:
+        return 'lobby.dirtyDeck';
+      default:
+        return null;
+    }
   }
 
   get isHost(): boolean {

@@ -9,6 +9,7 @@ import ch.worldwidewalter.dto.PlayerJoinRequestDto;
 import ch.worldwidewalter.dto.ResultDto;
 import ch.worldwidewalter.dto.RoundDto;
 import ch.worldwidewalter.dto.RoundStatusDto;
+import ch.worldwidewalter.mapper.DeckMapper;
 import ch.worldwidewalter.mapper.LanguageMapper;
 import ch.worldwidewalter.mapper.LobbyMapper;
 import ch.worldwidewalter.mapper.ResultMapper;
@@ -59,7 +60,7 @@ public class GameController implements GameControllerApi {
     public ResponseEntity<GameCreatedDto> createGame(GameCreationRequestDto requestDto) {
         Game newGame = gameService.createGame(requestDto.getPlayerName().trim(),
                 LanguageMapper.toModel(requestDto.getLanguage()),
-                Boolean.TRUE.equals(requestDto.getDirtyDeck()),
+                DeckMapper.toModel(requestDto),
                 requestDto.getNumberOfRounds());
         Player host = newGame.getHost().orElseThrow();
         logger.log(Level.INFO, "created game {0} with host {1}", new Object[]{newGame.getId(), host.getId()});

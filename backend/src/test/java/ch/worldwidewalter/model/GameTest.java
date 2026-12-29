@@ -4,6 +4,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -177,7 +179,7 @@ class GameTest {
     @Test
     void testRunningRoundStaysOpenForPresentPlayersWhileAnotherIsAbsent() {
         enableFixedClocked();
-        var game = new Game("12345", 3, 10, 1, Language.EN, false, PROMPTS);
+        var game = new Game("12345", 3, 10, 1, Language.EN, Deck.STANDARD, PROMPTS);
         game.addRound(createRound());
         var players = IntStream.range(0, 3).mapToObj(i -> registerPlayer(game)).toList();
         players.forEach(game::moveToActivePlayers);
@@ -310,7 +312,7 @@ class GameTest {
                 new Prompt(WALTER_MARKER + " " + WALTER_MARKER + " hello", List.of("WALTER", "WALTER")),
                 new Prompt(WALTER_MARKER + " says hi", List.of("WALTER")));
         
-        Game game = new Game("12345", 4, 10, 1, Language.EN, false, originalList);
+        Game game = new Game("12345", 4, 10, 1, Language.EN, Deck.STANDARD, originalList);
         
         var prompt1 = game.consumePrompt();
         assertEquals(prompt1, originalList.get(0));
@@ -340,7 +342,7 @@ class GameTest {
         Map<String, Integer> evaluation = new HashMap<>();
         evaluation.put(player1, 2);
         evaluation.put(player2, 1);
-        Game game = new Game("12345", 4, 10, 1, Language.EN, false, List.of());
+        Game game = new Game("12345", 4, 10, 1, Language.EN, Deck.STANDARD, List.of());
         
         game.addPoints(evaluation);
         assertTrue(game.getPoints().containsKey(player1));
@@ -468,5 +470,95 @@ class GameTest {
             game.getAllPlayers().forEach(ignored -> addActivePlayer(game));
             game.getPoints().forEach((id, value) -> game.addPoints(Map.of(id + "x", 1)));
         });
+    }
+
+    @Test
+    void ownPromptsAlternateWithTheDeckAndArePlayedOnce() {
+        Game game = gameWithDeck("one", "two");
+        game.addCustomPrompt(customPrompt("a1", "A"));
+        game.addCustomPrompt(customPrompt("b1", "B"));
+        
+        assertEquals(List.of("a1", "one", "b1", "two", "one"), play(game, 5));
+        assertTrue(game.getCustomPrompts().isEmpty());
+    }
+    
+    @Test
+    void neitherOwnPromptsNorTheDeckRepeatAfterARestart() {
+        Game game = gameWithDeck("one", "two", "three");
+        game.addCustomPrompt(customPrompt("a1", "A"));
+        assertEquals(List.of("a1", "one"), play(game, 2));
+        
+        game.restart();
+        game.addCustomPrompt(customPrompt("b1", "B"));
+        
+        assertEquals(List.of("b1", "two", "three", "one"), play(game, 4));
+    }
+    
+    @Test
+    void ownPromptsAMatchDidNotGetToAreKeptForTheNext() {
+        Game game = gameWithDeck("one");
+        game.addCustomPrompt(customPrompt("a1", "A"));
+        game.addCustomPrompt(customPrompt("a2", "A"));
+        play(game, 1);
+        
+        game.restart();
+        
+        assertEquals(List.of("a2", "one"), play(game, 2));
+    }
+    
+    @Test
+    void everyAuthorGetsATurnBeforeAnybodyGetsASecondOne() {
+        Game game = gameWithDeck("one");
+        List.of("a1", "a2", "a3").forEach(id -> game.addCustomPrompt(customPrompt(id, "A")));
+        List.of("b1", "b2").forEach(id -> game.addCustomPrompt(customPrompt(id, "B")));
+        game.addCustomPrompt(customPrompt("c1", "C"));
+        
+        game.shuffleCustomPrompts(bound -> bound - 1);
+        
+        assertEquals(List.of("c1", "b2", "a3", "b1", "a2", "a1"),
+                game.getCustomPrompts().stream().map(CustomPrompt::id).toList());
+    }
+    
+    @Test
+    void onlyTheAuthorCanRemoveAPrompt() {
+        Game game = gameWithDeck("one");
+        game.addCustomPrompt(customPrompt("a1", "A"));
+        
+        assertFalse(game.removeCustomPrompt("a1", "B"));
+        assertTrue(game.removeCustomPrompt("a1", "A"));
+        assertFalse(game.removeCustomPrompt("a1", "A"));
+        assertEquals(List.of("one"), play(game, 1));
+    }
+    
+    @Test
+    void promptsOfAPlayerWhoLeavesGoWithThem() {
+        Game game = gameWithDeck("one");
+        Player leaving = registerPlayer(game);
+        game.addCustomPrompt(customPrompt("a1", leaving.getId()));
+        game.addCustomPrompt(customPrompt("b1", "B"));
+        
+        game.removePlayer(leaving.getId());
+        
+        assertEquals(List.of("b1", "one"), play(game, 2));
+    }
+    
+    private static Game gameWithDeck(String... statements) {
+        return new Game("12345", 3, 10, 1, Language.EN, Deck.STANDARD,
+                Arrays.stream(statements).map(statement -> new Prompt(statement, List.of("WALTER"))).toList());
+    }
+    
+    private static CustomPrompt customPrompt(String id, String authorId) {
+        return new CustomPrompt(id, authorId, id, new Prompt(id, List.of("WALTER")));
+    }
+    
+    /** Plays the given number of rounds and returns the statements of their prompts. */
+    private static List<String> play(Game game, int rounds) {
+        List<String> played = new ArrayList<>();
+        for (int i = 0; i < rounds; i++) {
+            Prompt prompt = game.consumePrompt();
+            game.addRound(createRound(prompt));
+            played.add(prompt.getStatement());
+        }
+        return played;
     }
 }

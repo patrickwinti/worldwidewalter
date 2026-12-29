@@ -28,7 +28,9 @@ public final class LobbyMapper {
                 .toList();
         return new LobbyDto(players, game.getHostId(), game.isStarted(), game.getMinimumAmountOfPlayers(),
                 LanguageMapper.toDto(game.getLanguage()))
-                .dirtyDeck(game.isDirtyDeck())
+                .deck(DeckMapper.toDto(game.getDeck()))
+                .dirtyDeck(game.getDeck().hasAdultContent())
+                .customPrompts(game.getCustomPrompts().size())
                 .ended(game.isEnded())
                 .numberOfRounds(game.getNumberOfRounds());
     }

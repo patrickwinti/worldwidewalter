@@ -1,5 +1,6 @@
 package ch.worldwidewalter.service;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -16,13 +17,13 @@ public interface GameService {
      *
      * @param hostName desired name of the host (creator)
      * @param language language the prompts of the game are in
-     * @param dirtyDeck whether the prompts come from the dirty deck instead of the standard one
+     * @param deck     which prompts of the language the game draws from
      * @param numberOfRounds rounds the game lasts, or null for {@code game.default-number-of-rounds}
      * @return new game with the host registered
      * @throws GameError.TooManyOpenGamesException if the server already holds
      *                                             {@code game.maximum-open-games} games
      */
-    Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck, @Nullable Integer numberOfRounds)
+    Game createGame(@NotNull String hostName, @NotNull Language language, @NotNull Deck deck, @Nullable Integer numberOfRounds)
             throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
 
     /**

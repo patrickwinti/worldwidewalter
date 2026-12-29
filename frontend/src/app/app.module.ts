@@ -10,6 +10,7 @@ import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr }
 import { InitializationContainerComponent } from './component/initialization/initialization-container.component';
 import { JoinComponent } from './component/initialization/join/join.component';
 import { LobbyComponent } from './component/initialization/lobby/lobby.component';
+import { CustomPromptsComponent } from './component/initialization/custom-prompts/custom-prompts.component';
 import { FormsModule } from "@angular/forms";
 import { GameContainerComponent } from './component/game/game-container.component';
 import { HttpPollingInterceptor } from "./service/http-polling.interceptor";
@@ -45,6 +46,7 @@ import { VersionComponent } from "./component/version/version.component";
     InitializationContainerComponent,
     JoinComponent,
     LobbyComponent,
+    CustomPromptsComponent,
     GameContainerComponent,
     GameProgressComponent,
     FinalScreenComponent,

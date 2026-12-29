@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.IntUnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -52,9 +53,10 @@ public class Game {
     @Getter
     @NotNull
     private final Language language;
-    /** Whether the prompts are those of the dirty deck, so that the lobby can say so. */
+    /** The deck the prompts come from, so that the lobby can warn of dirty ones. */
     @Getter
-    private final boolean dirtyDeck;
+    @NotNull
+    private final Deck deck;
     // The collections below are changed only under the lock of EntityService, but requests and
     // broadcasts read them without it. They must therefore tolerate a change while being iterated.
     private final List<Round> rounds = new CopyOnWriteArrayList<>();
@@ -82,8 +84,10 @@ public class Game {
     @Setter
     private Map<Player, Integer> sphinxCandidates = new HashMap<>();
     private final List<Prompt> prompts;
-    // Prompts used up by matches before the last restart, whose rounds are no longer kept.
-    private int promptsUsedInEarlierMatches = 0;
+    // Rounds that took their prompt from the deck, also those of matches before the last restart.
+    private int deckPromptsUsed = 0;
+    // Prompts written by the players that are still to be played, the next one first.
+    private final List<CustomPrompt> customPrompts = new CopyOnWriteArrayList<>();
     @Getter
     private final Map<String, Integer> points = new ConcurrentHashMap<>();
     @Setter
@@ -467,11 +471,11 @@ public class Game {
      * Puts the game back into the lobby for another match with the same players: scores are
      * reset and the sphinx rotation starts over. The rounds of the old match are dropped, so that
      * one that was still running is neither continued nor scored in the next match. The prompt
-     * deck continues where it left off instead of repeating the same prompts. The game is as long as
-     * its creator chose again, without the rounds added later.
+     * deck continues where it left off instead of repeating the same prompts, and the players' own
+     * prompts that have not been played yet stay in the game. The game is as long as its creator
+     * chose again, without the rounds added later.
      */
     public void restart() {
-        promptsUsedInEarlierMatches += rounds.size();
         rounds.clear();
         points.replaceAll((playerId, value) -> 0);
         activePlayers.clear();
@@ -543,17 +547,79 @@ public class Game {
     }
     
     /**
-     * Returns the prompt for the next round to be added. Every round, also those played before a
-     * restart, moves the deck on by one; after the last prompt it starts over.
+     * Returns the prompt for the next round to be added. The players' own prompts, each played
+     * once, take turns with those of the deck: an own one opens the match, the next comes from the
+     * deck, and so on until the own ones are used up. The deck moves on by one with every prompt
+     * taken from it, also across restarts; after its last prompt it starts over.
      *
-     * @return the next prompt of the deck
+     * @return the next prompt
      */
     public Prompt consumePrompt() {
-        return prompts.get((promptsUsedInEarlierMatches + rounds.size()) % prompts.size());
+        boolean ownPromptsTurn = rounds.size() % 2 == 0;
+        if (ownPromptsTurn && !customPrompts.isEmpty()) {
+            return customPrompts.getFirst().prompt();
+        }
+        return prompts.get(deckPromptsUsed % prompts.size());
+    }
+
+    /**
+     * Adds a prompt written by a player. Callers check the limits first.
+     *
+     * @param customPrompt the prompt to add
+     */
+    public void addCustomPrompt(CustomPrompt customPrompt) {
+        customPrompts.add(customPrompt);
+    }
+
+    /**
+     * Takes a prompt out again that has not been played yet.
+     *
+     * @param promptId identifies the prompt
+     * @param authorId the player asking for it; nobody can remove the prompts of others
+     * @return false if this player has no such prompt waiting to be played
+     */
+    public boolean removeCustomPrompt(@NotNull String promptId, @NotNull String authorId) {
+        return customPrompts.removeIf(prompt -> prompt.id().equals(promptId) && prompt.authorId().equals(authorId));
+    }
+
+    /**
+     * The players' own prompts that are still to be played.
+     *
+     * @return the prompts of all authors, the next one first
+     */
+    public List<CustomPrompt> getCustomPrompts() {
+        return List.copyOf(customPrompts);
+    }
+
+    /**
+     * Puts the players' own prompts into the order they are played in: everybody's first one, then
+     * everybody's second one and so on, so that a short match does not only play those of the
+     * keenest author. Within such a turn the order is random.
+     *
+     * @param randomIndex returns a random index below the given bound
+     */
+    public void shuffleCustomPrompts(IntUnaryOperator randomIndex) {
+        Map<String, List<CustomPrompt>> byAuthor = new LinkedHashMap<>();
+        customPrompts.forEach(prompt ->
+                byAuthor.computeIfAbsent(prompt.authorId(), author -> new ArrayList<>()).add(prompt));
+        List<CustomPrompt> order = new ArrayList<>();
+        while (!byAuthor.isEmpty()) {
+            List<String> authors = new ArrayList<>(byAuthor.keySet());
+            while (!authors.isEmpty()) {
+                String author = authors.remove(randomIndex.applyAsInt(authors.size()));
+                List<CustomPrompt> remaining = byAuthor.get(author);
+                order.add(remaining.remove(randomIndex.applyAsInt(remaining.size())));
+                if (remaining.isEmpty()) {
+                    byAuthor.remove(author);
+                }
+            }
+        }
+        customPrompts.clear();
+        customPrompts.addAll(order);
     }
     
     /**
-     * Adds a new round to the game.
+     * Adds a new round to the game and uses up its prompt, see {@link #consumePrompt()}.
      *
      * @param round the round to add
      */
@@ -565,6 +631,11 @@ public class Game {
         roundReachedMinimumPlayers = false;
         round.setNumber(rounds.size() + 1);
         rounds.add(round);
+        if (!customPrompts.isEmpty() && customPrompts.getFirst().prompt() == round.getPrompt()) {
+            customPrompts.removeFirst();
+        } else {
+            deckPromptsUsed++;
+        }
     }
 
     /**
@@ -643,11 +714,14 @@ public class Game {
     }
     
     /**
-     * Removes player from waiting room or active players
+     * Removes player from waiting room or active players. Their own prompts that have not been
+     * played yet go with them: nobody else could remove those, and leaving and joining again would
+     * be a way around the limit per player.
      *
      * @param playerId player identifier
      */
     public void removePlayer(@NotNull String playerId) {
+        customPrompts.removeIf(prompt -> prompt.authorId().equals(playerId));
         players.removeIf(player -> player.getId().equals(playerId));
         activePlayers.remove(playerId);
         points.remove(playerId);

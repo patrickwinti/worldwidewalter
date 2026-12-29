@@ -15,6 +15,8 @@ import { InitializationState } from "../../../model/initialization-state";
 import { LanguageSwitchComponent } from '../../language-switch/language-switch.component';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { Language } from "../../../model/language";
+import { Deck } from "../../../model/deck";
+import { TranslationKey } from "../../../i18n/en";
 
 describe('TestComponent', () => {
   let component: WelcomeComponent;
@@ -59,28 +61,36 @@ describe('TestComponent', () => {
     tick();
 
     // assert
-    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, false, 10);
+    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, Deck.standard, 10);
     expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host', token: 'host-secret'});
   }))
 
-  it('creates the game with the dirty deck once the toggle is on', fakeAsync(() => {
-    gameService.requestNewGame.and.returnValue(of({
-      gameId: 'gameId',
-      host: {id: 'hostId', playerName: 'Host', token: 'host-secret'}
-    } as GameCreatedDto));
-    component.playerName = 'Host';
-    TestBed.inject(LanguageService).followGame(Language.de);
-    fixture.detectChanges();
-    tick();
-    const toggle: HTMLInputElement = fixture.nativeElement.querySelector('.www-toggle__input');
-    expect(toggle.checked).toBeFalse();
+  for (const [index, deck, hint] of [[0, Deck.standard, 'welcome.deckStandardHint'], [1, Deck.mixed, 'welcome.deckMixedHint'],
+    [2, Deck.dirty, 'welcome.deckDirtyHint']] as [number, Deck, TranslationKey][]) {
+    it(`creates the game with the ${deck} deck once picked and says what that means`, fakeAsync(() => {
+      gameService.requestNewGame.and.returnValue(of({
+        gameId: 'gameId',
+        host: {id: 'hostId', playerName: 'Host', token: 'host-secret'}
+      } as GameCreatedDto));
+      component.playerName = 'Host';
+      TestBed.inject(LanguageService).followGame(Language.de);
+      fixture.detectChanges();
+      tick();
+      const options: HTMLButtonElement[] =
+        Array.from(fixture.nativeElement.querySelectorAll('.www-segmented__option:not([lang])'));
+      expect(options.map(option => option.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
 
-    toggle.click();
-    component.requestNewGame();
-    tick();
+      options[index].click();
+      fixture.detectChanges();
+      expect(options[index].getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelector('[role=status]').textContent)
+        .toBe(TestBed.inject(LanguageService).t(hint));
+      component.requestNewGame();
+      tick();
 
-    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, true, 10);
-  }));
+      expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, deck, 10);
+    }));
+  }
 
   it('creates the game with the chosen number of rounds, within bounds', fakeAsync(() => {
     gameService.requestNewGame.and.returnValue(of({gameId: 'gameId', host: {id: 'h', playerName: 'Host', token: 't'}}));

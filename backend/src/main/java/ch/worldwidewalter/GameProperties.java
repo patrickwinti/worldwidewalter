@@ -34,6 +34,13 @@ public class GameProperties {
     private int maximumOpenGames;
     @Value("${game.minimum-players}")
     private int minimumAmountOfActivePlayersPerGame;
+    /** Upper bounds on what players add in the lobby; only prompts still to be played count. */
+    @Value("${game.custom-prompts.maximum-per-player}")
+    private int maximumCustomPromptsPerPlayer;
+    @Value("${game.custom-prompts.maximum-per-game}")
+    private int maximumCustomPromptsPerGame;
+    @Value("${game.custom-prompts.maximum-gaps}")
+    private int maximumCustomPromptGaps;
     @Value("${prompt.deck-en.location}")
     private Resource englishDeck;
     @Value("${prompt.deck-de.location}")

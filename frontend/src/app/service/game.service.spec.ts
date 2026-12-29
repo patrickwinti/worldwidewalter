@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { GameService } from './game.service';
 import { of, Subject } from "rxjs";
 import { getAppConfigServiceMock, getStateServiceMock } from "../testing/mock-services";
-import { AppInfoControllerService, GameControllerService, RoundControllerService } from "@api";
+import { AppInfoControllerService, CustomPromptControllerService, GameControllerService, RoundControllerService } from "@api";
 import { StateService } from "./state.service";
 import { AppConfigService } from "./app-config.service";
 import { RETRY_UNREACHABLE, RETRY_WHEN_THROTTLED, SKIP_LOADING } from "./http-polling.interceptor";
@@ -12,6 +12,7 @@ describe('GameService', () => {
   let gameApi: jasmine.SpyObj<GameControllerService>;
   let roundApi: jasmine.SpyObj<RoundControllerService>;
   let appInfoApi: jasmine.SpyObj<AppInfoControllerService>;
+  let customPromptApi: jasmine.SpyObj<CustomPromptControllerService>;
   let stateService: jasmine.SpyObj<StateService>;
   let appConfigService: jasmine.SpyObj<AppConfigService>;
 
@@ -21,6 +22,8 @@ describe('GameService', () => {
     roundApi = jasmine.createSpyObj<RoundControllerService>('RoundControllerService',
       ['getRoundResults', 'selectProposition', 'submitProposition', 'getAllPropositionForRound']);
     appInfoApi = jasmine.createSpyObj<AppInfoControllerService>('AppInfoControllerService', ['getVersion']);
+    customPromptApi = jasmine.createSpyObj<CustomPromptControllerService>('CustomPromptControllerService',
+      ['getCustomPrompts', 'addCustomPrompt', 'removeCustomPrompt']);
     stateService = getStateServiceMock();
     stateService.getPlayerId.and.returnValue('public-id');
     stateService.getPlayerToken.and.returnValue('secret-token');
@@ -32,6 +35,7 @@ describe('GameService', () => {
         { provide: GameControllerService, useValue: gameApi },
         { provide: RoundControllerService, useValue: roundApi },
         { provide: AppInfoControllerService, useValue: appInfoApi },
+        { provide: CustomPromptControllerService, useValue: customPromptApi },
         { provide: StateService, useValue: stateService },
         { provide: AppConfigService, useValue: appConfigService }
       ]
@@ -47,15 +51,15 @@ describe('GameService', () => {
   it('should delegate requestNewGame to the generated GameControllerService', () => {
     gameApi.createGame.and.returnValue(of(undefined) as any);
 
-    service.requestNewGame('Host', 'de', true, 7);
+    service.requestNewGame('Host', 'de', 'mixed', 7);
 
-    expect(gameApi.createGame.calls.mostRecent().args[0]).toEqual({ playerName: 'Host', language: 'de', dirtyDeck: true, numberOfRounds: 7 });
+    expect(gameApi.createGame.calls.mostRecent().args[0]).toEqual({ playerName: 'Host', language: 'de', deck: 'mixed', numberOfRounds: 7 });
   });
 
   it('does not retry a throttled game creation, so the welcome page can explain it', () => {
     gameApi.createGame.and.returnValue(of(undefined) as any);
 
-    service.requestNewGame('Host', 'de', false, 7);
+    service.requestNewGame('Host', 'de', 'standard', 7);
 
     const options = gameApi.createGame.calls.mostRecent().args[3] as any;
     expect(options.context.get(RETRY_WHEN_THROTTLED)).toBeFalse();
@@ -87,6 +91,27 @@ describe('GameService', () => {
     const options = gameApi.getLobby.calls.mostRecent().args[3] as any;
     expect(options.context.get(SKIP_LOADING)).toBeTrue();
     expect(options.context.get(RETRY_UNREACHABLE)).toBeTrue();
+  });
+
+  it('loads, adds and removes own sentences with the secret token and without the spinner', () => {
+    customPromptApi.getCustomPrompts.and.returnValue(of(undefined) as any);
+    customPromptApi.addCustomPrompt.and.returnValue(of(undefined) as any);
+    customPromptApi.removeCustomPrompt.and.returnValue(of(undefined) as any);
+
+    service.getCustomPrompts('ABCD');
+    service.addCustomPrompt('ABCD', 'I love WALTER');
+    service.removeCustomPrompt('ABCD', 'prompt-1');
+
+    const getArgs = customPromptApi.getCustomPrompts.calls.mostRecent().args as any[];
+    const addArgs = customPromptApi.addCustomPrompt.calls.mostRecent().args as any[];
+    const removeArgs = customPromptApi.removeCustomPrompt.calls.mostRecent().args as any[];
+    expect(getArgs.slice(0, 2)).toEqual(['ABCD', 'secret-token']);
+    expect(addArgs.slice(0, 3)).toEqual(['ABCD', 'secret-token', { text: 'I love WALTER' }]);
+    expect(removeArgs.slice(0, 3)).toEqual(['ABCD', 'prompt-1', 'secret-token']);
+    [getArgs, addArgs, removeArgs].forEach(args => expect(args.at(-1).context.get(SKIP_LOADING)).toBeTrue());
+    // The form reports these two itself; only the list is loaded again until it arrives.
+    [addArgs, removeArgs].forEach(args => expect(args.at(-1).context.get(RETRY_WHEN_THROTTLED)).toBeFalse());
+    expect(getArgs.at(-1).context.get(RETRY_UNREACHABLE)).toBeTrue();
   });
 
   it('should load the version in the background, without the loading spinner', () => {

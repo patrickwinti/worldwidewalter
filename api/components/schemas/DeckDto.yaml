@@ -1,0 +1,9 @@
+title: DeckDto
+description: >-
+  Which prompts a game draws from: `standard`, `dirty` (innuendo, for adults) or `mixed`, both of
+  them shuffled together.
+type: string
+enum:
+  - standard
+  - mixed
+  - dirty

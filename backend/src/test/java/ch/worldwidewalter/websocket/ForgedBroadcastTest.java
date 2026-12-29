@@ -1,5 +1,6 @@
 package ch.worldwidewalter.websocket;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -58,7 +59,7 @@ class ForgedBroadcastTest {
 
     @BeforeEach
     void setUp() {
-        game = gameService.createGame("Host", Language.EN, false, null);
+        game = gameService.createGame("Host", Language.EN, Deck.STANDARD, null);
         host = game.getHost().orElseThrow();
     }
 

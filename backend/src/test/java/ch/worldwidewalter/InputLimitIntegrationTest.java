@@ -1,5 +1,6 @@
 package ch.worldwidewalter;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
@@ -57,7 +58,7 @@ class InputLimitIntegrationTest {
 
     @Test
     void joinGame_rejectsOverlongAndBlankNames_andKeepsTheLobbyClean() throws Exception {
-        String gameId = gameService.createGame("Host", Language.EN, false, null).getId();
+        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
 
         join(gameId, "y".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
         join(gameId, "").andExpect(status().isBadRequest());
@@ -69,7 +70,7 @@ class InputLimitIntegrationTest {
 
     @Test
     void submitProposition_rejectsInputThatDoesNotFitThePrompt() throws Exception {
-        String gameId = gameService.createGame("Host", Language.EN, false, null).getId();
+        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
         gameService.getGame(gameId).markStarted(); // bypass the lobby, as GameIntegrationTest does
         List<Player> players = IntStream.range(0, 4)
                 .mapToObj(i -> gameService.enterGame(gameId, "p" + i))

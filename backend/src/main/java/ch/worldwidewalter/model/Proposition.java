@@ -3,26 +3,45 @@ package ch.worldwidewalter.model;
 import jakarta.validation.constraints.NotNull;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.ToString;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * Model class for the proposition sent by players
+ * Model class for the proposition sent by players. Several players may have had the same idea,
+ * each in their own spelling.
  */
-@Getter
 @ToString
 @EqualsAndHashCode
-@RequiredArgsConstructor
 public class Proposition {
+    /** The spelling most of the authors used; alphabetical order only settles a tie. */
+    private static final Comparator<Map.Entry<List<String>, Long>> BY_FREQUENCY =
+            Map.Entry.<List<String>, Long>comparingByValue().reversed()
+                    .thenComparing(entry -> String.join("\n", entry.getKey()));
+
+    @Getter
     @NotNull
     private final String id;
-    private final List<String> gaps;
+    /** The answer as each of its authors typed it. Copy-on-write like the player ids. */
+    private final List<List<String>> spellings;
     /** Copy-on-write, because it is read without the lock that guards changes; see Round. */
+    @Getter
     private final List<String> playerIds = new CopyOnWriteArrayList<>();
+
+    /**
+     * @param id   identifies the proposition
+     * @param gaps the answer as its first author typed it
+     */
+    public Proposition(String id, List<String> gaps) {
+        this.id = id;
+        this.spellings = new CopyOnWriteArrayList<>(List.of(gaps));
+    }
 
     /**
      * Adds player that submitted the given proposition.
@@ -41,17 +60,51 @@ public class Proposition {
     }
 
     /**
-     * Checks if the current proposition has the same gaps as the given proposition.
+     * Adds another author who had the same idea, in their own spelling.
      *
-     * @param otherGaps The gaps of other proposition to compare with.
-     * @return true if both propositions have the same number of gaps and each pair of corresponding gaps has the same
-     * value, ignoring case and leading/trailing whitespace, false otherwise.
+     * @param playerId player identifier
+     * @param gaps     the answer as this player typed it
      */
-    public boolean hasSameGaps(List<String> otherGaps) {
-        return otherGaps.size() == gaps.size() &&
-                otherGaps.size() == IntStream.range(0, gaps.size())
-                        .filter(i -> otherGaps.get(i).trim().equalsIgnoreCase(gaps.get(i).trim()))
-                        .count();
+    public void submittedBy(final String playerId, final List<String> gaps) {
+        if (!playerIds.contains(playerId)) {
+            spellings.add(gaps);
+        }
+        submittedBy(playerId);
+    }
+
+    /**
+     * The answer to show to everybody. If its authors spelled it differently, one spelling is picked
+     * from what they typed alone. It depends neither on who the authors are nor on who was first:
+     * otherwise a player who sees that it is not their own could draw conclusions about the sphinx.
+     *
+     * @return one entry per gap, exactly as one of the authors typed it
+     */
+    public List<String> getGaps() {
+        return spellings.stream()
+                .collect(Collectors.groupingBy(Function.identity(), Collectors.counting()))
+                .entrySet().stream()
+                .min(BY_FREQUENCY)
+                .map(Map.Entry::getKey)
+                .orElseThrow();
+    }
+
+    /**
+     * Checks if the given answer is a duplicate of this proposition: gap by gap the same apart from
+     * its spelling, see {@link Answer}.
+     *
+     * @param otherGaps the answer to compare with
+     * @param language  language of the game
+     * @return true if it is the same as what every author of this proposition typed. All of them,
+     * because "Ex" fits "der Ex" as well as "die Ex", which are different.
+     */
+    public boolean hasSameGaps(List<String> otherGaps, Language language) {
+        return spellings.stream().allMatch(gaps -> isSameAnswer(gaps, otherGaps, language));
+    }
+
+    private static boolean isSameAnswer(List<String> gaps, List<String> otherGaps, Language language) {
+        return otherGaps.size() == gaps.size()
+                && IntStream.range(0, gaps.size())
+                .allMatch(i -> Answer.of(gaps.get(i), language).isSameAs(Answer.of(otherGaps.get(i), language)));
     }
 
     /**

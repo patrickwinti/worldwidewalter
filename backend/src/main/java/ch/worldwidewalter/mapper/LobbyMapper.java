@@ -28,6 +28,7 @@ public final class LobbyMapper {
                 .toList();
         return new LobbyDto(players, game.getHostId(), game.isStarted(), game.getMinimumAmountOfPlayers(),
                 LanguageMapper.toDto(game.getLanguage()))
+                .dirtyDeck(game.isDirtyDeck())
                 .ended(game.isEnded());
     }
 }

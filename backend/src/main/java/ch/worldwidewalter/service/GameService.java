@@ -15,11 +15,12 @@ public interface GameService {
      *
      * @param hostName desired name of the host (creator)
      * @param language language the prompts of the game are in
+     * @param dirtyDeck whether the prompts come from the dirty deck instead of the standard one
      * @return new game with the host registered
      * @throws GameError.TooManyOpenGamesException if the server already holds
      *                                             {@code game.maximum-open-games} games
      */
-    Game createGame(@NotNull String hostName, @NotNull Language language)
+    Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck)
             throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
 
     /**

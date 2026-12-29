@@ -44,7 +44,8 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
-    public Game createGame(@NotNull String hostName, @NotNull Language language) throws GameError.ExistAlready {
+    public Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck)
+            throws GameError.ExistAlready {
         Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), hostName.trim());
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
             var game = new Game(randomProvider.getRoomCode(),
@@ -52,7 +53,8 @@ class GameServiceImpl implements GameService {
                     gameProperties.getMaximumAmountOfActivePlayersPerGame(),
                     DEFAULT_NUMBER_OF_ROUNDS,
                     language,
-                    promptRepository.getPrompts(language));
+                    dirtyDeck,
+                    promptRepository.getPrompts(language, dirtyDeck));
             game.registerPlayer(host);
             game.setHostId(host.getId());
             try {

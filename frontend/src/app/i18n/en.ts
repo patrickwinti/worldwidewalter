@@ -27,6 +27,8 @@ export const en = {
   'welcome.resumeError': 'The game is no longer available.',
   'welcome.resumeRetry': 'Could not get back to the game. Please try again in a moment.',
   'welcome.createError': 'Could not create the game.',
+  'welcome.dirtyDeck': 'Dirty deck',
+  'welcome.dirtyDeckHint': 'Naughty sentences, for adults only',
   'welcome.newGame': 'New game',
 
   'join.heading': 'Enter the game code',
@@ -39,6 +41,7 @@ export const en = {
 
   'lobby.kicker': 'Waiting room',
   'lobby.heading': 'Share the code or the link',
+  'lobby.dirtyDeck': 'Dirty deck · adults only',
   'lobby.qrLabel': 'QR code with the link to this game',
   'lobby.qrHint': 'Scan to join this game',
   'lobby.copied': 'Copied!',

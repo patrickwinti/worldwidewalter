@@ -59,9 +59,28 @@ describe('TestComponent', () => {
     tick();
 
     // assert
-    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de);
+    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, false);
     expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host', token: 'host-secret'});
   }))
+
+  it('creates the game with the dirty deck once the toggle is on', fakeAsync(() => {
+    gameService.requestNewGame.and.returnValue(of({
+      gameId: 'gameId',
+      host: {id: 'hostId', playerName: 'Host', token: 'host-secret'}
+    } as GameCreatedDto));
+    component.playerName = 'Host';
+    TestBed.inject(LanguageService).followGame(Language.de);
+    fixture.detectChanges();
+    tick();
+    const toggle: HTMLInputElement = fixture.nativeElement.querySelector('.www-toggle__input');
+    expect(toggle.checked).toBeFalse();
+
+    toggle.click();
+    component.requestNewGame();
+    tick();
+
+    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, true);
+  }));
 
   describe('when creating the game fails', () => {
     const failWith = (status: number) => {

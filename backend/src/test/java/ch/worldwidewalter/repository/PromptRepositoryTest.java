@@ -42,9 +42,27 @@ class PromptRepositoryTest {
 
         PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
 
-        assertEquals(english.size(), promptRepository.getPrompts(Language.EN).size());
-        assertTrue(promptRepository.getPrompts(Language.EN).containsAll(english));
-        assertEquals(german, promptRepository.getPrompts(Language.DE));
+        assertEquals(english.size(), promptRepository.getPrompts(Language.EN, false).size());
+        assertTrue(promptRepository.getPrompts(Language.EN, false).containsAll(english));
+        assertEquals(german, promptRepository.getPrompts(Language.DE, false));
+    }
+
+    @Test
+    void getPrompts_returnsTheDirtyDeckOfTheLanguage() {
+        Resource englishDirtyDeck = mock(Resource.class);
+        Resource germanDirtyDeck = mock(Resource.class);
+        when(gameProperties.getEnglishDirtyDeck()).thenReturn(englishDirtyDeck);
+        when(gameProperties.getGermanDirtyDeck()).thenReturn(germanDirtyDeck);
+        List<Prompt> english = List.of(new Prompt(WALTER_MARKER + " is naughty", List.of("WALTER")));
+        List<Prompt> german = List.of(new Prompt(WALTER_MARKER + " ist versaut", List.of("WALTER")));
+        when(resourceReader.readResource(englishDirtyDeck)).thenReturn(english);
+        when(resourceReader.readResource(germanDirtyDeck)).thenReturn(german);
+
+        PromptRepository promptRepository = new PromptRepositoryImpl(resourceReader, gameProperties);
+
+        assertEquals(english, promptRepository.getPrompts(Language.EN, true));
+        assertEquals(german, promptRepository.getPrompts(Language.DE, true));
+        assertTrue(promptRepository.getPrompts(Language.EN, false).isEmpty());
     }
 
     @Test

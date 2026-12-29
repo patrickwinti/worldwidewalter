@@ -50,7 +50,7 @@ class TextResourceReaderTest {
      * A line without a placeholder is skipped silently, so a typo would drop a prompt unnoticed.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"deck_en.txt", "deck_de.txt"})
+    @ValueSource(strings = {"deck_en.txt", "deck_de.txt", "deck_dirty_en.txt", "deck_dirty_de.txt"})
     void everyLineOfTheShippedDecksIsAPrompt(String deck) throws IOException {
         var deckResource = new ClassPathResource(deck);
         long lines = deckResource.getContentAsString(StandardCharsets.UTF_8).lines().filter(line -> !line.isEmpty()).count();

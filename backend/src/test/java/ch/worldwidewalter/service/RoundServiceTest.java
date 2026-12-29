@@ -798,7 +798,7 @@ class RoundServiceTest {
     private RunningRound startThreePlayerRoundWithOneAbsent() {
         enableFixedClocked();
         var game = mockRoundInRepository(new Game(GAME_ID, 3, MAX_NUMBER_OF_PLAYERS, NUMBER_OF_ROUNDS_PER_TURN,
-                Language.EN, PROMPTS), createRound().getPrompt());
+                Language.EN, false, PROMPTS), createRound().getPrompt());
         var round = Objects.requireNonNull(game.getCurrentRound());
         var sphinx = Objects.requireNonNull(round.getSphinx());
         game.registerPlayer(sphinx);

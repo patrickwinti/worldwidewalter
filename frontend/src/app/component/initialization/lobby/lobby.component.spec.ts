@@ -63,6 +63,17 @@ describe('LobbyComponent', () => {
     expect(component.isHost).toBeTrue();
   }));
 
+  it('tells everyone when the dirty deck is played', () => {
+    const badge = () => fixture.nativeElement.querySelector('.www-badge');
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
+
+    push(lobby({dirtyDeck: true}));
+    fixture.detectChanges();
+
+    expect(badge().textContent).toBe(TestBed.inject(LanguageService).t('lobby.dirtyDeck'));
+  });
+
   it('picks up a start it missed while the WebSocket was down', () => {
     const emit = spyOn(component.initializationStateEmitter, 'emit');
     fixture.detectChanges();

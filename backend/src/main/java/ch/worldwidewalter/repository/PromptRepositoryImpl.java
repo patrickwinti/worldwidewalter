@@ -14,16 +14,20 @@ import java.util.Map;
 class PromptRepositoryImpl implements PromptRepository {
     
     private final Map<Language, List<Prompt>> decks;
+    private final Map<Language, List<Prompt>> dirtyDecks;
     
     PromptRepositoryImpl(ResourceReader resourceReader, GameProperties gameProperties) {
         decks = Map.of(
                 Language.EN, resourceReader.readResource(gameProperties.getEnglishDeck()),
                 Language.DE, resourceReader.readResource(gameProperties.getGermanDeck()));
+        dirtyDecks = Map.of(
+                Language.EN, resourceReader.readResource(gameProperties.getEnglishDirtyDeck()),
+                Language.DE, resourceReader.readResource(gameProperties.getGermanDirtyDeck()));
     }
     
     @Override
-    public List<Prompt> getPrompts(Language language) {
-        List<Prompt> prompts = new ArrayList<>(decks.get(language));
+    public List<Prompt> getPrompts(Language language, boolean dirty) {
+        List<Prompt> prompts = new ArrayList<>((dirty ? dirtyDecks : decks).get(language));
         Collections.shuffle(prompts);
         return prompts;
     }

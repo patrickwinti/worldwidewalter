@@ -19,6 +19,8 @@ import { TranslationKey } from "../../../i18n/en";
 export class WelcomeComponent implements OnInit {
   @Output() initializationStateEmitter = new EventEmitter<InitializationState>()
   playerName = '';
+  /** Whether the new game is played with the dirty deck. */
+  dirtyDeck = false;
   /** Why creating the game failed, if it did. */
   createErrorKey: TranslationKey | null = null;
   /** A game this browser is still part of, offered to resume. */
@@ -71,15 +73,15 @@ export class WelcomeComponent implements OnInit {
   }
 
   /**
-   * Creates a new game in the current language with the entered name as the host, opens the WebSocket connection and
-   * moves to the lobby.
+   * Creates a new game in the current language and with the chosen deck, with the entered name as the host, opens the
+   * WebSocket connection and moves to the lobby.
    */
   async requestNewGame() {
     const name = this.playerName.trim();
     if (!isNonEmptyString(name)) {
       return;
     }
-    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language())).then(
+    await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.dirtyDeck)).then(
       (created) => {
         this.sessionService.start(created.gameId, created.host);
         this.initializationStateEmitter.emit(InitializationState.LOBBY);

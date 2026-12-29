@@ -26,6 +26,8 @@ export const de: Translations = {
   'welcome.resumeError': 'Das Spiel ist nicht mehr verfügbar.',
   'welcome.resumeRetry': 'Die Rückkehr ins Spiel hat nicht geklappt. Bitte gleich nochmals versuchen.',
   'welcome.createError': 'Fehler beim Erstellen des Spiels.',
+  'welcome.dirtyDeck': 'Versautes Deck',
+  'welcome.dirtyDeckHint': 'Schlüpfrige Sätze, nur für Erwachsene',
   'welcome.newGame': 'Neues Spiel',
 
   'join.heading': 'Gib den Spiel-Code ein',
@@ -38,6 +40,7 @@ export const de: Translations = {
 
   'lobby.kicker': 'Warteraum',
   'lobby.heading': 'Teile den Code oder den Link',
+  'lobby.dirtyDeck': 'Versautes Deck · nur für Erwachsene',
   'lobby.qrLabel': 'QR-Code mit dem Link zu diesem Spiel',
   'lobby.qrHint': 'Scannen und direkt mitspielen',
   'lobby.copied': 'Kopiert!',

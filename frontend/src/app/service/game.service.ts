@@ -66,11 +66,11 @@ export class GameService {
   }
 
   /**
-   * Creates a game. A 429 (too many games from this network) or 503 (server full) is not retried:
+   * Creates a game, with the prompts of the dirty deck if asked for. A 429 (too many games from this network) or 503 (server full) is not retried:
    * the player asked for it, so the welcome page says why it did not work.
    */
-  requestNewGame(playerName: string, language: Language): Observable<GameCreatedDto> {
-    return this.gameApi.createGame({ playerName, language }, 'body', false,
+  requestNewGame(playerName: string, language: Language, dirtyDeck: boolean): Observable<GameCreatedDto> {
+    return this.gameApi.createGame({ playerName, language, dirtyDeck }, 'body', false,
       { context: new HttpContext().set(RETRY_WHEN_THROTTLED, false) });
   }
 

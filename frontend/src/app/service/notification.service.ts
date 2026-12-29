@@ -6,7 +6,7 @@ import { Observable, Subject } from "rxjs";
  * fallback text.
  */
 export interface GameNotification {
-  kind: 'proposition-not-submitted' | 'selection-not-submitted';
+  kind: 'proposition-not-submitted' | 'selection-not-submitted' | 'host-action-failed';
   message: string;
 }
 

@@ -6,6 +6,7 @@ import { CookieService } from "./cookie.service";
 import { GameService } from "./game.service";
 import { LanguageService } from "./language.service";
 import { StateService } from "./state.service";
+import { WakeLockService } from "./wake-lock.service";
 import { WsService } from "./ws.service";
 import { isNonEmptyString } from "../shared/util";
 
@@ -38,8 +39,8 @@ export function isSeatGone(error: unknown): boolean {
 
 /**
  * Owns the lifecycle of the player's seat in a game: entering it, resuming it after a reload and
- * leaving it again. Keeps {@link StateService}, the session cookies and the WebSocket connection
- * in sync, so no screen can leave one of them behind.
+ * leaving it again. Keeps {@link StateService}, the session cookies, the WebSocket connection and
+ * the screen wake lock in sync, so no screen can leave one of them behind.
  */
 @Injectable({
   providedIn: 'root'
@@ -50,7 +51,8 @@ export class SessionService {
               private stateService: StateService,
               private cookieService: CookieService,
               private wsService: WsService,
-              private languageService: LanguageService) {
+              private languageService: LanguageService,
+              private wakeLockService: WakeLockService) {
   }
 
   /**
@@ -68,8 +70,8 @@ export class SessionService {
 
   /**
    * Makes the given player the current one: stores the identity, remembers it in the cookies and
-   * opens the WebSocket connection. A different game remembered before is left first, so the
-   * player does not linger in it.
+   * opens the WebSocket connection, and keeps the screen on from now on. A different game remembered
+   * before is left first, so the player does not linger in it.
    *
    * <p>A different player in the same game is deliberately not removed: tabs of one browser share
    * the cookies, so that player is most likely another tab (e.g. a multi-player playtest) that is
@@ -92,6 +94,7 @@ export class SessionService {
     this.cookieService.set(PLAYER_TOKEN_COOKIE, player.token);
     this.cookieService.set(PLAYER_NAME_COOKIE, player.playerName);
     this.wsService.connect(gameId, player.token);
+    this.wakeLockService.hold();
   }
 
   /**
@@ -138,8 +141,8 @@ export class SessionService {
   }
 
   /**
-   * Forgets the session locally (cookies, identity, WebSocket, language of the game) without
-   * telling the server.
+   * Forgets the session locally (cookies, identity, WebSocket, language of the game, wake lock)
+   * without telling the server.
    */
   forget(): void {
     this.cookieService.delete(GAME_ID_COOKIE);
@@ -147,6 +150,7 @@ export class SessionService {
     this.cookieService.delete(PLAYER_TOKEN_COOKIE);
     this.cookieService.delete(PLAYER_NAME_COOKIE);
     this.wsService.disconnect();
+    this.wakeLockService.release();
     this.stateService.setGameId('');
     this.stateService.setPlayerId('');
     this.stateService.setPlayerToken('');

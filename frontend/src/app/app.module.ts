@@ -10,6 +10,7 @@ import { HTTP_INTERCEPTORS, provideHttpClient, withInterceptorsFromDi, withXhr }
 import { InitializationContainerComponent } from './component/initialization/initialization-container.component';
 import { JoinComponent } from './component/initialization/join/join.component';
 import { LobbyComponent } from './component/initialization/lobby/lobby.component';
+import { CustomPromptsComponent } from './component/initialization/custom-prompts/custom-prompts.component';
 import { FormsModule } from "@angular/forms";
 import { GameContainerComponent } from './component/game/game-container.component';
 import { HttpPollingInterceptor } from "./service/http-polling.interceptor";
@@ -35,6 +36,8 @@ import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
 import { NotificationComponent } from "./component/notification/notification.component";
 import { QrCodeComponent } from "./component/qr-code/qr-code.component";
+import { GameProgressComponent } from "./component/game/game-progress/game-progress.component";
+import { FinalScreenComponent } from "./component/game/final-screen/final-screen.component";
 import { VersionComponent } from "./component/version/version.component";
 
 @NgModule({
@@ -44,7 +47,10 @@ import { VersionComponent } from "./component/version/version.component";
     InitializationContainerComponent,
     JoinComponent,
     LobbyComponent,
+    CustomPromptsComponent,
     GameContainerComponent,
+    GameProgressComponent,
+    FinalScreenComponent,
     EnterPropositionComponent,
     SelectPropositionComponent,
     ResultContainerComponent,

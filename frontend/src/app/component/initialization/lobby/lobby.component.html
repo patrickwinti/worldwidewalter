@@ -1,15 +1,26 @@
 <div class="www-screen">
   <div class="www-stack-lg">
-    <p class="www-kicker">{{ 'lobby.kicker' | t }}</p>
     <h2>{{ 'lobby.heading' | t }}</h2>
-    <p *ngIf="lobby?.dirtyDeck" class="www-badge">{{ 'lobby.dirtyDeck' | t }}</p>
+    <p *ngIf="lobby?.numberOfRounds" class="www-muted">{{ 'lobby.rounds' | t: {count: lobby?.numberOfRounds ?? 0} }}</p>
+    <p *ngIf="deckWarningKey" class="www-badge">{{ deckWarningKey | t }}</p>
   </div>
 
   <div class="www-card www-code-card">
     <span class="www-code-card__code">{{ gameId }}</span>
-    <button type="button" class="www-btn www-btn--teal" (click)="copyLink()">
-      {{ (copied ? 'lobby.copied' : 'common.copyLink') | t }}
-    </button>
+    <div class="www-code-card__share">
+      <span class="www-muted" role="status">{{ copied ? ('lobby.copied' | t) : '' }}</span>
+      <button type="button" class="www-btn www-btn--icon www-code-card__share-icon"
+              [title]="(canShare ? 'lobby.share' : 'common.copyLink') | t"
+              [attr.aria-label]="(canShare ? 'lobby.share' : 'common.copyLink') | t" (click)="shareLink()">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="18" cy="5" r="3"/>
+          <circle cx="6" cy="12" r="3"/>
+          <circle cx="18" cy="19" r="3"/>
+          <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/>
+        </svg>
+      </button>
+    </div>
     <div class="www-code-card__qr">
       <www-qr-code [value]="joinUrl" [label]="'lobby.qrLabel' | t"></www-qr-code>
       <p class="www-center www-muted">{{ 'lobby.qrHint' | t }}</p>
@@ -29,6 +40,8 @@
       </div>
     </div>
   </div>
+
+  <www-custom-prompts [total]="lobby?.customPrompts ?? 0"></www-custom-prompts>
 
   <div class="www-dock">
     <ng-container *ngIf="isHost; else waitingForHost">

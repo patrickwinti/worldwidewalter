@@ -1,13 +1,12 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { BehaviorSubject, of, throwError } from "rxjs";
+import { BehaviorSubject, EMPTY, of, Subject } from "rxjs";
 import { RoundStatusDto } from "@api";
 
 import { OverlaySpinnerComponent } from './overlay-spinner.component';
 import { LoadingService } from "../../service/loading.service";
 import { StateService } from "../../service/state.service";
-import { GameService } from "../../service/game.service";
-import { WsService } from "../../service/ws.service";
-import { getGameServiceMock, getLoadingServiceMock, getStateServiceMock, getWsServiceMock } from "../../testing/mock-services";
+import { GameStatusService } from "../../service/game-status.service";
+import { getGameStatusServiceMock, getLoadingServiceMock, getStateServiceMock } from "../../testing/mock-services";
 import { LanguageService } from "../../service/language.service";
 import { GameState } from "../../model/game-state";
 import { TranslatePipe } from '../../i18n/translate.pipe';
@@ -18,8 +17,8 @@ describe('OverlaySpinnerComponent', () => {
   let fixture: ComponentFixture<OverlaySpinnerComponent>;
   let loadingService: jasmine.SpyObj<LoadingService>;
   let stateService: jasmine.SpyObj<StateService>;
-  let gameService: jasmine.SpyObj<GameService>;
-  let wsService: jasmine.SpyObj<WsService>;
+  let gameStatusService: jasmine.SpyObj<GameStatusService>;
+  let statuses: Subject<RoundStatusDto | null>;
   let waitingForPlayers: BehaviorSubject<boolean>;
 
   const status = (overrides: Partial<RoundStatusDto> = {}): RoundStatusDto => ({
@@ -30,6 +29,14 @@ describe('OverlaySpinnerComponent', () => {
     gameEnded: false,
     ...overrides
   });
+
+  /** Makes every fetch of the status publish the given one, like the real service. */
+  function serve(served: RoundStatusDto): void {
+    gameStatusService.refresh.and.callFake(() => {
+      statuses.next(served);
+      return of(served);
+    });
+  }
 
   /** Turns the "waiting for players" flag on and lets the status snapshot promise settle. */
   async function startWaiting(): Promise<void> {
@@ -47,18 +54,17 @@ describe('OverlaySpinnerComponent', () => {
     stateService.getGameId.and.returnValue('ABCD');
     stateService.getCurrentState.and.returnValue(GameState.ENTER_PROPOSITION);
 
-    gameService = getGameServiceMock();
-    gameService.getRoundStatus.and.returnValue(of(status()));
-
-    wsService = getWsServiceMock();
+    statuses = new Subject();
+    gameStatusService = getGameStatusServiceMock();
+    gameStatusService.getStatusObservable.and.returnValue(statuses);
+    serve(status());
 
     await TestBed.configureTestingModule({
       declarations: [OverlaySpinnerComponent, TranslatePipe],
       providers: [
         { provide: LoadingService, useValue: loadingService },
         { provide: StateService, useValue: stateService },
-        { provide: GameService, useValue: gameService },
-        { provide: WsService, useValue: wsService }
+        { provide: GameStatusService, useValue: gameStatusService }
       ]
     })
       .compileComponents();
@@ -76,7 +82,7 @@ describe('OverlaySpinnerComponent', () => {
   it('shows the neutral loading text while no wait for other players is signalled', () => {
     expect(component.displayText).toBe('One moment…');
     expect(component.progressText).toBe('');
-    expect(gameService.getRoundStatus).not.toHaveBeenCalled();
+    expect(gameStatusService.refresh).not.toHaveBeenCalled();
   });
 
   it('names the players the round is waiting for', async () => {
@@ -94,21 +100,11 @@ describe('OverlaySpinnerComponent', () => {
     waitingForPlayers.next(true);
     await fixture.whenStable();
 
-    expect(gameService.getRoundStatus).toHaveBeenCalledTimes(1);
-    expect(wsService.subscribe).toHaveBeenCalledTimes(1);
-  });
-
-  it('subscribes again on the next wait, since a reconnect drops all subscriptions', async () => {
-    await startWaiting();
-    waitingForPlayers.next(false);
-    await startWaiting();
-
-    expect(wsService.subscribe).toHaveBeenCalledTimes(2);
-    expect(wsService.unsubscribe).not.toHaveBeenCalled();
+    expect(gameStatusService.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('uses the singular wording for a single missing answer', async () => {
-    gameService.getRoundStatus.and.returnValue(of(status({ waitingFor: ['Anna'], completed: 3 })));
+    serve(status({ waitingFor: ['Anna'], completed: 3 }));
 
     await startWaiting();
 
@@ -117,10 +113,10 @@ describe('OverlaySpinnerComponent', () => {
   });
 
   it('says what is missing in the selection phase', async () => {
-    gameService.getRoundStatus.and.returnValue(of(status({
+    serve(status({
       phase: RoundStatusDto.PhaseEnum.SELECTIONS,
       waitingFor: ['Chris']
-    })));
+    }));
 
     await startWaiting();
 
@@ -128,11 +124,11 @@ describe('OverlaySpinnerComponent', () => {
   });
 
   it('turns a long list of names into a count', async () => {
-    gameService.getRoundStatus.and.returnValue(of(status({
+    serve(status({
       waitingFor: ['Anna', 'Ben', 'Chris', 'Dora', 'Emil'],
       expected: 6,
       completed: 1
-    })));
+    }));
 
     await startWaiting();
 
@@ -140,9 +136,9 @@ describe('OverlaySpinnerComponent', () => {
   });
 
   it('asks for more players while the next round lacks them', async () => {
-    gameService.getRoundStatus.and.returnValue(of(status({
+    serve(status({
       phase: RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS, waitingFor: [], expected: 2, missingPlayers: 1
-    })));
+    }));
 
     await startWaiting();
 
@@ -151,15 +147,25 @@ describe('OverlaySpinnerComponent', () => {
   });
 
   it('still names who a running round waits for when the next one lacks players', async () => {
-    gameService.getRoundStatus.and.returnValue(of(status({ waitingFor: ['Anna'], missingPlayers: 1 })));
+    serve(status({ waitingFor: ['Anna'], missingPlayers: 1 }));
 
     await startWaiting();
 
     expect(component.displayText).toBe('Waiting for an answer from Anna');
   });
 
+  it('says that the host may add a round while a late player waits after the last one', async () => {
+    stateService.getCurrentState.and.returnValue(GameState.REQUEST_NEW_ROUND);
+    serve(status({ phase: RoundStatusDto.PhaseEnum.FINISHED, waitingFor: [], extensionRemainingMs: 1000 }));
+
+    await startWaiting();
+
+    expect(component.displayText).toBe('The last round is over. Waiting for the host to add another one');
+    expect(component.progressText).toBe('');
+  });
+
   it('falls back to the generic text when no names are known', async () => {
-    gameService.getRoundStatus.and.returnValue(throwError(() => new Error('offline')));
+    gameStatusService.refresh.and.returnValue(EMPTY);
 
     await startWaiting();
 
@@ -167,21 +173,10 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.progressText).toBe('');
   });
 
-  it('subscribes to the round topic of the current game and drops it on destroy', async () => {
-    await startWaiting();
-
-    expect(wsService.subscribe).toHaveBeenCalledWith('/topic/games/ABCD/round', jasmine.any(Function));
-
-    fixture.destroy();
-
-    expect(wsService.unsubscribe).toHaveBeenCalledWith('/topic/games/ABCD/round');
-  });
-
   it('updates the text from a pushed round status', async () => {
     await startWaiting();
-    const push = wsService.subscribe.calls.mostRecent().args[1] as (body: RoundStatusDto) => void;
 
-    push(status({ phase: RoundStatusDto.PhaseEnum.SELECTIONS, waitingFor: ['Dora'], completed: 3 }));
+    statuses.next(status({ phase: RoundStatusDto.PhaseEnum.SELECTIONS, waitingFor: ['Dora'], completed: 3 }));
 
     expect(component.displayText).toBe('Waiting for a pick from Dora');
     expect(component.progressText).toBe('3 of 4');
@@ -189,7 +184,6 @@ describe('OverlaySpinnerComponent', () => {
 
   it('forgets the names once the wait is over', async () => {
     await startWaiting();
-    const push = wsService.subscribe.calls.mostRecent().args[1] as (body: RoundStatusDto) => void;
 
     waitingForPlayers.next(false);
 
@@ -197,7 +191,7 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.progressText).toBe('');
 
     // A status arriving late must not put the old names back up.
-    push(status());
+    statuses.next(status());
     expect(component.displayText).toBe('One moment…');
   });
 
@@ -206,8 +200,7 @@ describe('OverlaySpinnerComponent', () => {
 
     await startWaiting();
 
-    expect(gameService.getRoundStatus).not.toHaveBeenCalled();
-    expect(wsService.subscribe).not.toHaveBeenCalled();
+    expect(gameStatusService.refresh).not.toHaveBeenCalled();
     expect(component.displayText).toBe('Waiting for other players');
   });
 });

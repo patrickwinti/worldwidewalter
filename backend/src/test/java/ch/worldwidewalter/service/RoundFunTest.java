@@ -5,6 +5,7 @@ import ch.worldwidewalter.dto.SelectionDto;
 import ch.worldwidewalter.mapper.LaughsMapper;
 import ch.worldwidewalter.mapper.ResultMapper;
 import ch.worldwidewalter.mapper.RoundMapper;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -54,7 +55,7 @@ class RoundFunTest {
     @BeforeEach
     void startRound() {
         enableFixedClocked();
-        game = gameService.createGame("Host", Language.EN, false);
+        game = gameService.createGame("Host", Language.EN, Deck.STANDARD, null);
         var players = new ArrayList<>(List.of(game.getHost().orElseThrow()));
         for (String name : List.of("Zoe", "Anna", "Mia", "ben")) {
             players.add(gameService.enterGame(game.getId(), name));
@@ -181,6 +182,16 @@ class RoundFunTest {
 
         assertThrows(RoundError.IllegalOperationException.class,
                 () -> roundService.guessAuthors(round.getId(), voters.getFirst().getId(), Map.of()));
+    }
+
+    @Test
+    void onceTheHostHasEndedTheGameNothingIsGuessedOrLaughedAtInTheInterruptedRound() {
+        everybodyAnswers();
+        gameService.endGame(game.getId(), game.getHostId());
+
+        assertThrows(GameError.EndedException.class, () -> guess(Map.of()));
+        assertThrows(GameError.EndedException.class,
+                () -> laugh(voters.get(1), answerOf(voters.getFirst()).getId(), true));
     }
 
     @Test

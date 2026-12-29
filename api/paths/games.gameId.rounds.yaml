@@ -18,6 +18,8 @@ get:
       $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '425':
       description: The round has not started yet, or the player is not part of it
     '429':
@@ -45,7 +47,7 @@ put:
     '204':
       description: >-
         New round started, added to the round, or already part of the running round (e.g. after
-        a reload)
+        a reload), also of a finished last round that the host may still extend
     '403':
       description: >-
         Player cannot enter this round because it's either already running, or the
@@ -55,7 +57,11 @@ put:
     '409':
       description: Game is at capacity
     '410':
-      description: Game has been ended by the host
+      $ref: '../components/responses/GameEnded.yaml'
+    '425':
+      description: >-
+        Game has not started yet, or its last round is over and the host has not decided yet
+        whether to add another one
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

@@ -18,6 +18,8 @@ put:
         player of this round's game
     '404':
       description: Either round, proposition or player has not been found
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '425':
       description: The round is still running, so laughs could give an answer away
     '429':
@@ -42,6 +44,8 @@ delete:
         player of this round's game
     '404':
       description: Either round, proposition or player has not been found
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '425':
       description: The round is still running
     '429':

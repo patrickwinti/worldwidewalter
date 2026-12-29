@@ -4,6 +4,7 @@ import ch.worldwidewalter.model.Award;
 import ch.worldwidewalter.model.Award.Winner;
 import ch.worldwidewalter.model.AwardType;
 import ch.worldwidewalter.model.Game;
+import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
@@ -223,7 +224,7 @@ class AwardServiceTest {
     }
 
     private static Optional<Proposition> find(Round round, String gap) {
-        return round.getPropositions().stream().filter(proposition -> proposition.hasSameGaps(List.of(gap))).findFirst();
+        return round.getPropositions().stream().filter(proposition -> proposition.hasSameGaps(List.of(gap), Language.EN)).findFirst();
     }
 
     private Optional<Award> award(AwardType type) {

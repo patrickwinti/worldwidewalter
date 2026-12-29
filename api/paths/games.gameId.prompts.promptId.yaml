@@ -1,0 +1,21 @@
+delete:
+  tags: [custom-prompt-controller]
+  operationId: removeCustomPrompt
+  summary: Removes a prompt the calling player added
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PromptIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  responses:
+    '204':
+      description: Prompt removed
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
+    '404':
+      description: Game not found, or the player has no such prompt waiting to be played
+    '409':
+      description: The game is not in the lobby
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

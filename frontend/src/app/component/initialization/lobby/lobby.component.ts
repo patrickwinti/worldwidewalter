@@ -4,11 +4,15 @@ import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
 import { LanguageService } from "../../../service/language.service";
 import { SessionService } from "../../../service/session.service";
+import { ShareService } from "../../../service/share.service";
+import { TurnSignalService } from "../../../service/turn-signal.service";
 import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
 import { catchError, EMPTY, firstValueFrom, map, Observable, startWith, Subject, Subscription, switchMap, takeUntil } from "rxjs";
 import { avatarHue, initials } from "../../../shared/avatar";
 import { getJoinUrl } from "../../../shared/util";
+import { Deck } from "../../../model/deck";
+import { TranslationKey } from "../../../i18n/en";
 
 @Component({
   selector: 'www-lobby',
@@ -28,6 +32,8 @@ export class LobbyComponent implements OnInit, OnDestroy {
               private wsService: WsService,
               private sessionService: SessionService,
               private languageService: LanguageService,
+              private shareService: ShareService,
+              private turnSignalService: TurnSignalService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -60,13 +66,25 @@ export class LobbyComponent implements OnInit, OnDestroy {
     return this.stateService.getGameId();
   }
 
-  /** Link behind both the QR code and the copy button. */
+  /** Link behind both the QR code and the share icon. */
   get joinUrl(): string {
     return getJoinUrl(this.gameId);
   }
 
   get players(): PlayerDto[] {
     return this.lobby?.players ?? [];
+  }
+
+  /** Tells everybody, not only the host who chose it, if the deck is for adults. */
+  get deckWarningKey(): TranslationKey | null {
+    switch (this.lobby?.deck) {
+      case Deck.mixed:
+        return 'lobby.mixedDeck';
+      case Deck.dirty:
+        return 'lobby.dirtyDeck';
+      default:
+        return null;
+    }
   }
 
   get isHost(): boolean {
@@ -120,6 +138,20 @@ export class LobbyComponent implements OnInit, OnDestroy {
     );
   }
 
+  get canShare(): boolean {
+    return this.shareService.canShare();
+  }
+
+  /**
+   * Opens the share sheet of the device, which also offers to copy the link. Where there is none, or
+   * it fails, the link is copied right away, so the tap does not go unanswered.
+   */
+  async shareLink(): Promise<void> {
+    if (!this.canShare || !await this.shareService.shareGame(this.gameId)) {
+      this.copyLink();
+    }
+  }
+
   /**
    * Drops a snapshot that is still loading when an update is pushed: the push may be newer, and
    * the live subscription delivers everything after it. A failed snapshot is ignored; the next
@@ -130,9 +162,14 @@ export class LobbyComponent implements OnInit, OnDestroy {
   }
 
   private onLobbyUpdate(lobby: LobbyDto): void {
+    const waited = this.lobby !== null;
     this.lobby = lobby;
     this.languageService.followGame(lobby.language);
     if (lobby.started) {
+      // The host tapped start themselves, and whoever joins a running game never waited here.
+      if (waited && !this.isHost) {
+        this.turnSignalService.endLobbyWait();
+      }
       this.initializationStateEmitter.emit(InitializationState.DONE);
     }
     this.cd.markForCheck();

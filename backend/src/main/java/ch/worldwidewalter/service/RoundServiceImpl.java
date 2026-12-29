@@ -86,6 +86,7 @@ class RoundServiceImpl implements RoundService {
     public void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) {
         verifyPlayerIsActive(roundId, playerId);
         entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
             if (round.getSphinx() == null) {
                 throw new RoundError.IllegalStateException();
             }
@@ -96,7 +97,7 @@ class RoundServiceImpl implements RoundService {
             // must still succeed.
             var ownProposition = round.findPropositionOf(playerId);
             if (ownProposition.isPresent()) {
-                if (ownProposition.get().hasSameGaps(gaps)) {
+                if (ownProposition.get().hasSameGaps(gaps, game.getLanguage())) {
                     return round;
                 }
                 throw new RoundError.ConflictException("Player has already submitted a different proposition");
@@ -106,9 +107,9 @@ class RoundServiceImpl implements RoundService {
             }
             round.getPropositions()
                     .stream()
-                    .filter(proposition -> proposition.hasSameGaps(gaps))
+                    .filter(proposition -> proposition.hasSameGaps(gaps, game.getLanguage()))
                     .findFirst()
-                    .ifPresentOrElse(proposition -> proposition.submittedBy(playerId), () -> {
+                    .ifPresentOrElse(proposition -> proposition.submittedBy(playerId, gaps), () -> {
                         Proposition proposition = new Proposition(UUID.randomUUID().toString(), gaps);
                         proposition.submittedBy(playerId);
                         round.addProposition(proposition);
@@ -121,6 +122,16 @@ class RoundServiceImpl implements RoundService {
             return round;
         });
         notifyRoundChanged(roundId);
+    }
+    
+    /**
+     * Keeps the final ranking final, and tells clients that still wait for the round that there is
+     * nothing left to wait for.
+     */
+    private static void verifyGameNotEnded(Game game) {
+        if (game.isEnded()) {
+            throw new GameError.EndedException();
+        }
     }
     
     /**
@@ -148,6 +159,7 @@ class RoundServiceImpl implements RoundService {
         verifyPlayerIsActive(roundId, playerId);
         verifyPropositionExists(roundId, propositionId);
         entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
             if (round.isSphinx(playerId) || round.isOwnUniqueProposition(playerId, propositionId)) {
                 throw new RoundError.IllegalOperationException();
             }
@@ -186,6 +198,7 @@ class RoundServiceImpl implements RoundService {
     public void guessAuthors(@NotNull String roundId, @NotNull String playerId, @NotNull Map<String, String> guesses) {
         verifyPlayerIsActive(roundId, playerId);
         entityService.editRound(roundId, (game, round) -> {
+            verifyGameNotEnded(game);
             if (!round.isSphinx(playerId)) {
                 throw new RoundError.IllegalOperationException();
             }
@@ -248,6 +261,7 @@ class RoundServiceImpl implements RoundService {
         closeCompletedPhaseOfRound(roundId);
         var game = entityService.getGameForRound(roundId);
         var round = entityService.getRound(roundId);
+        verifyGameNotEnded(game);
         if (!game.canAcceptSelectionForRound(round)) {
             if (game.isRoundFinished(round)) {
                 // Waiting will not help a player who was cut off during the selection phase.
@@ -265,6 +279,7 @@ class RoundServiceImpl implements RoundService {
         var round = entityService.getRound(roundId);
         verifyPlayerInGameOfRound(roundId, playerId);
         if (!game.isRoundFinished(round)) {
+            verifyGameNotEnded(game);
             throw new RoundError.IllegalStateException();
         }
         return round;

@@ -1,15 +1,18 @@
 package ch.worldwidewalter.service;
 
 import ch.worldwidewalter.GameProperties;
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.repository.PromptRepository;
 import ch.worldwidewalter.utils.RandomProvider;
+import jakarta.annotation.Nullable;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -44,17 +47,20 @@ class GameServiceImpl implements GameService {
     }
     
     @Override
-    public Game createGame(@NotNull String hostName, @NotNull Language language, boolean dirtyDeck)
+    public Game createGame(@NotNull String hostName, @NotNull Language language, @NotNull Deck deck,
+                           @Nullable Integer numberOfRounds)
             throws GameError.ExistAlready {
         Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), hostName.trim());
+        int rounds = numberOfRounds == null ? gameProperties.getDefaultNumberOfRounds() : numberOfRounds;
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
             var game = new Game(randomProvider.getRoomCode(),
                     gameProperties.getMinimumAmountOfActivePlayersPerGame(),
                     gameProperties.getMaximumAmountOfActivePlayersPerGame(),
                     DEFAULT_NUMBER_OF_ROUNDS,
                     language,
-                    dirtyDeck,
-                    promptRepository.getPrompts(language, dirtyDeck));
+                    deck,
+                    promptRepository.getPrompts(language, deck));
+            game.limitRounds(rounds, gameProperties.getExtensionWaitDuration());
             game.registerPlayer(host);
             game.setHostId(host.getId());
             try {
@@ -75,6 +81,7 @@ class GameServiceImpl implements GameService {
             if (!g.hasEnoughPlayersToStart()) {
                 throw new GameError.NotEnoughPlayersException();
             }
+            g.shuffleCustomPrompts(randomProvider::getRandomIndex);
             g.markStarted();
             LOGGER.log(Level.INFO, "Game {0} started by host {1}", new Object[]{gameId, playerId});
             return g;
@@ -88,12 +95,56 @@ class GameServiceImpl implements GameService {
             throws GameError.NotFoundException, GameError.NotHostException {
         Game game = entityService.editGame(gameId, g -> {
             requireHost(g, playerId);
+            if (!g.isStarted()) {
+                throw new GameError.NotRunningException();
+            }
             g.markEnded();
             LOGGER.log(Level.INFO, "Game {0} ended by host {1}", new Object[]{gameId, playerId});
             return g;
         });
         gameNotifier.notifyRoundChanged(game);
         return game;
+    }
+
+    @Override
+    public Game extendGame(@NotNull String gameId, @NotNull String playerId)
+            throws GameError.NotFoundException, GameError.NotHostException, GameError.EndedException,
+            GameError.NotLastRoundException {
+        Game game = entityService.editGame(gameId, g -> {
+            requireHost(g, playerId);
+            // Checked under the lock that ending the game takes too, so exactly one of them wins.
+            if (g.isEnded()) {
+                throw new GameError.EndedException();
+            }
+            if (!g.isStarted() || !g.isInLastRound()) {
+                throw new GameError.NotLastRoundException();
+            }
+            g.extendByOneRound();
+            LOGGER.log(Level.INFO, "Game {0} extended by host {1}", new Object[]{gameId, playerId});
+            return g;
+        });
+        gameNotifier.notifyRoundChanged(game);
+        return game;
+    }
+
+    @Override
+    public void endGameIfNotExtended(@NotNull String gameId) throws GameError.NotFoundException {
+        // Read first: every edit counts as activity and would defeat the idle cleanup.
+        if (!isExtensionTimeOver(entityService.getGame(gameId))) {
+            return;
+        }
+        Game game = entityService.editGame(gameId, g -> {
+            if (isExtensionTimeOver(g)) {
+                g.markEnded();
+                LOGGER.log(Level.INFO, "Game {0} ended after its last round", gameId);
+            }
+            return g;
+        });
+        gameNotifier.notifyRoundChanged(game);
+    }
+
+    private static boolean isExtensionTimeOver(Game game) {
+        return game.getExtensionTimeLeft().map(Duration::isZero).orElse(false);
     }
 
     @Override
@@ -106,6 +157,8 @@ class GameServiceImpl implements GameService {
             return g;
         });
         gameNotifier.notifyLobbyChanged(game);
+        // The players are on the final screen (or still in a round), which follows the round topic.
+        gameNotifier.notifyRoundChanged(game);
         return game;
     }
 
@@ -113,14 +166,14 @@ class GameServiceImpl implements GameService {
     public void reassignHostIfAbsent(@NotNull String gameId) {
         // Read first so untouched games do not have their lastEdit bumped (which would defeat idle cleanup).
         Game current = entityService.getGame(gameId);
-        if (current.isStarted() || current.isHostPresent() || current.getPresentPlayers().isEmpty()) {
+        if (current.isHostPresent() || current.getPresentPlayers().isEmpty()) {
             return;
         }
         Game game = entityService.editGame(gameId, g -> {
             reassignHost(g);
             return g;
         });
-        gameNotifier.notifyLobbyChanged(game);
+        notifyPresenceChanged(game);
     }
 
     /**
@@ -130,7 +183,7 @@ class GameServiceImpl implements GameService {
      * @param game the game to reassign the host for
      */
     private void reassignHost(Game game) {
-        if (game.isStarted() || game.isHostPresent()) {
+        if (game.isHostPresent()) {
             return;
         }
         List<Player> candidates = game.getPresentPlayers();
@@ -204,7 +257,13 @@ class GameServiceImpl implements GameService {
             if (game.isEnded()) {
                 throw new GameError.EndedException();
             }
-            if (game.needsNewRound()) {
+            if (game.isAwaitingExtension()) {
+                if (!game.hasActivePlayer(playerId)) {
+                    // Nothing to show them yet: they wait for the round the host may still add.
+                    throw new RoundError.IllegalStateException();
+                }
+                LOGGER.log(Level.INFO, "Player returns to the last round of game {0}", gameId);
+            } else if (game.needsNewRound()) {
                 var round = roundService.createNewRound(game);
                 game.addRound(round);
                 game.moveToActivePlayers(playerEnteringRound);
@@ -240,6 +299,9 @@ class GameServiceImpl implements GameService {
     public Round getRoundForPlayer(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException {
         Game game = startRoundIfWaitElapsed(gameId);
         checkPlayerInGame(game, playerId);
+        if (game.isEnded()) {
+            throw new GameError.EndedException();
+        }
         if (!game.canContinueCurrentRound(playerId)) {
             LOGGER.info(() -> "Game not in desired state");
             throw new RoundError.IllegalStateException();
@@ -263,6 +325,7 @@ class GameServiceImpl implements GameService {
     private Game startRoundIfWaitElapsed(@NotNull String gameId) {
         Game game = entityService.getGame(gameId);
         boolean roundReadyToStart = game.isStarted()
+                && !game.isEnded()
                 && isRoundWithoutSphinx(game)
                 && game.hasEnoughPlayers()
                 && game.allExpectedPlayersEntered();

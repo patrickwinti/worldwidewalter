@@ -82,6 +82,63 @@
         "required" : [ "playerNames" ],
         "title" : "AwardWinnerDto"
       },
+      "CustomPromptDto" : {
+        "description" : "A prompt a player wrote for this game. Only ever returned to its author.",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "text" : {
+            "description" : "The sentence as it will be played, its placeholders in capitals. Untrusted text of a player; render it escaped.",
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "text" ],
+        "title" : "CustomPromptDto"
+      },
+      "CustomPromptSubmissionDto" : {
+        "description" : "A prompt a player adds to the game.",
+        "properties" : {
+          "text" : {
+            "description" : "The sentence, with the word WALTER wherever the others have to fill something in. The placeholder is recognised in any case and with the endings the decks use (WALTERN, WALTERING, ...), but only as a whole word. At most 200 characters (see MAX_PROMPT_LENGTH in frontend/src/app/shared/settings.ts); the server trims it and collapses whitespace.",
+            "maxLength" : 200,
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "text" ],
+        "title" : "CustomPromptSubmissionDto"
+      },
+      "CustomPromptsDto" : {
+        "description" : "The prompts the requesting player added and that are still to be played, and the limits for adding more.",
+        "properties" : {
+          "maximumGaps" : {
+            "description" : "How many placeholders a prompt may contain.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maximumPerGame" : {
+            "description" : "How many prompts of all players together may be waiting to be played.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "maximumPerPlayer" : {
+            "description" : "How many prompts a player may have waiting to be played.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "prompts" : {
+            "default" : null,
+            "description" : "The player's own prompts that have not been played yet, oldest first.",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomPromptDto"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "maximumGaps", "maximumPerGame", "maximumPerPlayer", "prompts" ],
+        "title" : "CustomPromptsDto"
+      },
       "GameCreatedDto" : {
         "description" : "The freshly created game: its id, and the host player, who is registered as the first player. Only the creator receives this, so the host's credentials (with the secret token) are safe here.",
         "properties" : {
@@ -99,9 +156,16 @@
       "GameCreationRequestDto" : {
         "description" : "What is needed to create a game - the host's name, the language to play in and the deck.",
         "properties" : {
+          "deck" : {
+            "description" : "Which prompts a game draws from: `standard`, `dirty` (innuendo, for adults) or `mixed`, both of them shuffled together.",
+            "enum" : [ "standard", "mixed", "dirty" ],
+            "title" : "DeckDto",
+            "type" : "string"
+          },
           "dirtyDeck" : {
             "default" : false,
-            "description" : "Whether the prompts come from the dirty deck (innuendo, for adults) of the language instead of the standard one.",
+            "deprecated" : true,
+            "description" : "Superseded by `deck` and only read when that is absent, i.e. from pages loaded before it existed: true means `dirty`, false `standard`.",
             "type" : "boolean"
           },
           "language" : {
@@ -109,6 +173,13 @@
             "enum" : [ "de", "en" ],
             "title" : "LanguageDto",
             "type" : "string"
+          },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts; the server's default (10) if absent. The host can add more once the last round has begun.",
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
           },
           "playerName" : {
             "description" : "Display name of the host, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.",
@@ -162,12 +233,24 @@
       "LobbyDto" : {
         "description" : "Snapshot of the game lobby. Returned by GET /games/{gameId}/lobby and pushed on the /topic/games/{gameId}/lobby WebSocket topic whenever the lobby changes.",
         "properties" : {
+          "customPrompts" : {
+            "description" : "How many prompts written by the players are waiting to be played. Their texts are left out on purpose: they are a surprise.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "deck" : {
+            "description" : "Which prompts a game draws from: `standard`, `dirty` (innuendo, for adults) or `mixed`, both of them shuffled together.",
+            "enum" : [ "standard", "mixed", "dirty" ],
+            "title" : "DeckDto",
+            "type" : "string"
+          },
           "dirtyDeck" : {
-            "description" : "Whether the prompts come from the dirty deck (innuendo, for adults) instead of the standard one.",
+            "deprecated" : true,
+            "description" : "Whether the deck contains prompts for adults, i.e. is `mixed` or `dirty`. Superseded by `deck`; kept so that pages loaded before that existed still show their warning.",
             "type" : "boolean"
           },
           "ended" : {
-            "description" : "Whether the host has ended the game.",
+            "description" : "Whether the game has ended, because the host ended it or the last round is over.",
             "type" : "boolean"
           },
           "hostId" : {
@@ -182,6 +265,11 @@
           },
           "minimumPlayers" : {
             "description" : "How many players must be present before the game can start.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -413,6 +501,11 @@
             "description" : "The prompt statement, with gaps for the player to fill.",
             "type" : "string"
           },
+          "roundNumber" : {
+            "description" : "Number of this round within the game, counted from 1.",
+            "format" : "int32",
+            "type" : "integer"
+          },
           "sphinx" : {
             "$ref" : "#/components/schemas/PlayerDto"
           },
@@ -446,12 +539,30 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "extensionRemainingMs" : {
+            "description" : "Only present once the last round is over - the time left for the host to add a round before the game ends by itself, in milliseconds.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
           "gameEnded" : {
-            "description" : "Whether the host ended the game.",
+            "description" : "Whether the game has ended, because the host ended it or the last round is over. Clients show the final ranking then.",
             "type" : "boolean"
+          },
+          "gameStarted" : {
+            "description" : "Whether the game is running or has ended; false while it is in the lobby, also after a restart.",
+            "type" : "boolean"
+          },
+          "hostId" : {
+            "description" : "Id of the player who may extend, end and restart the game. Moves on when the host leaves or drops out.",
+            "type" : "string"
           },
           "missingPlayers" : {
             "description" : "How many more players have to be present before the next round can start; 0 if there are enough. Those who are left can still finish the running round.",
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "numberOfRounds" : {
+            "description" : "How many rounds the game lasts, including those the host has added.",
             "format" : "int32",
             "type" : "integer"
           },
@@ -459,6 +570,11 @@
             "description" : "Phase the round is currently in, from a waiting player's point of view.",
             "enum" : [ "WAITING_FOR_PLAYERS", "PROPOSITIONS", "SELECTIONS", "FINISHED" ],
             "type" : "string"
+          },
+          "roundNumber" : {
+            "description" : "Number of the current round, counted from 1; 0 before the first one.",
+            "format" : "int32",
+            "type" : "integer"
           },
           "waitingFor" : {
             "default" : null,
@@ -592,7 +708,7 @@
             "description" : "Game created"
           },
           "400" : {
-            "description" : "Host name missing, blank or longer than 42 characters, or missing or unsupported language"
+            "description" : "Host name missing, blank or longer than 42 characters, missing or unsupported language, unsupported deck, or number of rounds out of range"
           },
           "409" : {
             "description" : "Game exists with that ID"
@@ -659,13 +775,16 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "Game ended"
+            "description" : "Game ended, or had ended already"
           },
           "403" : {
             "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
           },
           "404" : {
             "description" : "Game has not been found"
+          },
+          "409" : {
+            "description" : "Game has not been started"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
@@ -686,6 +805,69 @@
           }
         },
         "summary" : "Host ends the game; the final ranking stays available",
+        "tags" : [ "game-controller" ]
+      }
+    },
+    "/api/games/{gameId}/extend" : {
+      "post" : {
+        "description" : "Allowed from the start of the last round until the game ends, so also while its results are shown. The added round becomes the last one, during which the game can be extended again.",
+        "operationId" : "extendGame",
+        "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "gameId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "One round added"
+          },
+          "403" : {
+            "description" : "Player is not the host, or the X-PLAYER-TOKEN header does not belong to a player of this game"
+          },
+          "404" : {
+            "description" : "Game has not been found"
+          },
+          "409" : {
+            "description" : "Game is not running, or not in its last round (e.g. it has just been extended)"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Host adds one more round to a game that is in its last round",
         "tags" : [ "game-controller" ]
       }
     },
@@ -1017,6 +1199,220 @@
         "tags" : [ "game-controller" ]
       }
     },
+    "/api/games/{gameId}/prompts" : {
+      "get" : {
+        "description" : "The prompts of the others are a surprise and never listed; how many there are in total is LobbyDto.customPrompts.",
+        "operationId" : "getCustomPrompts",
+        "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "gameId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomPromptsDto"
+                }
+              }
+            },
+            "description" : "The player's own prompts that are still to be played"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
+          },
+          "404" : {
+            "description" : "Game has not been found"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Gets the prompts the calling player added",
+        "tags" : [ "custom-prompt-controller" ]
+      },
+      "post" : {
+        "description" : "Any player may add prompts while the game is in the lobby. They are played before the prompts of the deck, and only once.",
+        "operationId" : "addCustomPrompt",
+        "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "gameId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CustomPromptSubmissionDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CustomPromptDto"
+                }
+              }
+            },
+            "description" : "Prompt added"
+          },
+          "400" : {
+            "description" : "Text missing, too long, without a placeholder, with too many of them, or with nothing else"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
+          },
+          "404" : {
+            "description" : "Game has not been found"
+          },
+          "409" : {
+            "description" : "The player or the game has reached the maximum number of prompts, or the game is not in the lobby"
+          },
+          "422" : {
+            "description" : "The same prompt has already been added to this game"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Adds a prompt to the game",
+        "tags" : [ "custom-prompt-controller" ]
+      }
+    },
+    "/api/games/{gameId}/prompts/{promptId}" : {
+      "delete" : {
+        "operationId" : "removeCustomPrompt",
+        "parameters" : [ {
+          "description" : "Id of the game.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "gameId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Id of a prompt the calling player added.",
+          "explode" : false,
+          "in" : "path",
+          "name" : "promptId",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        }, {
+          "description" : "Secret token of the calling player, as handed out only to them when they created, joined or rejoined the game (PlayerCredentialsDto.token). It is the only proof of who is calling, so it is never shown to the other players; the public player id is not accepted here.",
+          "explode" : false,
+          "in" : "header",
+          "name" : "X-PLAYER-TOKEN",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          },
+          "style" : "simple"
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Prompt removed"
+          },
+          "403" : {
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
+          },
+          "404" : {
+            "description" : "Game not found, or the player has no such prompt waiting to be played"
+          },
+          "409" : {
+            "description" : "The game is not in the lobby"
+          },
+          "429" : {
+            "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds until the next request of this kind is accepted",
+                "explode" : false,
+                "schema" : {
+                  "minimum" : 1,
+                  "type" : "integer"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "500" : {
+            "description" : "Unknown error"
+          }
+        },
+        "summary" : "Removes a prompt the calling player added",
+        "tags" : [ "custom-prompt-controller" ]
+      }
+    },
     "/api/games/{gameId}/restart" : {
       "post" : {
         "operationId" : "restartGame",
@@ -1167,6 +1563,9 @@
           "404" : {
             "description" : "Game has not been found"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "The round has not started yet, or the player is not part of it"
           },
@@ -1227,7 +1626,7 @@
         } ],
         "responses" : {
           "204" : {
-            "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload)"
+            "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload), also of a finished last round that the host may still extend"
           },
           "403" : {
             "description" : "Player cannot enter this round because it's either already running, or the X-PLAYER-TOKEN header does not belong to a player of this game"
@@ -1239,7 +1638,10 @@
             "description" : "Game is at capacity"
           },
           "410" : {
-            "description" : "Game has been ended by the host"
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
+          "425" : {
+            "description" : "Game has not started yet, or its last round is over and the host has not decided yet whether to add another one"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
@@ -1423,6 +1825,9 @@
           "409" : {
             "description" : "The voting is over"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "Proposition phase is still running"
           },
@@ -1491,6 +1896,9 @@
           },
           "409" : {
             "description" : "The round is over, so there is nothing left to select"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
           },
           "425" : {
             "description" : "Not all players have sent their proposition"
@@ -1565,6 +1973,9 @@
           "409" : {
             "description" : "Player has already submitted a different proposition, or the proposition phase is over"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "Round has no sphinx yet"
           },
@@ -1636,6 +2047,9 @@
           },
           "409" : {
             "description" : "Player has already selected a different proposition, or the selection phase is over"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
           },
           "425" : {
             "description" : "Proposition phase is still running"
@@ -1714,6 +2128,9 @@
           "404" : {
             "description" : "Either round, proposition or player has not been found"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "The round is still running"
           },
@@ -1789,6 +2206,9 @@
           "404" : {
             "description" : "Either round, proposition or player has not been found"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "425" : {
             "description" : "The round is still running, so laughs could give an answer away"
           },
@@ -1857,6 +2277,9 @@
           },
           "405" : {
             "description" : "Not all selections have been submitted yet"
+          },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
@@ -1927,6 +2350,9 @@
   }, {
     "description" : "Submitting propositions, selecting one, and the round's result.",
     "name" : "round-controller"
+  }, {
+    "description" : "Prompts the players write themselves while the game is in the lobby.",
+    "name" : "custom-prompt-controller"
   }, {
     "description" : "Information about the running application itself.",
     "name" : "app-info-controller"

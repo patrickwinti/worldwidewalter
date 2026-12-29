@@ -1,0 +1,14 @@
+<div *ngIf="status$ | async as status" class="www-progress" [class.www-progress--above-overlay]="isLoading$ | async">
+  <div class="www-progress__row">
+    <span class="www-progress__round">
+      <ng-container *ngIf="numberShown(status) > 0">{{ 'game.round' | t: {number: numberShown(status), total: status.numberOfRounds ?? '?'} }}</ng-container>
+    </span>
+    <button *ngIf="isHost(status)" type="button" class="www-btn www-btn--ghost www-btn--small"
+            (click)="endGame()">{{ 'game.end' | t }}</button>
+  </div>
+  <div *ngIf="isLastRound(status)" class="www-progress__last" role="status">
+    <strong>{{ 'game.lastRound' | t }}</strong>
+    <button *ngIf="canExtend(status)" type="button" class="www-btn www-btn--small www-progress__extend"
+            (click)="extendGame()">{{ 'game.extend' | t }}</button>
+  </div>
+</div>

@@ -6,7 +6,7 @@ import ch.worldwidewalter.model.Round;
 /**
  * Notifies subscribers of a game that its state changed: the lobby (a player joined or left,
  * the host changed, the game started) or the running round (a player continued, answered or
- * selected, the host ended the game). Implemented over WebSocket, but kept as an interface here
+ * selected, the host changed, the game was extended, ended or restarted). Implemented over WebSocket, but kept as an interface here
  * so the service layer stays decoupled from the transport.
  */
 public interface GameNotifier {

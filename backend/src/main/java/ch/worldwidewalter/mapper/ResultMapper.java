@@ -24,14 +24,20 @@ public final class ResultMapper {
 
     /**
      * The standing across the whole game. Carries no per-proposition breakdown, because no
-     * single round is being looked at.
+     * single round is being looked at. Once the game has ended this is the final ranking, which no
+     * longer changes when players leave or join for another match.
      *
      * @param game   the game to score
      * @param awards the awards of the match so far
      * @return the game result
      */
     public static ResultDto toGameResults(Game game, List<Award> awards) {
-        return new ResultDto(ranking(game, null), List.of())
+        List<RankingDto> ranking = game.isEnded()
+                ? game.getFinalStandings().stream()
+                        .map(standing -> new RankingDto(standing.playerName(), standing.points()).roundPoints(0))
+                        .toList()
+                : ranking(game, null);
+        return new ResultDto(ranking, List.of())
                 .awards(awards.stream().map(ResultMapper::award).toList());
     }
 

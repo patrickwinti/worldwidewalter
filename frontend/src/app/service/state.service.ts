@@ -47,7 +47,16 @@ export class StateService {
     return this.gameState.asObservable();
   }
 
+  /**
+   * Moves the player to another screen. Once the game has ended, only the lobby (or start page) and
+   * the first round of another match follow: an answer that was still on its way when the game ended
+   * must not take the player back into it.
+   */
   setState(state: GameState): void {
+    if (this.getCurrentState() === GameState.GAME_ENDED
+      && state !== GameState.INITIALIZATION && state !== GameState.REQUEST_NEW_ROUND) {
+      return;
+    }
     this.gameState.next(state);
   }
 

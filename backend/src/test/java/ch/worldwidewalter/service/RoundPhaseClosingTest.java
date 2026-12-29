@@ -1,5 +1,6 @@
 package ch.worldwidewalter.service;
 
+import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
@@ -56,7 +57,7 @@ class RoundPhaseClosingTest {
     @BeforeEach
     void startRound() {
         enableFixedClocked();
-        game = gameService.createGame("Host", Language.EN, false);
+        game = gameService.createGame("Host", Language.EN, Deck.STANDARD, null);
         var players = new ArrayList<>(List.of(game.getHost().orElseThrow()));
         IntStream.range(0, 4).forEach(i -> players.add(gameService.enterGame(game.getId(), "Player " + i)));
         gameService.startGame(game.getId(), players.getFirst().getId());
@@ -257,7 +258,7 @@ class RoundPhaseClosingTest {
         everybodyAnswersBut(voters.getLast());
         gameService.endGame(game.getId(), game.getHostId());
         dropOut(voters.getLast());
-        var lobby = gameService.createGame("Host", Language.EN, false);
+        var lobby = gameService.createGame("Host", Language.EN, Deck.STANDARD, null);
 
         roundMaintenanceService.maintainRounds();
 

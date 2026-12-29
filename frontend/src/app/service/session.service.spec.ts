@@ -7,6 +7,7 @@ import { GameService } from "./game.service";
 import { LanguageService } from "./language.service";
 import { StateService } from "./state.service";
 import { CookieService } from "./cookie.service";
+import { WakeLockService } from "./wake-lock.service";
 import { WsService } from "./ws.service";
 import { LobbyDto, PlayerCredentialsDto } from "@api";
 import { GameState } from "../model/game-state";
@@ -18,6 +19,7 @@ describe('SessionService', () => {
   let stateService: StateService;
   let cookies: Map<string, string>;
   let wsService: jasmine.SpyObj<WsService>;
+  let wakeLockService: jasmine.SpyObj<WakeLockService>;
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
     ({players: [], hostId: 'h', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
@@ -32,12 +34,14 @@ describe('SessionService', () => {
     gameService = jasmine.createSpyObj('GameService', ['rejoinGame', 'getLobby', 'leaveGame']);
     gameService.leaveGame.and.returnValue(of(undefined));
     wsService = jasmine.createSpyObj('WsService', ['connect', 'disconnect']);
+    wakeLockService = jasmine.createSpyObj('WakeLockService', ['hold', 'release']);
 
     TestBed.configureTestingModule({
       providers: [
         {provide: GameService, useValue: gameService},
         {provide: CookieService, useValue: cookieService},
-        {provide: WsService, useValue: wsService}
+        {provide: WsService, useValue: wsService},
+        {provide: WakeLockService, useValue: wakeLockService}
       ]
     });
     service = TestBed.inject(SessionService);
@@ -56,6 +60,15 @@ describe('SessionService', () => {
     expect(stateService.getPlayerToken()).toBe('secret-p1');
     expect(wsService.connect).toHaveBeenCalledWith('ABCD', 'secret-p1');
     expect(gameService.leaveGame).not.toHaveBeenCalled();
+  });
+
+  it('keeps the screen on from entering a game until leaving it', async () => {
+    service.start('ABCD', player('p1'));
+    expect(wakeLockService.hold).toHaveBeenCalledTimes(1);
+    expect(wakeLockService.release).not.toHaveBeenCalled();
+
+    await service.leave();
+    expect(wakeLockService.release).toHaveBeenCalledTimes(1);
   });
 
   it('does not offer a remembered game without a token, which could not be rejoined', () => {

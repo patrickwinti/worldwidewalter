@@ -29,6 +29,8 @@ put:
       description: Either round or player has not been found
     '409':
       description: The voting is over
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '425':
       description: Proposition phase is still running
     '429':

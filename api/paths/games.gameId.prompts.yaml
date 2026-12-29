@@ -1,0 +1,62 @@
+get:
+  tags: [custom-prompt-controller]
+  operationId: getCustomPrompts
+  summary: Gets the prompts the calling player added
+  description: >-
+    The prompts of the others are a surprise and never listed; how many there are in total is
+    LobbyDto.customPrompts.
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  responses:
+    '200':
+      description: The player's own prompts that are still to be played
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/CustomPromptsDto.yaml'
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'
+post:
+  tags: [custom-prompt-controller]
+  operationId: addCustomPrompt
+  summary: Adds a prompt to the game
+  description: >-
+    Any player may add prompts while the game is in the lobby. They are played before the prompts of
+    the deck, and only once.
+  parameters:
+    - $ref: '../components/parameters/GameIdPath.yaml'
+    - $ref: '../components/parameters/PlayerTokenHeader.yaml'
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: '../components/schemas/CustomPromptSubmissionDto.yaml'
+  responses:
+    '200':
+      description: Prompt added
+      content:
+        application/json:
+          schema:
+            $ref: '../components/schemas/CustomPromptDto.yaml'
+    '400':
+      description: Text missing, too long, without a placeholder, with too many of them, or with nothing else
+    '403':
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
+    '404':
+      $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: The player or the game has reached the maximum number of prompts, or the game is not in the lobby
+    '422':
+      description: The same prompt has already been added to this game
+    '429':
+      $ref: '../components/responses/TooManyRequests.yaml'
+    '500':
+      $ref: '../components/responses/InternalServerError.yaml'

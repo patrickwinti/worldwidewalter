@@ -9,6 +9,7 @@ import ch.worldwidewalter.dto.PlayerJoinRequestDto;
 import ch.worldwidewalter.dto.ResultDto;
 import ch.worldwidewalter.dto.RoundDto;
 import ch.worldwidewalter.dto.RoundStatusDto;
+import ch.worldwidewalter.mapper.DeckMapper;
 import ch.worldwidewalter.mapper.LanguageMapper;
 import ch.worldwidewalter.mapper.LobbyMapper;
 import ch.worldwidewalter.mapper.ResultMapper;
@@ -62,7 +63,8 @@ public class GameController implements GameControllerApi {
     public ResponseEntity<GameCreatedDto> createGame(GameCreationRequestDto requestDto) {
         Game newGame = gameService.createGame(requestDto.getPlayerName().trim(),
                 LanguageMapper.toModel(requestDto.getLanguage()),
-                Boolean.TRUE.equals(requestDto.getDirtyDeck()));
+                DeckMapper.toModel(requestDto),
+                requestDto.getNumberOfRounds());
         Player host = newGame.getHost().orElseThrow();
         logger.log(Level.INFO, "created game {0} with host {1}", new Object[]{newGame.getId(), host.getId()});
         return ResponseEntity.ok(new GameCreatedDto(newGame.getId(), credentials(host)));
@@ -81,6 +83,14 @@ public class GameController implements GameControllerApi {
         String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         gameService.endGame(gameId, playerId);
         logger.log(Level.INFO, "game {0} ended by {1}", new Object[]{gameId, playerId});
+        return ResponseEntity.noContent().build();
+    }
+
+    @Override
+    public ResponseEntity<Void> extendGame(String gameId, String playerToken) {
+        String playerId = authenticationService.authenticate(gameId, playerToken).getId();
+        gameService.extendGame(gameId, playerId);
+        logger.log(Level.INFO, "game {0} extended by {1}", new Object[]{gameId, playerId});
         return ResponseEntity.noContent().build();
     }
 

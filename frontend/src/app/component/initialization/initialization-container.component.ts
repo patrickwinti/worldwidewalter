@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { InitializationState } from "../../model/initialization-state";
 import { StateService } from "../../service/state.service";
+import { isNonEmptyString } from "../../shared/util";
 
 @Component({
   selector: 'www-initialization-container',
@@ -19,7 +20,10 @@ export class InitializationContainerComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.joinWithId && this.stateService.getGameId() != '') {
+    if (isNonEmptyString(this.stateService.getGameId()) && isNonEmptyString(this.stateService.getPlayerId())) {
+      // Back from a game that the host has restarted: the seat is still taken.
+      this.state = InitializationState.LOBBY;
+    } else if (this.joinWithId && this.stateService.getGameId() != '') {
       this.state = InitializationState.JOIN_GAME;
     } else {
       this.state = InitializationState.WELCOME_PAGE;

@@ -15,9 +15,20 @@ properties:
     pattern: '.*\S.*'
   language:
     $ref: './LanguageDto.yaml'
+  deck:
+    $ref: './DeckDto.yaml'
   dirtyDeck:
     type: boolean
     default: false
+    deprecated: true
     description: >-
-      Whether the prompts come from the dirty deck (innuendo, for adults) of the language
-      instead of the standard one.
+      Superseded by `deck` and only read when that is absent, i.e. from pages loaded before it
+      existed: true means `dirty`, false `standard`.
+  numberOfRounds:
+    type: integer
+    format: int32
+    minimum: 1
+    maximum: 50
+    description: >-
+      How many rounds the game lasts; the server's default (10) if absent. The host can add more
+      once the last round has begun.

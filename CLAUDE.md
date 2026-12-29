@@ -276,6 +276,17 @@ phase never reopens; a player who returns after the propositions closed may stil
 answer gets a **409**. `RoundMaintenanceService` also re-broadcasts the round status, without editing
 the game, when the present players of a running game changed.
 
+**End of the game:** a game lasts `Game.numberOfRounds` rounds, chosen at creation
+(`GameCreationRequestDto.numberOfRounds`, 1–50, default `game.default-number-of-rounds`). In the last
+round and on its results the host may add one round (`POST /games/{id}/extend`), which becomes the new
+last one, so a double tap gets a **409** instead of a second round. Once the last round is over
+(`Game.isAwaitingExtension`) nobody can start another; `RoundMaintenanceService` ends the game when the
+host has not extended it within `round.extension-wait-duration` (`RoundStatusDto.extensionRemainingMs`).
+Extending and ending take the same lock, so exactly one wins; after the end every request of a round,
+and extending, gets a **410**. Votes of a round that is cut off do not count, and
+`Game.getFinalStandings` freezes the ranking, so players who leave stay in it. A restart brings back the
+chosen number of rounds.
+
 **Presence and host handling:**
 - Players are **connected**, or **disconnected but still present** for a 10 s grace period
   (`Game.DISCONNECT_GRACE`) — a short hiccup must not drop them from a round or the
@@ -291,9 +302,10 @@ the game, when the present players of a running game changed.
 - Leaving (`DELETE .../players/{id}`) removes the player and their points; marking absent keeps
   their seat so a reload can rejoin. The frontend deliberately marks absent, never leaves, on
   unload.
-- The **host** creates the game, and is the only one who may start, end, or restart it. The host
-  role is reassigned to a random present player when the host leaves or their grace period lapses
-  (lobby only).
+- The **host** creates the game, and is the only one who may start, extend, end, or restart it. The
+  host role is reassigned to a random present player when the host leaves or their grace period lapses,
+  in the lobby (`LobbyMaintenanceService`), in a running game and on the final screen
+  (`RoundMaintenanceService`). A host who returns later does not get it back.
 
 **Real-time (STOMP):**
 - Endpoint `/ws`, simple broker on `/topic`, app prefix `/app`. Besides the app's own origin only
@@ -308,20 +320,24 @@ the game, when the present players of a running game changed.
   still count towards the limit. Server broadcasts use the broker channel and are not affected.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
 - `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
-  being waited for, gameEnded).
+  being waited for, host, round number and total, gameStarted, gameEnded, time left to extend).
 - The service layer only depends on the `GameNotifier` interface; `GameNotifierImpl` in
   `websocket/` is the transport.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an
   initial snapshot over REST. Messages sent while the socket is down are lost too, so
   `LobbyComponent` fetches `GET /games/{id}/lobby` again after every (re)connect
   (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
-- `OverlaySpinnerComponent` consumes the round topic (plus a `GET /games/{id}/rounds/status`
-  snapshot at the start of each wait) to name the players a round is waiting for.
+- `GameStatusService` (frontend) is the only subscriber of the round topic, for as long as the game
+  container is on screen, with a `GET /games/{id}/rounds/status` snapshot at the start and after every
+  (re)connect; the results and the final screen also poll it every 2 s. It moves the client to the
+  final screen or back to the lobby, whatever it is doing. `OverlaySpinnerComponent` names the players a
+  round is waiting for from it, `GameProgressComponent` shows the round number and the host's controls.
 
 **HTTP polling:** endpoints that wait for other players answer **425 Too Early**; the frontend
 interceptor retries after 1 s and flags the wait as "waiting for players". Round phases also have
 server-side timers as a backstop. A state that waiting cannot change is a **409** instead (e.g.
-asking for the propositions of a finished round). A **429** is retried after `Retry-After`
+asking for the propositions of a finished round), and a **410** means the game has ended: the
+interceptor takes the player to the final screen, also if the broadcast was lost. A **429** is retried after `Retry-After`
 (1–30 s, at most 5 times in a row), except for creating and joining a game
 (`RETRY_WHEN_THROTTLED` = false), where the page shows `common.tooManyRequests`; a **503** on
 creation shows `common.serverFull`. Requests of a running round, and the lobby
@@ -338,7 +354,7 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 | POST | `/games/{gameId}/players/{playerId}/disconnect` | Mark absent (Beacon on `pagehide`) |
 | POST | `/games/{gameId}/players/{playerId}/rejoin` | Rejoin after reload |
 | GET | `/games/{gameId}/lobby` | Lobby snapshot |
-| POST | `/games/{gameId}/start` / `/end` / `/restart` | Host-only lifecycle |
+| POST | `/games/{gameId}/start` / `/extend` / `/end` / `/restart` | Host-only lifecycle |
 | PUT | `/games/{gameId}/rounds` | Enter/continue into the current round |
 | GET | `/games/{gameId}/rounds` | Current round for this player and their next step |
 | GET | `/games/{gameId}/rounds/status` | What the round is waiting for |
@@ -351,13 +367,15 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 **Game flow:**
 1. Create game (host) → others join via `?gameId=xyz` → **lobby** (live over WS) → host starts
 2. Round: enter/continue → submit proposition → select proposition → results + ranking
-3. Repeat until the host ends the game; `restart` puts the same players back in the lobby with
+3. Repeat for the chosen number of rounds, plus those the host adds, or until the host ends the game →
+   final screen for everybody; `restart` puts the same players back in the lobby with
    scores reset (the prompt deck continues where it left off).
 
 **Configuration** (`backend/src/main/resources/application.properties`; the `dev` profile in
 `application-dev.properties` shortens the timers and lowers the player cap):
 - `round.proposition-submission-duration=5m`, `round.selection-submission-duration=1m`
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
+- `round.extension-wait-duration=2m`, `game.default-number-of-rounds=10`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
 - `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`,
@@ -382,12 +400,12 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 app.module.ts            NgModule-based (no standalone components), bootstrapped from main.ts
 component/
   initialization/        InitializationContainer, Welcome, Join, Lobby
-  game/                  GameContainer, Round (EnterProposition, SelectProposition,
+  game/                  GameContainer, GameProgress, FinalScreen, Round (EnterProposition, SelectProposition,
                          SphinxDisplay), ShowRanking (ResultContainer, RankingDisplay,
                          SelectionDisclosure), CurrentGameInfo, PromptDisplay
   count-down/ error/ info/ language-switch/ notification/ overlay-spinner/ qr-code/
 service/    GameService (facade over @api), SessionService (join/resume/leave), StateService,
-            WsService (STOMP), CookieService, NotificationService, LoadingService,
+            GameStatusService (round topic, host actions), WsService (STOMP), CookieService, NotificationService, LoadingService,
             AppConfigService, HttpPollingInterceptor, LanguageService
 i18n/       en.ts / de.ts (interface texts), TranslatePipe (`t`)
 model/      GameState enum (drives UI routing), AppState, InitializationState, WalterReplacement
@@ -410,7 +428,7 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - `SessionService` owns the player's seat: it keeps `StateService`, the `gameId` / `playerId` /
   `playerToken` / `playerName` cookies (`SameSite=Strict`, `Secure` on HTTPS) and the WebSocket in
   sync; a remembered game without a token is not offered for resuming. After a reload the welcome page offers to
-  resume the remembered game (lobby if not started yet), and an attempt that fails forgets it
+  resume the remembered game (lobby if not started yet, final screen if it has ended), and an attempt that fails forgets it
   only on a 403 or 404: after any other error the player can try again. The app bar and the lobby offer to
   leave it. Entering a different game leaves the previous one.
 - When the page goes away (`pagehide`; `unload` is blocked in current Chromium) the Beacon API

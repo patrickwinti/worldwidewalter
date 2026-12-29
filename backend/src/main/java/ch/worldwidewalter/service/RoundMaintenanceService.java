@@ -15,13 +15,15 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 /**
- * Notices players dropping out of a running game, the counterpart of
- * {@link LobbyMaintenanceService} for games that have started. A player counts as absent once
+ * Does what time alone brings about in a game that has started, the counterpart of
+ * {@link LobbyMaintenanceService}. A player counts as absent once
  * their disconnect grace period elapses, and no request or WebSocket event happens at that moment:
  * <ul>
  *     <li>closes the phase of the round if only that player still owed their part,</li>
  *     <li>broadcasts the round status again when the set of present players changed, so nobody is
- *     shown as being waited for who no longer is.</li>
+ *     shown as being waited for who no longer is,</li>
+ *     <li>hands on the host role if it was the host, also after the game has ended,</li>
+ *     <li>ends the game once the host has let the time to extend it pass.</li>
  * </ul>
  */
 @Service
@@ -29,33 +31,41 @@ public class RoundMaintenanceService {
     private final Logger logger = Logger.getLogger(RoundMaintenanceService.class.getSimpleName());
 
     private final GameRepository repository;
+    private final GameService gameService;
     private final RoundService roundService;
     private final GameNotifier gameNotifier;
     /** Present players per running game as last seen, used to detect changes. */
     private final Map<String, Set<String>> lastKnownPresence = new ConcurrentHashMap<>();
 
-    public RoundMaintenanceService(GameRepository repository, RoundService roundService, GameNotifier gameNotifier) {
+    public RoundMaintenanceService(GameRepository repository, GameService gameService, RoundService roundService,
+                                   GameNotifier gameNotifier) {
         this.repository = repository;
+        this.gameService = gameService;
         this.roundService = roundService;
         this.gameNotifier = gameNotifier;
     }
 
     @Scheduled(fixedDelayString = "${round.phase-check.interval}", initialDelayString = "${round.phase-check.interval}")
     protected void maintainRounds() {
-        List<Game> runningGames;
+        List<Game> startedGames;
         synchronized (repository) {
-            runningGames = StreamSupport.stream(repository.findAll().spliterator(), false)
-                    .filter(game -> game.isStarted() && !game.isEnded())
+            startedGames = StreamSupport.stream(repository.findAll().spliterator(), false)
+                    .filter(Game::isStarted)
                     .toList();
         }
-        lastKnownPresence.keySet().retainAll(runningGames.stream().map(Game::getId).toList());
-        for (Game game : runningGames) {
+        lastKnownPresence.keySet().retainAll(startedGames.stream().map(Game::getId).toList());
+        for (Game game : startedGames) {
             try {
+                gameService.reassignHostIfAbsent(game.getId());
+                if (game.isEnded()) {
+                    continue;
+                }
                 boolean presenceChanged = hasPresenceChanged(game);
                 // Closing a phase broadcasts the round itself.
                 if (!roundService.closeCompletedPhase(game.getId()) && presenceChanged) {
                     gameNotifier.notifyRoundChanged(game);
                 }
+                gameService.endGameIfNotExtended(game.getId());
             } catch (GameError.NotFoundException e) {
                 logger.fine(() -> "Game " + game.getId() + " removed before round check");
             }

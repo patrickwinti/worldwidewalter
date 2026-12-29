@@ -7,11 +7,13 @@ post:
     - $ref: '../components/parameters/PlayerTokenHeader.yaml'
   responses:
     '204':
-      description: Game ended
+      description: Game ended, or had ended already
     '403':
       $ref: '../components/responses/NotHost.yaml'
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
+    '409':
+      description: Game has not been started
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

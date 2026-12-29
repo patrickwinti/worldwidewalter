@@ -8,7 +8,12 @@ import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
 import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
 import { LanguageService } from "../../../service/language.service";
-import { NotificationService } from "../../../service/notification.service";
+import { GameNotification, NotificationService } from "../../../service/notification.service";
+
+/** The interceptor has already taken the player to the final screen then. */
+function isGameEnded(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === HttpStatusCode.Gone;
+}
 
 @Component({
   selector: 'www-round',
@@ -68,10 +73,10 @@ export class RoundComponent implements OnInit, OnDestroy {
     if (isNonEmptyString(selectedPropositionId)) {
       try {
         await firstValueFrom(this.gameService.submitPropositionSelection(this.round.id, selectedPropositionId));
-      } catch {
+      } catch (error) {
         // The round moves on either way, but the player must not be left believing their vote
         // counted when it never reached the backend.
-        this.notificationService.notify({
+        this.notifyNotSubmitted(error, {
           kind: 'selection-not-submitted',
           message: this.languageService.t('selection.sendError')
         });
@@ -91,8 +96,8 @@ export class RoundComponent implements OnInit, OnDestroy {
         await firstValueFrom(this.gameService.submitProposition(this.round.id, {
           gaps: gapReplacements
         } as PropositionSubmissionDto));
-      } catch {
-        this.notificationService.notify({
+      } catch (error) {
+        this.notifyNotSubmitted(error, {
           kind: 'proposition-not-submitted',
           message: this.languageService.t('proposition.sendError')
         });
@@ -111,9 +116,19 @@ export class RoundComponent implements OnInit, OnDestroy {
    * Shows its results, or enters the current round if the game has already moved on.
    */
   private leaveClosedRound(error: HttpErrorResponse): void {
+    if (isGameEnded(error)) {
+      return;
+    }
     this.stateService.setState(error.status === HttpStatusCode.Conflict
       ? GameState.SHOW_RESULTS_AND_RANKING
       : GameState.REQUEST_NEW_ROUND);
+  }
+
+  /** Once the game has ended, the final ranking says it all: the answer would not have counted. */
+  private notifyNotSubmitted(error: unknown, notification: GameNotification): void {
+    if (!isGameEnded(error)) {
+      this.notificationService.notify(notification);
+    }
   }
 
   private isSphinx(): boolean {

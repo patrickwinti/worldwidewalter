@@ -1,12 +1,22 @@
-<ng-container *ngIf="round$ | async as round; else entering">
-  <www-round *ngIf="showRoundComponent()"
-             [round]="round">
-  </www-round>
+<www-final-screen *ngIf="gameState == GameState.GAME_ENDED; else playing"></www-final-screen>
 
-  <www-result-container *ngIf="gameState == GameState.SHOW_RESULTS_AND_RANKING"
-                        [round]="round">
-  </www-result-container>
-</ng-container>
+<ng-template #playing>
+  <ng-container *ngIf="{round: round$ | async} as current">
+    <www-game-progress [roundNumber]="current.round?.roundNumber"
+                       [extensionOfferedElsewhere]="gameState == GameState.SHOW_RESULTS_AND_RANKING">
+    </www-game-progress>
+
+    <ng-container *ngIf="current.round as round; else entering">
+      <www-round *ngIf="showRoundComponent()"
+                 [round]="round">
+      </www-round>
+
+      <www-result-container *ngIf="gameState == GameState.SHOW_RESULTS_AND_RANKING"
+                            [round]="round">
+      </www-result-container>
+    </ng-container>
+  </ng-container>
+</ng-template>
 
 <ng-template #entering>
   <www-error (retryEmitter)="getRound()"

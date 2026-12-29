@@ -19,6 +19,8 @@ post:
       description: Player has already selected a different proposition, or the selection phase is over
     '425':
       description: Proposition phase is still running
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

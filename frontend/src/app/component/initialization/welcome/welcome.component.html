@@ -22,6 +22,16 @@
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
            [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
     <www-language-switch labelKey="language.gameLabel"></www-language-switch>
+    <div class="www-stepper" role="group" [attr.aria-label]="'welcome.rounds' | t">
+      <span class="www-toggle__title">{{ 'welcome.rounds' | t }}</span>
+      <span class="www-stepper__controls">
+        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.fewerRounds' | t"
+                [disabled]="numberOfRounds <= MIN_ROUNDS" (click)="changeRounds(-1)">−</button>
+        <output class="www-stepper__value">{{ numberOfRounds }}</output>
+        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.moreRounds' | t"
+                [disabled]="numberOfRounds >= MAX_ROUNDS" (click)="changeRounds(1)">+</button>
+      </span>
+    </div>
     <label class="www-toggle">
       <span class="www-toggle__text">
         <span class="www-toggle__title">{{ 'welcome.dirtyDeck' | t }}</span>

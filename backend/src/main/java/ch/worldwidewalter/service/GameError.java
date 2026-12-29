@@ -90,12 +90,34 @@ public abstract class GameError extends RuntimeException {
     }
 
     /**
-     * The game has been ended by the host, so no further round can be played.
+     * The game has ended, so nothing more can be played. Tells clients to show the final ranking.
      */
     @ResponseStatus(HttpStatus.GONE)
     public static class EndedException extends GameError {
         public EndedException() {
-            super("Game has been ended by the host");
+            super("Game has ended");
+        }
+    }
+
+    /**
+     * The host tried to end a game that has not been started. Unlike
+     * {@link NotStartedException}, not a 425: clients would repeat the request until it succeeds.
+     */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public static class NotRunningException extends GameError {
+        public NotRunningException() {
+            super("Game is not running");
+        }
+    }
+
+    /**
+     * The host tried to extend a game that is not in its last round, e.g. by tapping twice: the
+     * first request has already added a round.
+     */
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public static class NotLastRoundException extends GameError {
+        public NotLastRoundException() {
+            super("Game can only be extended in its last round");
         }
     }
 

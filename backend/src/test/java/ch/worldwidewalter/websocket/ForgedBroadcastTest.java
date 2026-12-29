@@ -58,7 +58,7 @@ class ForgedBroadcastTest {
 
     @BeforeEach
     void setUp() {
-        game = gameService.createGame("Host", Language.EN, false);
+        game = gameService.createGame("Host", Language.EN, false, null);
         host = game.getHost().orElseThrow();
     }
 

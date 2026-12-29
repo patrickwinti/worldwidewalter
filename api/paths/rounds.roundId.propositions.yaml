@@ -20,6 +20,8 @@ get:
       description: The round is over, so there is nothing left to select
     '425':
       description: Not all players have sent their proposition
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':
@@ -52,6 +54,8 @@ post:
       description: Player has already submitted a different proposition, or the proposition phase is over
     '425':
       description: Round has no sphinx yet
+    '410':
+      $ref: '../components/responses/GameEnded.yaml'
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

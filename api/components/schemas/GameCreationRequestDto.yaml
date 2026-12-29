@@ -21,3 +21,11 @@ properties:
     description: >-
       Whether the prompts come from the dirty deck (innuendo, for adults) of the language
       instead of the standard one.
+  numberOfRounds:
+    type: integer
+    format: int32
+    minimum: 1
+    maximum: 50
+    description: >-
+      How many rounds the game lasts; the server's default (10) if absent. The host can add more
+      once the last round has begun.

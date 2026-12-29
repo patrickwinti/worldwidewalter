@@ -34,4 +34,8 @@ properties:
     description: Whether the prompts come from the dirty deck (innuendo, for adults) instead of the standard one.
   ended:
     type: boolean
-    description: Whether the host has ended the game.
+    description: Whether the game has ended, because the host ended it or the last round is over.
+  numberOfRounds:
+    type: integer
+    format: int32
+    description: How many rounds the game lasts.

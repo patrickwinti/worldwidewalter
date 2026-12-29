@@ -6,6 +6,7 @@ import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 
+import java.time.Duration;
 import java.util.List;
 
 /**
@@ -63,6 +64,11 @@ public final class RoundStatusMapper {
                 .completed(completed)
                 .waitingFor(waitingFor)
                 .gameEnded(game.isEnded())
+                .gameStarted(game.isStarted())
+                .hostId(game.getHostId())
+                .roundNumber(game.getRoundNumber())
+                .numberOfRounds(game.getNumberOfRounds())
+                .extensionRemainingMs(game.getExtensionTimeLeft().map(Duration::toMillis).orElse(null))
                 .missingPlayers(game.getMissingPlayersCount());
     }
 

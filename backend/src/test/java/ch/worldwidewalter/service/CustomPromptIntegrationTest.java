@@ -45,9 +45,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Prompts of the players through the real HTTP stack and the real services; only the broadcasts are
- * mocked.
+ * mocked. The limit per game is lowered, because a full table does not reach the real one.
  */
-@SpringBootTest
+@SpringBootTest(properties = "game.custom-prompts.maximum-per-game=6")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @WebAppConfiguration

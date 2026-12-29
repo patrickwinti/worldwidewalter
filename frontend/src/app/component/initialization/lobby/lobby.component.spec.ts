@@ -54,7 +54,7 @@ describe('LobbyComponent', () => {
     stateService.getPlayerId.and.returnValue('host-1');
     gameService.getLobby.and.returnValue(of(lobby({})));
     gameService.getCustomPrompts.and.returnValue(
-      of({prompts: [], maximumPerPlayer: 5, maximumPerGame: 40, maximumGaps: 3}));
+      of({prompts: [], maximumPerPlayer: 2, maximumPerGame: 40, maximumGaps: 3}));
   });
 
   it('should create', () => {

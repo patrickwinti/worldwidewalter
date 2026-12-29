@@ -376,7 +376,7 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
-- `game.custom-prompts.maximum-per-player=5`, `game.custom-prompts.maximum-per-game=40`,
+- `game.custom-prompts.maximum-per-player=2`, `game.custom-prompts.maximum-per-game=40`,
   `game.custom-prompts.maximum-gaps=3`; the maximum length (200) is in `api/`, like the 42 for names
 - `clean-up-service.game-cleanup.interval=PT5M`, `lobby.host-check.interval=PT2S`,
   `round.phase-check.interval=PT2S`

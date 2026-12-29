@@ -35,6 +35,8 @@ import { TranslatePipe } from './i18n/translate.pipe';
 import { provideZoneChangeDetection } from '@angular/core';
 import { NotificationComponent } from "./component/notification/notification.component";
 import { QrCodeComponent } from "./component/qr-code/qr-code.component";
+import { GameProgressComponent } from "./component/game/game-progress/game-progress.component";
+import { FinalScreenComponent } from "./component/game/final-screen/final-screen.component";
 import { VersionComponent } from "./component/version/version.component";
 
 @NgModule({
@@ -46,6 +48,8 @@ import { VersionComponent } from "./component/version/version.component";
     LobbyComponent,
     CustomPromptsComponent,
     GameContainerComponent,
+    GameProgressComponent,
+    FinalScreenComponent,
     EnterPropositionComponent,
     SelectPropositionComponent,
     ResultContainerComponent,

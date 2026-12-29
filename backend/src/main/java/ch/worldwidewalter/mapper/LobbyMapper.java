@@ -31,6 +31,7 @@ public final class LobbyMapper {
                 .deck(DeckMapper.toDto(game.getDeck()))
                 .dirtyDeck(game.getDeck().hasAdultContent())
                 .customPrompts(game.getCustomPrompts().size())
-                .ended(game.isEnded());
+                .ended(game.isEnded())
+                .numberOfRounds(game.getNumberOfRounds());
     }
 }

@@ -50,7 +50,7 @@ class GameServiceTest {
     @Test
     void testAddGameSavesItToRepository() {
         when(randomProvider.getRoomCode()).thenReturn("WXYZ");
-        var game = gameService.createGame("Host", Language.DE, Deck.STANDARD);
+        var game = gameService.createGame("Host", Language.DE, Deck.STANDARD, null);
         verify(entityService).saveNewGame(eq(game), anyInt());
         assertNotNull(game.getId());
         assertEquals(Language.DE, game.getLanguage());
@@ -62,9 +62,9 @@ class GameServiceTest {
         when(randomProvider.getRoomCode()).thenReturn("WXYZ");
         var dirtyDeck = promptRepository.getPrompts(Language.EN, Deck.DIRTY);
 
-        assertTrue(gameService.createGame("Host", Language.EN, Deck.DIRTY).getDeck() == Deck.DIRTY);
-        assertTrue(dirtyDeck.contains(gameService.createGame("Host", Language.EN, Deck.DIRTY).consumePrompt()));
-        assertFalse(dirtyDeck.contains(gameService.createGame("Host", Language.EN, Deck.STANDARD).consumePrompt()));
+        assertTrue(gameService.createGame("Host", Language.EN, Deck.DIRTY, null).getDeck() == Deck.DIRTY);
+        assertTrue(dirtyDeck.contains(gameService.createGame("Host", Language.EN, Deck.DIRTY, null).consumePrompt()));
+        assertFalse(dirtyDeck.contains(gameService.createGame("Host", Language.EN, Deck.STANDARD, null).consumePrompt()));
     }
 
     @Test
@@ -76,7 +76,7 @@ class GameServiceTest {
                 .doNothing()
                 .when(entityService).saveNewGame(any(Game.class), anyInt());
 
-        var game = gameService.createGame("Host", Language.DE, Deck.STANDARD);
+        var game = gameService.createGame("Host", Language.DE, Deck.STANDARD, null);
 
         assertEquals("FREE", game.getId());
         verify(randomProvider, times(3)).getRoomCode();
@@ -87,7 +87,7 @@ class GameServiceTest {
         when(randomProvider.getRoomCode()).thenReturn("FULL");
         doThrow(new GameError.TooManyOpenGamesException()).when(entityService).saveNewGame(any(Game.class), anyInt());
 
-        assertThrows(GameError.TooManyOpenGamesException.class, () -> gameService.createGame("Host", Language.DE, Deck.STANDARD));
+        assertThrows(GameError.TooManyOpenGamesException.class, () -> gameService.createGame("Host", Language.DE, Deck.STANDARD, null));
         // A full server is not a room code collision: no pointless retries.
         verify(entityService, times(1)).saveNewGame(any(Game.class), anyInt());
     }
@@ -97,7 +97,7 @@ class GameServiceTest {
         when(randomProvider.getRoomCode()).thenReturn("TAKN");
         doThrow(new GameError.ExistAlready()).when(entityService).saveNewGame(any(Game.class), anyInt());
 
-        assertThrows(GameError.ExistAlready.class, () -> gameService.createGame("Host", Language.DE, Deck.STANDARD));
+        assertThrows(GameError.ExistAlready.class, () -> gameService.createGame("Host", Language.DE, Deck.STANDARD, null));
     }
 
     @Test
@@ -489,16 +489,18 @@ class GameServiceTest {
     }
 
     @Test
-    void testReassignHostIfAbsentNoopForStartedGame() {
+    void testReassignHostIfAbsentReassignsInStartedGameAndNotifiesBothScreens() {
+        enableFixedClocked();
         var game = mockLobbyGameInRepository(MIN_NUMBER_OF_PLAYERS);
         game.markStarted();
         String originalHost = game.getHostId();
-        game.markPlayerDisconnected(originalHost); // even a gone host is ignored once started
+        game.markPlayerDisconnected(originalHost);
+        offsetFixedClockBy(Duration.ofSeconds(11));
 
         gameService.reassignHostIfAbsent(GAME_ID);
 
-        assertEquals(originalHost, game.getHostId());
-        verify(gameNotifier, never()).notifyLobbyChanged(any());
+        assertNotEquals(originalHost, game.getHostId());
+        verify(gameNotifier).notifyRoundChanged(game);
     }
 
     private Game mockLobbyGameInRepository(int playerCount) {

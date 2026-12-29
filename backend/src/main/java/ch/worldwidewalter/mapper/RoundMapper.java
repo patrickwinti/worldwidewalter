@@ -33,6 +33,7 @@ public final class RoundMapper {
     public static RoundDto toDto(Round round, String playerId) {
         return new RoundDto(round.getId(), round.getPrompt().getStatement(), round.getPrompt().getWalters(),
                 nextStepFor(round, playerId))
+                .roundNumber(round.getNumber())
                 .sphinx(sphinxFor(round, playerId))
                 .endOfSubmissionsInUtc(round.getPropositionSubmissionEnd())
                 .submissionRemainingMs(remainingMs(round.getPropositionSubmissionEnd()));

@@ -473,12 +473,12 @@ class GameTest {
     }
 
     @Test
-    void ownPromptsArePlayedFirstAndOnlyOnce() {
+    void ownPromptsAlternateWithTheDeckAndArePlayedOnce() {
         Game game = gameWithDeck("one", "two");
         game.addCustomPrompt(customPrompt("a1", "A"));
         game.addCustomPrompt(customPrompt("b1", "B"));
         
-        assertEquals(List.of("a1", "b1", "one", "two", "one"), play(game, 5));
+        assertEquals(List.of("a1", "one", "b1", "two", "one"), play(game, 5));
         assertTrue(game.getCustomPrompts().isEmpty());
     }
     

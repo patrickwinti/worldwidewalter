@@ -58,7 +58,7 @@ class InputLimitIntegrationTest {
 
     @Test
     void joinGame_rejectsOverlongAndBlankNames_andKeepsTheLobbyClean() throws Exception {
-        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD).getId();
+        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
 
         join(gameId, "y".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
         join(gameId, "").andExpect(status().isBadRequest());
@@ -70,7 +70,7 @@ class InputLimitIntegrationTest {
 
     @Test
     void submitProposition_rejectsInputThatDoesNotFitThePrompt() throws Exception {
-        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD).getId();
+        String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
         gameService.getGame(gameId).markStarted(); // bypass the lobby, as GameIntegrationTest does
         List<Player> players = IntStream.range(0, 4)
                 .mapToObj(i -> gameService.enterGame(gameId, "p" + i))

@@ -74,6 +74,13 @@ public class Game {
     private boolean started = false;
     @Getter
     private boolean ended = false;
+    /** Ranking frozen when the game ended, so that nobody leaving afterwards changes it. */
+    private List<Standing> finalStandings = List.of();
+    // A game plays on until the host ends it, unless limitRounds() is called.
+    private int chosenNumberOfRounds = Integer.MAX_VALUE;
+    @Getter
+    private int numberOfRounds = Integer.MAX_VALUE;
+    private Duration extensionWait = Duration.ZERO;
     @Setter
     private Map<Player, Integer> sphinxCandidates = new HashMap<>();
     private final List<Prompt> prompts;
@@ -367,15 +374,97 @@ public class Game {
      */
     public void markStarted() {
         this.started = true;
-        this.ended = false;
     }
 
     /**
      * Ends the game for everybody. No further round can be entered; the final ranking stays
-     * available.
+     * available. A round that is still running does not count: some players have voted in it and
+     * others have not, and nobody has seen its results.
      */
     public void markEnded() {
+        if (ended) {
+            return;
+        }
+        getCurrentRoundOptional()
+                .filter(round -> !isRoundFinished(round))
+                .ifPresent(round -> round.getPointsAwarded().forEach((playerId, value) ->
+                        points.computeIfPresent(playerId, (id, total) -> total - value)));
+        finalStandings = players.stream()
+                .map(player -> new Standing(player.getName(), points.getOrDefault(player.getId(), 0)))
+                .toList();
         this.ended = true;
+    }
+
+    /**
+     * The ranking as it was when the game ended, including players who have left since.
+     *
+     * @return the final points per player, empty as long as the game has not ended
+     */
+    public List<Standing> getFinalStandings() {
+        return finalStandings;
+    }
+
+    /**
+     * Limits the game to a number of rounds.
+     *
+     * @param rounds        rounds after which the game ends, unless the host adds more
+     * @param extensionWait how long the host may still add a round once the last one is over
+     */
+    public void limitRounds(int rounds, Duration extensionWait) {
+        this.chosenNumberOfRounds = rounds;
+        this.numberOfRounds = rounds;
+        this.extensionWait = extensionWait;
+    }
+
+    /**
+     * @return number of the current round, counted from 1; 0 before the first one
+     */
+    public int getRoundNumber() {
+        return rounds.size();
+    }
+
+    /**
+     * @return true from the moment the last round is created, also once it is over
+     */
+    public boolean isInLastRound() {
+        return rounds.size() >= numberOfRounds;
+    }
+
+    /**
+     * Adds one round to the length of the game. It becomes the last one, so the host can extend
+     * the game again once it has begun.
+     */
+    public void extendByOneRound() {
+        numberOfRounds++;
+    }
+
+    /**
+     * Whether the last round is over but the game is not: the host may still add a round.
+     *
+     * @return true while the host's decision is pending
+     */
+    public boolean isAwaitingExtension() {
+        return started && !ended && isInLastRound()
+                && getCurrentRoundOptional().map(this::isRoundFinished).orElse(false);
+    }
+
+    /**
+     * Time left for the host to add a round before the game ends by itself.
+     *
+     * @return the time left, never negative, or empty if no decision is pending
+     */
+    public Optional<Duration> getExtensionTimeLeft() {
+        if (!isAwaitingExtension()) {
+            return Optional.empty();
+        }
+        Instant now = InstantWrapper.getNow();
+        // A round completed by somebody dropping out may still have its deadline ahead of it.
+        Instant roundEnd = getCurrentRoundOptional()
+                .map(Round::getSelectionSubmissionEnd)
+                .filter(end -> end.isBefore(now))
+                .orElse(now);
+        Duration left = Duration.between(now, roundEnd.plus(extensionWait));
+        return Optional.of(left.isNegative() ? Duration.ZERO : left);
     }
 
     /**
@@ -383,7 +472,8 @@ public class Game {
      * reset and the sphinx rotation starts over. The rounds of the old match are dropped, so that
      * one that was still running is neither continued nor scored in the next match. The prompt
      * deck continues where it left off instead of repeating the same prompts, and the players' own
-     * prompts that have not been played yet stay in the game.
+     * prompts that have not been played yet stay in the game. The game is as long as its creator
+     * chose again, without the rounds added later.
      */
     public void restart() {
         rounds.clear();
@@ -394,6 +484,8 @@ public class Game {
         roundReachedMinimumPlayers = false;
         started = false;
         ended = false;
+        finalStandings = List.of();
+        numberOfRounds = chosenNumberOfRounds;
     }
 
     /**
@@ -455,14 +547,16 @@ public class Game {
     }
     
     /**
-     * Returns the prompt for the next round to be added. The players' own prompts come first, as
-     * most games end long before the deck does, and are played once. After them every round, also
-     * those played before a restart, moves the deck on by one; after the last prompt it starts over.
+     * Returns the prompt for the next round to be added. The players' own prompts, each played
+     * once, take turns with those of the deck: an own one opens the match, the next comes from the
+     * deck, and so on until the own ones are used up. The deck moves on by one with every prompt
+     * taken from it, also across restarts; after its last prompt it starts over.
      *
      * @return the next prompt
      */
     public Prompt consumePrompt() {
-        if (!customPrompts.isEmpty()) {
+        boolean ownPromptsTurn = rounds.size() % 2 == 0;
+        if (ownPromptsTurn && !customPrompts.isEmpty()) {
             return customPrompts.getFirst().prompt();
         }
         return prompts.get(deckPromptsUsed % prompts.size());
@@ -535,6 +629,7 @@ public class Game {
         this.expectedContinueCount = (int) getPresentActivePlayersCount();
         activePlayers.clear();
         roundReachedMinimumPlayers = false;
+        round.setNumber(rounds.size() + 1);
         rounds.add(round);
         if (!customPrompts.isEmpty() && customPrompts.getFirst().prompt() == round.getPrompt()) {
             customPrompts.removeFirst();

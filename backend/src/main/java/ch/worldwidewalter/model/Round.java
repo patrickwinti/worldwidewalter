@@ -46,6 +46,9 @@ public class Round {
      */
     @Getter(AccessLevel.NONE)
     private final Instant createdAt = InstantWrapper.getNow();
+    /** Position of the round within its game, counted from 1; set when it is added to the game. */
+    @Setter
+    private int number = 0;
     @Setter
     private int tempSphinxPoints = 0;
     @Setter

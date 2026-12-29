@@ -1,11 +1,12 @@
-import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { ResultContainerComponent } from './result-container.component';
 import { NO_ERRORS_SCHEMA } from "@angular/core";
-import { getGameServiceMock } from "../../../testing/mock-services";
+import { getGameServiceMock, getGameStatusServiceMock } from "../../../testing/mock-services";
 import { GameService } from "../../../service/game.service";
-import { RankingDto, ResultDto, RoundDto, SelectionDto } from "@api";
-import { of, throwError } from 'rxjs';
+import { GameStatusService } from "../../../service/game-status.service";
+import { RankingDto, ResultDto, RoundDto, RoundStatusDto, SelectionDto } from "@api";
+import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { StateService } from '../../../service/state.service';
 import { LanguageService } from '../../../service/language.service';
 import { PromptDisplayComponent } from '../prompt-display/prompt-display.component';
@@ -15,12 +16,21 @@ describe('ShowRankingComponent', () => {
   let component: ResultContainerComponent;
   let fixture: ComponentFixture<ResultContainerComponent>;
   let gameService = getGameServiceMock();
-  gameService.getRoundStatus.and.returnValue(of({missingPlayers: 0}));
+  let gameStatusService: jasmine.SpyObj<GameStatusService>;
+  let status: BehaviorSubject<RoundStatusDto | null>;
 
   beforeEach(async () => {
+    status = new BehaviorSubject<RoundStatusDto | null>(null);
+    gameStatusService = getGameStatusServiceMock();
+    gameStatusService.getStatusObservable.and.returnValue(status);
+    gameStatusService.keepFresh.and.returnValue(EMPTY);
+    gameStatusService.isHost.and.returnValue(false);
     await TestBed.configureTestingModule({
       declarations: [ResultContainerComponent, PromptDisplayComponent, TranslatePipe],
-      providers: [{provide: GameService, useValue: gameService}],
+      providers: [
+        {provide: GameService, useValue: gameService},
+        {provide: GameStatusService, useValue: gameStatusService}
+      ],
       schemas: [NO_ERRORS_SCHEMA]
     })
       .compileComponents();
@@ -64,30 +74,48 @@ describe('ShowRankingComponent', () => {
       component.round = {id: 'round'} as RoundDto;
     });
 
-    it('is blocked until enough players are there', fakeAsync(() => {
-      gameService.getRoundStatus.and.returnValue(of({missingPlayers: 1}));
+    const show = (next: RoundStatusDto | null) => {
+      status.next(next);
       fixture.detectChanges();
-      tick();
-      fixture.detectChanges();
+    };
+
+    it('is blocked until enough players are there', () => {
+      show({missingPlayers: 1});
       expect(button().disabled).toBeTrue();
       expect(fixture.nativeElement.querySelector('.www-dock p').textContent).toContain('ABCD');
 
-      gameService.getRoundStatus.and.returnValue(of({missingPlayers: 0}));
-      tick(2000);
-      fixture.detectChanges();
+      show({missingPlayers: 0});
       expect(button().disabled).toBeFalse();
       expect(fixture.nativeElement.querySelector('.www-dock p')).toBeNull();
-      fixture.destroy();
-    }));
+    });
 
-    it('stays possible when the status cannot be loaded', fakeAsync(() => {
-      gameService.getRoundStatus.and.returnValue(throwError(() => new Error('offline')));
-      fixture.detectChanges();
-      tick(2000);
-      fixture.detectChanges();
+    it('stays possible while the status is not known', () => {
+      show(null);
       expect(button().disabled).toBeFalse();
-      fixture.destroy();
-    }));
+    });
+
+    it('gives way to the wait for the host after the last round', () => {
+      show({missingPlayers: 0, extensionRemainingMs: 60000});
+      expect(button()).toBeNull();
+      const deadline = component.extensionDeadline;
+
+      show({missingPlayers: 0, extensionRemainingMs: 10});
+      expect(component.extensionDeadline).toBe(deadline);
+
+      show({missingPlayers: 0});
+      expect(button().disabled).toBeFalse();
+    });
+
+    it('lets the host finish or extend the game after the last round', () => {
+      gameStatusService.isHost.and.returnValue(true);
+      show({extensionRemainingMs: 60000});
+      const [finish, extend] = fixture.nativeElement.querySelectorAll('.www-dock button');
+
+      extend.click();
+      expect(gameStatusService.extendGame).toHaveBeenCalledTimes(1);
+      finish.click();
+      expect(gameStatusService.endGame).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('answer of the Sphinx', () => {

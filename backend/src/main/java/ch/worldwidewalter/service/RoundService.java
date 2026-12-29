@@ -38,6 +38,7 @@ public interface RoundService {
      * @throws RoundError.NotFoundException     if round is not found
      * @throws RoundError.IllegalStateException if not all players submitted their proposition
      * @throws RoundError.ConflictException     if the round is already over
+     * @throws GameError.EndedException         if the game has ended
      * @throws PlayerError.NotFoundException    player not active in round
      */
     Round getRoundReadyForSelections(@NotNull String roundId, @NotNull String playerId) throws RoundError.NotFoundException, RoundError.IllegalStateException, PlayerError.NotFoundException;
@@ -58,6 +59,7 @@ public interface RoundService {
      * @throws RoundError.IllegalStateException  if the round has no sphinx yet
      * @throws RoundError.ConflictException      if the player already submitted a different
      *                                           proposition, or the proposition phase is over
+     * @throws GameError.EndedException          if the game has ended
      */
     void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) throws RoundError.NotFoundException, PlayerError.NotFoundException, PropositionError.InvalidException;
     
@@ -78,6 +80,7 @@ public interface RoundService {
      * @throws RoundError.IllegalStateException     if the proposition phase is still running
      * @throws RoundError.ConflictException         if the player already selected a different
      *                                              proposition, or the selection phase is over
+     * @throws GameError.EndedException             if the game has ended
      */
     void selectProposition(@NotNull String roundId, @NotNull String playerId, @NotNull String propositionId) throws RoundError.NotFoundException, PlayerError.NotFoundException, PropositionError.NotFoundException;
     
@@ -89,6 +92,7 @@ public interface RoundService {
      * @return new or existing round
      * @throws GameError.NotFoundException      if game is not found
      * @throws RoundError.IllegalStateException if there are not enough players anymore
+     * @throws GameError.EndedException         if the game ended before the round did
      */
     Round getRoundClosedForSelections(@NotNull String round, @NotNull String playerId) throws GameError.NotFoundException, RoundError.IllegalStateException;
     

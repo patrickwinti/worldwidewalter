@@ -17,6 +17,7 @@ import {
   RETRY_WHEN_THROTTLED
 } from "./http-polling.interceptor";
 import { getLoadingServiceMock, getStateServiceMock } from "../testing/mock-services";
+import { GameState } from "../model/game-state";
 import { StateService } from "./state.service";
 import { LoadingService } from "./loading.service";
 
@@ -63,6 +64,16 @@ describe('HttpPollingInterceptor', () => {
     interceptor.intercept(request, handler).subscribe();
 
     expect(sentRequest().headers.get(PLAYER_TOKEN_HEADER)).toBe('previous-token');
+  });
+
+  it('takes the player to the final screen when any request learns that the game has ended', () => {
+    handler.handle.and.returnValue(throwError(() => new HttpErrorResponse({status: HttpStatusCode.Gone})));
+    const onError = jasmine.createSpy();
+
+    interceptor.intercept(new HttpRequest('GET', '/api/games/ABCD/rounds'), handler).subscribe({error: onError});
+
+    expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.GAME_ENDED);
+    expect(onError).toHaveBeenCalled();
   });
 
   it('sends no token header before the player has one', () => {

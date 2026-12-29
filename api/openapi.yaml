@@ -43,6 +43,8 @@ paths:
     $ref: './paths/games.gameId.start.yaml'
   /api/games/{gameId}/end:
     $ref: './paths/games.gameId.end.yaml'
+  /api/games/{gameId}/extend:
+    $ref: './paths/games.gameId.extend.yaml'
   /api/games/{gameId}/restart:
     $ref: './paths/games.gameId.restart.yaml'
   /api/games/{gameId}/lobby:

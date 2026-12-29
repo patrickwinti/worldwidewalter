@@ -61,7 +61,7 @@ describe('TestComponent', () => {
     tick();
 
     // assert
-    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, Deck.standard);
+    expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, Deck.standard, 10);
     expect(sessionService.start).toHaveBeenCalledOnceWith('gameId', {id: 'hostId', playerName: 'Host', token: 'host-secret'});
   }))
 
@@ -88,9 +88,27 @@ describe('TestComponent', () => {
       component.requestNewGame();
       tick();
 
-      expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, deck);
+      expect(gameService.requestNewGame).toHaveBeenCalledWith('Host', Language.de, deck, 10);
     }));
   }
+
+  it('creates the game with the chosen number of rounds, within bounds', fakeAsync(() => {
+    gameService.requestNewGame.and.returnValue(of({gameId: 'gameId', host: {id: 'h', playerName: 'Host', token: 't'}}));
+    component.playerName = 'Host';
+    fixture.detectChanges();
+    const [fewer, more]: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.www-stepper__button'));
+    fewer.click();
+    fewer.click();
+    more.click();
+    component.requestNewGame();
+    tick();
+    expect(gameService.requestNewGame.calls.mostRecent().args[3]).toBe(9);
+
+    component.changeRounds(-100);
+    expect(component.numberOfRounds).toBe(1);
+    component.changeRounds(100);
+    expect(component.numberOfRounds).toBe(50);
+  }));
 
   describe('when creating the game fails', () => {
     const failWith = (status: number) => {
@@ -139,12 +157,12 @@ describe('TestComponent', () => {
       expect(component.playerName).toBe('Anna');
     }));
 
-    it('forgets a game that has ended', fakeAsync(() => {
+    it('offers to return to a game that has ended, for its final ranking', fakeAsync(() => {
       gameService.getLobby.and.returnValue(of(lobby({ended: true})));
       component.ngOnInit();
       tick();
-      expect(component.savedSession).toBeNull();
-      expect(sessionService.forget).toHaveBeenCalled();
+      expect(component.savedSession).toEqual(saved);
+      expect(sessionService.forget).not.toHaveBeenCalled();
     }));
 
     it('forgets a game that no longer exists', fakeAsync(() => {

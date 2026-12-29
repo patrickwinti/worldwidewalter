@@ -21,6 +21,12 @@ public class GameProperties {
     private Duration selectionSubmissionDuration;
     @Value("${round.continue-wait-duration}")
     private Duration continueWaitDuration;
+    /** How long the host has to extend the game once its last round is over, before it ends by itself. */
+    @Value("${round.extension-wait-duration}")
+    private Duration extensionWaitDuration;
+    /** Length of a game whose creator did not choose one. */
+    @Value("${game.default-number-of-rounds}")
+    private int defaultNumberOfRounds;
     @Value("${game.maximum-players}")
     private int maximumAmountOfActivePlayersPerGame;
     /** Upper bound on games held in memory at once, so a flood of creations cannot exhaust the heap. */

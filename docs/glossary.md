@@ -10,11 +10,17 @@
 
 **Deck:** The collection of WALTER statements a game draws from. Each game language has a standard deck and a dirty one (innuendo, for adults); the host picks one of them or both shuffled together ("mixed") when creating the game.
 
-**Custom prompt:** A WALTER statement a player adds in the lobby ("own sentence" in the interface). Custom prompts are played before the deck, each one once.
+**Custom prompt:** A WALTER statement a player adds in the lobby ("own sentence" in the interface). Custom prompts take turns with those of the deck, starting with a custom one, and each is played once.
 
 **Duplicate:** A proposition several players had. It is shown once and earns its authors no points. See [Duplicate answers](#duplicate-answers).
 
 **Game language:** German or English, picked by the host when creating the game. Decides the deck and the interface language of everyone in the game.
+
+**Host:** The player who created the game, or the one the role moved on to when they left or dropped out. Starts the game, can add a round in the last round, ends the game and starts another match.
+
+**Last round:** The final one of the rounds the host chose when creating the game. Everyone is told, and the host can extend the game by one round, which becomes the new last round.
+
+**Final screen:** What everyone sees once the game has ended: the final ranking, "Play again" for the host and leaving.
 
 **Player id:** A player's public identifier. Every client of the game sees it (lobby, host marking, sphinx of a round); it is no proof of identity.
 

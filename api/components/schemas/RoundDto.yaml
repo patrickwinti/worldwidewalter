@@ -12,6 +12,10 @@ required:
 properties:
   id:
     type: string
+  roundNumber:
+    type: integer
+    format: int32
+    description: Number of this round within the game, counted from 1.
   prompt:
     type: string
     description: The prompt statement, with gaps for the player to fill.

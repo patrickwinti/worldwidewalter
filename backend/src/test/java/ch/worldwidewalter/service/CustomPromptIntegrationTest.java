@@ -73,7 +73,7 @@ class CustomPromptIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        Game game = gameService.createGame("Host", Language.EN, Deck.STANDARD);
+        Game game = gameService.createGame("Host", Language.EN, Deck.STANDARD, null);
         gameId = game.getId();
         host = game.getHost().orElseThrow();
         guest = gameService.enterGame(gameId, "Guest");
@@ -194,7 +194,7 @@ class CustomPromptIntegrationTest {
     }
 
     @Test
-    void ownPromptsComeUpFirst_andCanOnlyBeChangedInTheLobby() throws Exception {
+    void anOwnPromptOpensTheGame_andCanOnlyBeChangedInTheLobby() throws Exception {
         add(host, "The host fears Walter").andExpect(status().isOk());
         add(guest, "The guest fears Walter").andExpect(status().isOk());
         String promptId = customPromptService.getPrompts(gameId, guest.getId()).getFirst().id();

@@ -84,7 +84,7 @@ class OpenGamesCapIntegrationTest {
     void concurrentCreationsCannotExceedTheCap() throws InterruptedException {
         int attempts = 20;
         var creations = IntStream.range(0, attempts)
-                .mapToObj(i -> (Callable<String>) () -> gameService.createGame("Host" + i, Language.EN, Deck.STANDARD).getId())
+                .mapToObj(i -> (Callable<String>) () -> gameService.createGame("Host" + i, Language.EN, Deck.STANDARD, null).getId())
                 .toList();
         int created = 0;
         int refused = 0;

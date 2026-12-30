@@ -35,7 +35,8 @@ public final class RoundStatusMapper {
                     waitingFor,
                     game);
         }
-        if (!game.hasAllPropositions(round)) {
+        // A closed phase waits for nobody, although a player who missed it may be present again.
+        if (round.acceptsPropositions() && !game.hasAllPropositions(round)) {
             List<String> waitingFor = names(game.getPlayersMissingProposition(round));
             int expected = game.getExpectedPropositionCount(round);
             return status(PhaseEnum.PROPOSITIONS,
@@ -44,7 +45,7 @@ public final class RoundStatusMapper {
                     waitingFor,
                     game);
         }
-        if (!game.hasAllSelections(round)) {
+        if (!round.isFinished() && !game.hasAllSelections(round)) {
             List<String> waitingFor = names(game.getPlayersMissingSelection(round));
             return status(PhaseEnum.SELECTIONS,
                     game.getExpectedSelectionCount(round),
@@ -52,8 +53,8 @@ public final class RoundStatusMapper {
                     waitingFor,
                     game);
         }
-        int expected = game.getExpectedSelectionCount(round);
-        return status(PhaseEnum.FINISHED, expected, expected, List.of(), game);
+        int submitted = round.getNumberOfSelectionsSubmitted();
+        return status(PhaseEnum.FINISHED, submitted, submitted, List.of(), game);
     }
 
     private static RoundStatusDto status(PhaseEnum phase, int expected, int completed,

@@ -156,6 +156,16 @@ describe('CustomPromptsComponent', () => {
     }));
   }
 
+  it('shows every text below the buttons, so that none can push them behind the keyboard', fakeAsync(() => {
+    show();
+    type('I like my dog');
+
+    const [actions, hint] = Array.from(element().querySelectorAll('.www-own-prompts__actions, #custom-prompt-problem'));
+    expect(field().nextElementSibling).toBe(actions);
+    expect(hint.id).toBe(field().getAttribute('aria-describedby')!);
+    expect(field().previousElementSibling?.tagName).toBe('H3');
+  }));
+
   it('inserts Walter at the cursor and lets the player type on behind it', fakeAsync(() => {
     show();
     type('I love  dearly');

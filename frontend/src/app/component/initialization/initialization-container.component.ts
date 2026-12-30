@@ -47,6 +47,8 @@ export class InitializationContainerComponent implements OnInit, OnDestroy {
 
   setState(state: InitializationState) {
     this.state = state;
+    // The next page starts at its top, also when the last one was scrolled up by the keyboard.
+    window.scrollTo(0, 0);
     if (state === InitializationState.DONE) {
       this.startGameEmitter.emit();
     }

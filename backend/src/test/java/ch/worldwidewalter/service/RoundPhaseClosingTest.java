@@ -1,5 +1,7 @@
 package ch.worldwidewalter.service;
 
+import ch.worldwidewalter.dto.RoundStatusDto.PhaseEnum;
+import ch.worldwidewalter.mapper.RoundStatusMapper;
 import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
@@ -155,6 +157,26 @@ class RoundPhaseClosingTest {
 
         verifyRoundBroadcasts(1);
         assertReturnedPlayerMayOnlyVote();
+    }
+
+    @Test
+    void theStatusNamesWhoOwesAVoteAfterAPlayerWithoutAnAnswerReturned() {
+        var returned = voters.getLast();
+        everybodyAnswersBut(returned);
+        dropOut(returned);
+        gameService.connectPlayer(game.getId(), returned.getId());
+
+        voters.subList(0, 3).forEach(this::vote);
+        var voting = RoundStatusMapper.toDto(game);
+        assertEquals(PhaseEnum.SELECTIONS, voting.getPhase());
+        assertEquals(List.of(returned.getName()), voting.getWaitingFor());
+        assertEquals(3, voting.getCompleted());
+        assertEquals(4, voting.getExpected());
+
+        vote(returned);
+        var finished = RoundStatusMapper.toDto(game);
+        assertEquals(PhaseEnum.FINISHED, finished.getPhase());
+        assertEquals(List.of(), finished.getWaitingFor());
     }
 
     private void assertReturnedPlayerMayOnlyVote() {

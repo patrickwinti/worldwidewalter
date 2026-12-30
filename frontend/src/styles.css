@@ -169,7 +169,7 @@ img, svg { max-width: 100%; }
   align-items: center;
   gap: var(--sp-3);
   min-height: var(--appbar-h);
-  padding: var(--sp-2) 58px var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) 62px var(--sp-2) var(--sp-4);
   padding-top: calc(var(--sp-2) + env(safe-area-inset-top));
   background: color-mix(in srgb, var(--ink) 82%, transparent);
   backdrop-filter: blur(10px);
@@ -254,6 +254,13 @@ img, svg { max-width: 100%; }
 
 .www-screen--center { justify-content: center; text-align: center; align-items: center; }
 
+/* Small buttons with a larger area to tap, about 44 px, that nobody sees. */
+.www-appbar__exit, .www-btn--small { position: relative; }
+.www-appbar__exit::after, .www-sheet-trigger::after, .www-btn--small::after { content: ""; position: absolute; }
+.www-appbar__exit::after { inset: -7px; }
+.www-sheet-trigger::after { inset: -6px; }
+.www-btn--small::after { inset: -5px 0; }
+
 /* sticky bottom action area */
 .www-dock {
   position: sticky;
@@ -264,10 +271,16 @@ img, svg { max-width: 100%; }
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
-  background: linear-gradient(to top, var(--ink) 55%, transparent);
+  /* Fades only within the top padding: its texts must stay readable above the content behind it. */
+  background: linear-gradient(to top, var(--ink) calc(100% - var(--sp-3)), transparent);
 }
-/* For a dock with text of its own, which must stay readable above the content behind it. */
-.www-dock--solid { background: var(--ink); border-top: 1px solid var(--line); }
+/* Two short buttons side by side, which leaves more of the page above them visible. */
+.www-dock--row { flex-direction: row; }
+.www-dock--row .www-btn { flex: 1 1 auto; padding-inline: var(--sp-3); }
+/* A tight start page: the choice of sentences at its end must not hide behind the dock. */
+.www-welcome { gap: var(--sp-4); padding-top: var(--sp-4); }
+.www-welcome .www-title, .www-welcome .www-lede { margin-bottom: 0; }
+.www-welcome .www-stack-lg { gap: var(--sp-2); }
 
 /* ============================================================
    Primitives
@@ -375,6 +388,7 @@ img, svg { max-width: 100%; }
 }
 
 .www-field-group { display: flex; flex-direction: column; gap: var(--sp-3); }
+.www-field-group > .www-label { margin-bottom: -5px; }
 
 .www-stack { display: flex; flex-direction: column; gap: var(--sp-3); }
 .www-stack-lg { display: flex; flex-direction: column; gap: var(--sp-4); }
@@ -478,21 +492,31 @@ img, svg { max-width: 100%; }
   color: var(--text-dim);
   text-align: center;
 }
-.www-player__name {
+/* Names in narrow columns: two lines, then cut. */
+.www-player__name,
+.www-podium__name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 100%;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  -webkit-hyphens: auto;
+  line-height: 1.3;
+  text-align: center;
 }
 
 /* the players' own sentences */
 .www-own-prompts p { margin: 0; }
 .www-own-prompts { display: flex; flex-direction: column; gap: var(--sp-3); }
+.www-sheet .www-own-prompts h3 { margin: 0; }
 .www-own-prompts__close { margin-top: auto; }
 .www-own-prompts-trigger { width: 100%; padding-block: var(--sp-3); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .www-own-prompts-trigger::before { content: "+ "; color: var(--accent-text); }
 .www-own-prompts-trigger__total { color: var(--text-dim); font-weight: 400; font-size: var(--step--1); }
-.www-own-prompts__field { display: block; resize: vertical; font: inherit; }
+/* The margin makes the browser scroll the buttons below the field above the keyboard as well. */
+.www-own-prompts__field { display: block; resize: vertical; font: inherit; scroll-margin-bottom: 80px; }
 .www-own-prompts__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .www-own-prompts__item {
   display: flex;
@@ -555,6 +579,7 @@ img, svg { max-width: 100%; }
   place-items: center;
   width: 34px;
   height: 34px;
+  padding: 0;
   border-radius: 50%;
   background: var(--surface-2);
   border: 1px solid var(--line-strong);
@@ -596,22 +621,26 @@ img, svg { max-width: 100%; }
   border-radius: 3px;
   background: var(--line-strong);
 }
-/* A sheet with a form, as a modal <dialog>. Always tall, so that the form at its top stays above the
-   on-screen keyboard. Its content brings the padding, so a click on the dialog is one beside it. */
+/* A sheet with a form, as a modal <dialog>. Nearly as high as the screen, so that the form at its top
+   stays above the on-screen keyboard, and without sliding in: Safari scrolls to where the focused field
+   is when the sheet opens, which would still be below the screen. Its content brings the padding, so a
+   click on the dialog is one beside it. */
 .www-sheet--dialog {
   top: auto;
   width: 100%;
   max-width: none;
-  height: 82dvh;
+  height: calc(100dvh - var(--sp-5) - env(safe-area-inset-top));
+  max-height: none;
   margin: 0;
   padding: 0;
   border-width: 1px 0 0;
+  animation-name: www-fade;
   color: var(--text);
   overscroll-behavior: contain;
 }
 .www-sheet--dialog > * {
   min-height: 100%;
-  padding: var(--sp-5) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom));
+  padding: var(--sp-4) var(--sp-5) calc(var(--sp-5) + env(safe-area-inset-bottom));
 }
 .www-sheet--dialog::backdrop { background: rgba(0, 0, 0, .55); animation: www-fade .18s ease; }
 .www-sheet h3 { margin: var(--sp-4) 0 var(--sp-2); }
@@ -683,14 +712,18 @@ www-current-game-info { display: block; }
 
 .www-prompt {
   margin: 0;
+  /* Browsers break a long word in a gap without counting the gap's own padding and border at that line end. */
+  padding-right: 9px;
   font-family: var(--font-display);
   font-weight: 600;
   font-size: var(--step-2);
   line-height: 1.35;
   letter-spacing: -0.01em;
 }
+/* Inline, so that a punctuation mark behind a long answer stays on its last line. */
 .www-gap {
-  display: inline-block;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
   padding: 0 8px;
   border-radius: 7px;
   font-size: 0.92em;
@@ -703,6 +736,12 @@ www-current-game-info { display: block; }
   color: var(--gold-ink);
   border-style: solid;
   border-color: var(--gold);
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  /* Only very long words: a short one goes to the next line as a whole. */
+  -webkit-hyphenate-limit-before: 8;
+  -webkit-hyphenate-limit-after: 5;
+  hyphenate-limit-chars: 14 5 5;
 }
 
 /* ============================================================
@@ -855,10 +894,6 @@ www-current-game-info { display: block; }
 .www-podium__name {
   font-size: var(--step--1);
   font-weight: 600;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .www-podium__points {
   font-family: var(--font-mono);
@@ -947,8 +982,6 @@ www-current-game-info { display: block; }
 .www-guess__hint { margin: 0; font-size: var(--step--1); }
 .www-choice--guess { flex-wrap: wrap; cursor: default; }
 .www-choice--guess .www-choice__text { min-width: 0; }
-/* this dock has no button: without a denser fade its label would sit on the list behind it */
-www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82%, transparent); }
 .www-guess__select { flex-basis: 100%; min-width: 0; min-height: 44px; padding: 9px 12px; }
 
 /* awards of the whole match */
@@ -1129,6 +1162,10 @@ www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82
   top: calc(var(--appbar-h) + env(safe-area-inset-top));
   z-index: 20;
   padding: var(--sp-2) var(--sp-5);
+  /* The note about the last round goes beside the round number if there is room, else below it. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
   background: var(--ink);
   border-bottom: 1px solid var(--line);
 }
@@ -1136,6 +1173,7 @@ www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82
 .www-progress--above-overlay { z-index: 51; }
 .www-progress__row,
 .www-progress__last {
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1144,7 +1182,6 @@ www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82
 .www-progress__row { min-height: 36px; }
 .www-progress__round { font-size: var(--step--1); font-weight: 600; color: var(--text-dim); }
 .www-progress__last {
-  margin-top: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   min-height: 52px;
   border-radius: var(--radius);
@@ -1153,3 +1190,25 @@ www-author-guess ~ .www-dock { background: linear-gradient(to top, var(--ink) 82
 }
 .www-progress__extend { background: var(--gold-ink); color: var(--gold); }
 .www-btn--small { min-height: 36px; padding: 6px 12px; border-radius: 10px; font-size: var(--step--1); }
+
+/* ---------- a round on a short screen ---------- */
+/* Small phones: sentence, answer field and button must fit together, or the field starts behind the
+   dock. The limit is one that no common phone crosses when its browser hides or shows the bars while
+   scrolling, which would make the page jump. */
+@media (max-height: 620px) {
+  .www-progress { row-gap: var(--sp-1); padding-block: var(--sp-1); }
+  .www-progress__last { min-height: 36px; padding-block: 0; }
+  .www-progress__extend { min-height: 30px; padding-block: 2px; }
+
+  www-round .www-screen { gap: var(--sp-3); padding-top: var(--sp-3); }
+  www-round .www-sphinx { gap: var(--sp-1); }
+  www-round .www-card--prompt { padding: var(--sp-3) var(--sp-4); }
+  www-round .www-prompt { font-size: var(--step-1); }
+  www-round .www-field-group { gap: var(--sp-2); }
+  /* The placeholder of the field says it as well; screen readers still find the label. */
+  www-enter-proposition .www-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  www-round .www-dock { padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); }
+  www-round .www-timer__ring,
+  www-round .www-timer__ring svg { width: 42px; height: 42px; }
+  www-round .www-timer__value { font-size: 0.68rem; }
+}

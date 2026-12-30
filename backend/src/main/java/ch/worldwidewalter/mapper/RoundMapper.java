@@ -105,7 +105,9 @@ public final class RoundMapper {
         if (round.isFinished() || round.findSelectionOf(playerId).isPresent()) {
             return NextStepEnum.RESULTS;
         }
-        if (round.acceptsPropositions() && round.findPropositionOf(playerId).isEmpty()) {
+        // In the extra time only the sphinx is still asked for an answer.
+        if (round.acceptsPropositions() && round.findPropositionOf(playerId).isEmpty()
+                && (!round.isInExtraTime() || round.isSphinx(playerId))) {
             return NextStepEnum.PROPOSE;
         }
         return NextStepEnum.SELECT;

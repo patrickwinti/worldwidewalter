@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RoundMapperTest {
-    private final Player player = createPlayer("Anna");
+    private Player player = createPlayer("Anna");
     private Round round;
 
     @BeforeEach
@@ -54,12 +54,26 @@ class RoundMapperTest {
     }
 
     @Test
+    void onlyTheSphinxIsAskedForAnAnswerInTheExtraTime() {
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION);
+        assertEquals(NextStepEnum.SELECT, nextStep());
+        assertEquals(DEFAULT_SPHINX_EXTRA_TIME.toMillis(), submissionRemainingMs());
+
+        player = round.getSphinx();
+        assertEquals(NextStepEnum.PROPOSE, nextStep());
+
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plus(DEFAULT_SPHINX_EXTRA_TIME));
+        assertEquals(NextStepEnum.RESULTS, nextStep(), "without an answer there is no vote");
+    }
+
+    @Test
     void sendsTheTimeLeftOfEachPhase() {
         assertEquals(DEFAULT_PROPOSITION_DURATION.toMillis(), submissionRemainingMs());
 
         offsetFixedClockBy(Duration.ofMillis(1500));
         assertEquals(DEFAULT_PROPOSITION_DURATION.toMillis() - 1500, submissionRemainingMs());
 
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
         round.closePropositionPhase();
         assertEquals(0, submissionRemainingMs());
         assertEquals(DEFAULT_SUBMISSION_DURATION.toMillis(), selectionRemainingMs());

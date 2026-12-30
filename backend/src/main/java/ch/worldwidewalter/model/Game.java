@@ -65,8 +65,8 @@ public class Game {
     // Names of players who left after taking part in a round, which still shows what they did.
     private final Map<String, String> namesOfFormerPlayers = new ConcurrentHashMap<>();
     private boolean roundReachedMinimumPlayers = false;
-    // Ids of the players who took part in the previous round; the next round waits for those of
-    // them who are present to re-enter (click "Continue"). Empty for the very first round.
+    // Ids of the players the current round waits for: those who took part in the previous one and
+    // have to click "Continue" or, for the first round, everybody who was present in the lobby.
     private Set<String> expectedToContinue = Set.of();
     @Getter
     @Setter
@@ -229,6 +229,13 @@ public class Game {
     }
 
     private boolean isMissingPlayerProposition(final Round round) {
+        if (!round.hasSphinxAnswered()) {
+            return true;
+        }
+        if (round.isExtraTimeStarted()) {
+            // The others had their time: only the sphinx was still being waited for.
+            return false;
+        }
         // Asks who is missing rather than comparing totals: the answer of a player who has gone
         // in the meantime must not stand in for the one a present player still owes.
         return round.getNumberOfPropositionsSubmitted() < MIN_PROPOSITIONS_TO_CLOSE
@@ -258,32 +265,57 @@ public class Game {
     /**
      * Whether the round's running phase has everything it waits for but is still open. Submitting
      * the last part closes a phase at once; this happens when the last player who still owed
-     * theirs drops out or leaves instead.
+     * theirs drops out or leaves instead. While the sphinx's answer is missing, it means that their
+     * extra time is due, or that the round has to end because they have left the game.
      *
      * @param round round to check
      * @return true if {@link #closeCompletedPhase(Round)} would close a phase
      */
     public boolean hasCompletedOpenPhase(final Round round) {
-        return round.acceptsPropositions() ? hasAllPropositions(round)
+        return round.acceptsPropositions()
+                ? hasAllPropositions(round) || hasSphinxLeftWithoutAnswer(round) || isExtraTimeDue(round)
                 : round.acceptsSelections() && hasAllSelections(round);
+    }
+
+    private boolean hasSphinxLeftWithoutAnswer(final Round round) {
+        return !round.hasSphinxAnswered() && players.stream().noneMatch(player -> round.isSphinx(player.getId()));
+    }
+
+    /**
+     * The extra time starts when the regular time is up or, if the sphinx is absent, already when
+     * nobody else has anything left to do: the others should not sit out the time of somebody who
+     * may be gone.
+     */
+    private boolean isExtraTimeDue(final Round round) {
+        if (round.hasSphinxAnswered() || round.isExtraTimeStarted()) {
+            return false;
+        }
+        return round.isInExtraTime()
+                || !getPresentActivePlayers().isEmpty() && getPresentPlayersWithoutProposition(round).isEmpty();
     }
 
     /**
      * Closes the round's running phase if nobody present still owes their part. Until that is
      * done, the deadlines stay where they were, and the phase would reopen as soon as the player
-     * who dropped out returns.
+     * who dropped out returns. If it is the sphinx who has not answered, the phase does not close:
+     * their extra time starts, or the round ends if they have left. See
+     * {@link #hasCompletedOpenPhase(Round)}.
      *
      * @param round round to change
-     * @return true if a phase was closed
+     * @return true if that changed the round
      */
     public boolean closeCompletedPhase(final Round round) {
         if (!hasCompletedOpenPhase(round)) {
             return false;
         }
-        if (round.acceptsPropositions()) {
-            round.closePropositionPhase();
-        } else {
+        if (!round.acceptsPropositions()) {
             round.closeSelectionPhase();
+        } else if (hasAllPropositions(round)) {
+            round.closePropositionPhase();
+        } else if (hasSphinxLeftWithoutAnswer(round)) {
+            round.cancelWithoutSphinxAnswer();
+        } else {
+            round.startExtraTime();
         }
         return true;
     }
@@ -336,12 +368,17 @@ public class Game {
     }
 
     /**
-     * Present players of the current round that still owe a proposition.
+     * Players of the current round that still owe a proposition: the present ones or, in the extra
+     * time, the sphinx alone, who is waited for even if absent.
      *
      * @param round round to check
      * @return the players the round is waiting for
      */
     public List<Player> getPlayersMissingProposition(final Round round) {
+        return round.isInExtraTime() ? List.of(round.getSphinx()) : getPresentPlayersWithoutProposition(round);
+    }
+
+    private List<Player> getPresentPlayersWithoutProposition(final Round round) {
         return getPresentActivePlayers().stream()
                 .filter(player -> round.getPropositions().stream()
                         .noneMatch(proposition -> proposition.hasSubmitter(player.getId())))
@@ -670,15 +707,27 @@ public class Game {
     }
     
     /**
+     * The sphinx of the round before the current one, who should not be picked twice in a row.
+     *
+     * @return the player, or empty if the current round is the first one
+     */
+    public Optional<Player> getPreviousSphinx() {
+        List<Round> history = List.copyOf(rounds);
+        return history.size() < 2 ? Optional.empty() : Optional.ofNullable(history.get(history.size() - 2).getSphinx());
+    }
+
+    /**
      * Adds a new round to the game and uses up its prompt, see {@link #consumePrompt()}.
      *
      * @param round the round to add
      */
     public void addRound(Round round) {
         // Remember who was in the round we are leaving, so the new round can wait for all of them
-        // to re-enter before it starts (nobody for the first round of the game). Not only how many:
-        // a latecomer must not take the place of somebody still looking at the results.
-        this.expectedToContinue = getPresentActivePlayers().stream().map(Player::getId).collect(Collectors.toUnmodifiableSet());
+        // to re-enter before it starts. Not only how many: a latecomer must not take the place of
+        // somebody still looking at the results. The first round waits for everybody from the lobby,
+        // or else only the quickest devices could provide its sphinx.
+        this.expectedToContinue = (rounds.isEmpty() ? getPresentPlayers() : getPresentActivePlayers()).stream()
+                .map(Player::getId).collect(Collectors.toUnmodifiableSet());
         activePlayers.clear();
         roundReachedMinimumPlayers = false;
         round.setNumber(rounds.size() + 1);
@@ -691,15 +740,16 @@ public class Game {
     }
 
     /**
-     * Whether everyone who is expected to play the current round has entered it. For the first
-     * round this is always true (so the usual minimum-player check governs the start); for later
-     * rounds the round waits until all present players of the previous round have re-entered.
-     * The count is capped by the players still present, so a player who left cannot block the start.
+     * Whether everyone who is expected to play the current round has entered it: for the first
+     * round the players from the lobby, for later ones those of the previous round. Only the ones
+     * still present count, so a player who left cannot block the start.
      *
      * @return true if all expected players have entered the current round
      */
     public boolean allExpectedPlayersEntered() {
-        if (getPlayersNotEnteredRound().stream().noneMatch(player -> expectedToContinue.contains(player.getId()))) {
+        // Once the round is full, nobody else can get in, so there is nobody to wait for either.
+        if (!hasCapacityForNewActivePlayer()
+                || getPlayersNotEnteredRound().stream().noneMatch(player -> expectedToContinue.contains(player.getId()))) {
             return true;
         }
         // Backstop: a player who leaves the results screen open would otherwise block the next

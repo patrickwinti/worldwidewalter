@@ -1,11 +1,12 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
-import { AuthorGuessDto, PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@api";
+import { GameStatusService } from "../../../service/game-status.service";
+import { AuthorGuessDto, PropositionSelectionDto, PropositionSubmissionDto, RoundDto, RoundStatusDto } from "@api";
 import { GameState } from "../../../model/game-state";
 import { Timed } from "../../../model/timed";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
+import { catchError, EMPTY, filter, firstValueFrom, ignoreElements, merge, Observable, Subject, take, takeUntil } from "rxjs";
 import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
 import { LanguageService } from "../../../service/language.service";
 import { GameNotification, NotificationService } from "../../../service/notification.service";
@@ -29,6 +30,11 @@ export class RoundComponent implements OnInit, OnDestroy {
 
   propositionSelectionDto$: Observable<Timed<PropositionSelectionDto>>;
   stateObservable$: Observable<GameState>;
+  /**
+   * Until when the sphinx can still answer once the regular time is up, on this device's clock.
+   * Kept as first reported, so the countdown does not start over with every update.
+   */
+  extraTimeDeadline?: number;
 
   private readonly destroy$ = new Subject<void>();
   /** A submission may take a while on a bad connection; the expiring timer must not repeat it. */
@@ -41,7 +47,9 @@ export class RoundComponent implements OnInit, OnDestroy {
               private gameService: GameService,
               private notificationService: NotificationService,
               private languageService: LanguageService,
-              private turnSignalService: TurnSignalService) {
+              private turnSignalService: TurnSignalService,
+              private gameStatusService: GameStatusService,
+              private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
@@ -63,6 +71,7 @@ export class RoundComponent implements OnInit, OnDestroy {
         take(1),
         takeUntil(this.destroy$)
       ).subscribe(() => this.advanceSphinxWhenSelectionsComplete());
+      this.followExtraTime();
     }
   }
 
@@ -94,6 +103,10 @@ export class RoundComponent implements OnInit, OnDestroy {
 
   async sendProposition(gapReplacements: string[]): Promise<void> {
     if (this.submitting) {
+      return;
+    }
+    if (!containsNonEmptyString(gapReplacements) && this.isSphinx() && this.extraTimeDeadline === undefined) {
+      // The time is up, but there is no vote without the sphinx: their extra time is about to start.
       return;
     }
     this.submitting = true;
@@ -152,6 +165,31 @@ export class RoundComponent implements OnInit, OnDestroy {
   private notifyNotSubmitted(error: unknown, notification: GameNotification): void {
     if (!isGameEnded(error)) {
       this.notificationService.notify(notification);
+    }
+  }
+
+  /**
+   * While the sphinx is writing, watches for their extra time to start, and for the round to end
+   * without them.
+   */
+  private followExtraTime(): void {
+    const answered$ = this.stateObservable$.pipe(filter(state => state !== GameState.ENTER_PROPOSITION));
+    merge(this.gameStatusService.getStatusObservable(), this.gameStatusService.keepFresh().pipe(ignoreElements())).pipe(
+      takeUntil(merge(answered$, this.destroy$))
+    ).subscribe(status => this.onStatusWhileWriting(status));
+  }
+
+  private onStatusWhileWriting(status: RoundStatusDto | null): void {
+    if (this.submitting || status?.roundNumber === undefined || this.round.roundNumber === undefined
+      || status.roundNumber < this.round.roundNumber) {
+      return;
+    }
+    if (status.roundNumber > this.round.roundNumber || status.phase === RoundStatusDto.PhaseEnum.FINISHED) {
+      // Loading the answers finds out whether to show the results or the next round.
+      this.stateService.setState(GameState.SELECT_PROPOSITION);
+    } else if (status.extraTimeRemainingMs != null && this.extraTimeDeadline === undefined) {
+      this.extraTimeDeadline = Date.now() + status.extraTimeRemainingMs;
+      this.cd.markForCheck();
     }
   }
 

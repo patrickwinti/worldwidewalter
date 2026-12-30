@@ -50,6 +50,16 @@ properties:
     description: >-
       Only present once the last round is over - the time left for the host to add a round before
       the game ends by itself, in milliseconds.
+  extraTimeRemainingMs:
+    type: [integer, 'null']
+    format: int64
+    description: >-
+      Only present while the round waits for nobody but the sphinx, whose answer the vote cannot do
+      without - the time they have left to give it, in milliseconds. After that the round ends
+      without a vote.
+  joinable:
+    type: boolean
+    description: Whether a player who is not part of the current round yet can still enter it.
   missingPlayers:
     type: integer
     format: int32

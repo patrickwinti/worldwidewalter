@@ -19,6 +19,9 @@ public class GameProperties {
     private Duration roundEnterLimitDuration;
     @Value("${round.selection-submission-duration}")
     private Duration selectionSubmissionDuration;
+    /** How long a round still waits for the answer of the sphinx when everybody else's time is up. */
+    @Value("${round.sphinx-extra-time}")
+    private Duration sphinxExtraTime;
     @Value("${round.continue-wait-duration}")
     private Duration continueWaitDuration;
     /** How long the host has to extend the game once its last round is over, before it ends by itself. */

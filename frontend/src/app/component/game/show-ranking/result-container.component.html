@@ -20,6 +20,7 @@
         <p *ngIf="missingPlayers > 0" class="www-center www-muted" role="status">
           {{ (missingPlayers === 1 ? 'game.missingOne' : 'game.missingMany') | t: {count: missingPlayers, code: gameId} }}
         </p>
+        <p *ngIf="nextRoundNotice as notice" class="www-center" role="status">{{ notice.key | t: {number: notice.number} }}</p>
         <button type="button" class="www-btn www-btn--primary www-btn--block"
                 [disabled]="missingPlayers > 0" (click)="continue()">{{ 'common.continue' | t }}</button>
       </div>

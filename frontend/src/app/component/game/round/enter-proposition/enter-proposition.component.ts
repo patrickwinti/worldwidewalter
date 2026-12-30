@@ -13,6 +13,8 @@ import { MAX_INPUT_LENGTH } from "../../../../shared/settings";
 })
 export class EnterPropositionComponent implements OnInit {
   @Input() round: Timed<RoundDto>;
+  /** End of the extra time the sphinx gets once the regular time is up, if it has started. */
+  @Input() extraTimeDeadline?: number;
   @Output() propositionEmitter = new EventEmitter<string[]>();
   @ViewChildren('gap') gaps: QueryList<ElementRef<HTMLInputElement>>;
 

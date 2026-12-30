@@ -45,6 +45,12 @@ public class Round {
     @Getter(AccessLevel.NONE)
     private final Duration continueWaitDuration;
     /**
+     * How long the sphinx may still answer once the time is up. Nobody could find an answer that
+     * does not exist, so the selection phase never starts without it.
+     */
+    @Getter(AccessLevel.NONE)
+    private final Duration sphinxExtraTime;
+    /**
      * Moment the round was created, i.e. when the first player continued into it. Anchor for
      * {@link #hasWaitedForRemainingPlayers()}.
      */
@@ -85,6 +91,8 @@ public class Round {
     private Instant propositionSubmissionEnd;
     @Nullable
     private Instant selectionSubmissionEnd;
+    /** Whether {@link #propositionSubmissionEnd} already includes the extra time of the sphinx. */
+    private boolean extraTimeStarted = false;
     
     /**
      * Sets the sphinx player for the round.
@@ -100,14 +108,91 @@ public class Round {
     }
     
     /**
+     * End of the proposition phase as the players see it. Without an answer of the sphinx it moves on
+     * by the extra time as soon as it is reached, also before {@link #startExtraTime()} records that.
+     *
+     * @return the deadline, or null if the round has not started
+     */
+    @Nullable
+    public Instant getPropositionSubmissionEnd() {
+        return isInExtraTime() ? getLatestPropositionEnd() : propositionSubmissionEnd;
+    }
+
+    /**
+     * End of the selection phase, and so of the round. A round the sphinx never answered in has no
+     * selection phase; it ends with their extra time.
+     *
+     * @return the deadline, or null if the round has not started
+     */
+    @Nullable
+    public Instant getSelectionSubmissionEnd() {
+        return hasSphinxAnswered() ? selectionSubmissionEnd : getLatestPropositionEnd();
+    }
+
+    /** The moment from which on no proposition is accepted any more, unless the phase closes early. */
+    @Nullable
+    private Instant getLatestPropositionEnd() {
+        return propositionSubmissionEnd == null || extraTimeStarted || hasSphinxAnswered()
+                ? propositionSubmissionEnd
+                : propositionSubmissionEnd.plus(sphinxExtraTime);
+    }
+
+    /**
+     * Whether the sphinx has submitted a proposition, without which there is nothing to find.
+     *
+     * @return true if the answer is there
+     */
+    public boolean hasSphinxAnswered() {
+        return getSphinxAnswer().isPresent();
+    }
+
+    /**
+     * Whether the round only goes on for the sphinx to answer, everybody else's time being up.
+     *
+     * @return true during the extra time
+     */
+    public boolean isInExtraTime() {
+        return acceptsPropositions() && !hasSphinxAnswered()
+                && (extraTimeStarted || !isInFuture(propositionSubmissionEnd));
+    }
+
+    /**
+     * Starts the extra time of the sphinx: from the deadline if that has passed, otherwise from this
+     * moment, because nobody else has anything left to do. Granted once per round.
+     */
+    public void startExtraTime() {
+        if (extraTimeStarted || !acceptsPropositions()) {
+            return;
+        }
+        Instant now = InstantWrapper.getNow();
+        Instant start = propositionSubmissionEnd.isBefore(now) ? propositionSubmissionEnd : now;
+        this.propositionSubmissionEnd = start.plus(sphinxExtraTime);
+        this.selectionSubmissionEnd = propositionSubmissionEnd.plus(selectionDuration);
+        this.extraTimeStarted = true;
+    }
+
+    /**
+     * Ends the round at this moment without a selection phase, because the sphinx has left and can
+     * never answer.
+     */
+    public void cancelWithoutSphinxAnswer() {
+        if (!acceptsPropositions() || hasSphinxAnswered()) {
+            return;
+        }
+        this.propositionSubmissionEnd = InstantWrapper.getNow();
+        this.extraTimeStarted = true;
+    }
+
+    /**
      * Closes the proposition phase at this moment and starts the selection phase from here.
      * <p>
      * Called once every expected proposition has arrived. Without it the selection deadline
      * stays anchored at the round start, so a round in which everybody answers quickly would
-     * hand players the unused rest of the proposition time on top of the selection time.
+     * hand players the unused rest of the proposition time on top of the selection time. Does
+     * nothing while the answer of the sphinx is missing, see {@link #startExtraTime()}.
      */
     public void closePropositionPhase() {
-        if (!acceptsPropositions()) {
+        if (!acceptsPropositions() || !hasSphinxAnswered()) {
             return;
         }
         this.propositionSubmissionEnd = InstantWrapper.getNow();
@@ -212,16 +297,18 @@ public class Round {
      * @return true if player can still submit propositions
      */
     public boolean acceptsPropositions() {
-        return sphinx != null && propositionSubmissionEnd != null && isInFuture(propositionSubmissionEnd);
+        Instant end = getLatestPropositionEnd();
+        return sphinx != null && end != null && isInFuture(end);
     }
     
     /**
-     * Checks whether players can still make their selections.
+     * Checks whether players can still make their selections. Never without an answer of the sphinx.
      *
      * @return true if players can still make their selections; false otherwise
      */
     boolean acceptsSelections() {
-        return !acceptsPropositions() && selectionSubmissionEnd != null && isInFuture(selectionSubmissionEnd);
+        return !acceptsPropositions() && hasSphinxAnswered()
+                && selectionSubmissionEnd != null && isInFuture(selectionSubmissionEnd);
     }
     
     /**
@@ -375,7 +462,8 @@ public class Round {
      * @return true if both phases had ended by then
      */
     public boolean isFinishedAt(Instant moment) {
-        return sphinx != null && selectionSubmissionEnd != null && !selectionSubmissionEnd.isAfter(moment);
+        Instant end = getSelectionSubmissionEnd();
+        return sphinx != null && end != null && !end.isAfter(moment);
     }
 
     /**

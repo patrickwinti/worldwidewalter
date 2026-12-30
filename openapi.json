@@ -544,6 +544,11 @@
             "format" : "int64",
             "type" : [ "integer", "null" ]
           },
+          "extraTimeRemainingMs" : {
+            "description" : "Only present while the round waits for nobody but the sphinx, whose answer the vote cannot do without - the time they have left to give it, in milliseconds. After that the round ends without a vote.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
           "gameEnded" : {
             "description" : "Whether the game has ended, because the host ended it or the last round is over. Clients show the final ranking then.",
             "type" : "boolean"
@@ -555,6 +560,10 @@
           "hostId" : {
             "description" : "Id of the player who may extend, end and restart the game. Moves on when the host leaves or drops out.",
             "type" : "string"
+          },
+          "joinable" : {
+            "description" : "Whether a player who is not part of the current round yet can still enter it.",
+            "type" : "boolean"
           },
           "missingPlayers" : {
             "description" : "How many more players have to be present before the next round can start; 0 if there are enough. Those who are left can still finish the running round.",

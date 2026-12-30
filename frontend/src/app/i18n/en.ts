@@ -47,6 +47,7 @@ export const en = {
   'join.notFound': 'Game not found.',
   'join.nameTaken': 'This name is already taken in this game.',
   'join.full': 'The game is already full.',
+  'join.copyFailed': 'The link could not be copied.',
 
   'lobby.mixedDeck': 'With dirty sentences · adults only',
   'lobby.heading': 'Waiting room',

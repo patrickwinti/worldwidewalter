@@ -9,6 +9,7 @@ import { NO_ERRORS_SCHEMA } from "@angular/core";
 import { GameService } from "../../../service/game.service";
 import { getGameServiceMock, getStateServiceMock } from "../../../testing/mock-services";
 import { StateService } from "../../../service/state.service";
+import { LanguageService } from "../../../service/language.service";
 import SpyObj = jasmine.SpyObj;
 import { LanguageSwitchComponent } from '../../language-switch/language-switch.component';
 import { TranslatePipe } from '../../../i18n/translate.pipe';
@@ -97,6 +98,38 @@ describe('JoinComponent', () => {
 
       expect(gameService.joinGame).not.toHaveBeenCalled();
     }));
+  });
+
+  describe('copy link', () => {
+    const copy = async () => {
+      stateService.getGameId.and.returnValue('ABCD');
+      fixture.detectChanges();
+      fixture.nativeElement.querySelector('.www-btn--icon').click();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector('.www-error-text')?.textContent;
+    };
+    const failed = () => TestBed.inject(LanguageService).t('join.copyFailed');
+
+    it('copies the link to the game', async () => {
+      const writeText = spyOn(navigator.clipboard, 'writeText').and.resolveTo();
+
+      expect(await copy()).toBeUndefined();
+
+      expect(writeText).toHaveBeenCalledOnceWith(window.location.origin + '/?gameId=ABCD');
+    });
+
+    it('says so if the browser refuses', async () => {
+      spyOn(navigator.clipboard, 'writeText').and.rejectWith(new DOMException('', 'NotAllowedError'));
+
+      expect(await copy()).toBe(failed());
+    });
+
+    it('says so if there is no clipboard, as over plain HTTP', async () => {
+      spyOnProperty(navigator, 'clipboard').and.returnValue(undefined as unknown as Clipboard);
+
+      expect(await copy()).toBe(failed());
+    });
   });
 
   describe('ngOnInit', () => {

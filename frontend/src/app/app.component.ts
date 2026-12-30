@@ -5,6 +5,7 @@ import { GameService } from "./service/game.service";
 import { SessionService } from "./service/session.service";
 import { LanguageService } from "./service/language.service";
 import { isNonEmptyString, normalizeGameId } from "./shared/util";
+import { GAME_ID_LENGTH } from "./shared/settings";
 
 @Component({
   selector: 'www-root',
@@ -85,7 +86,8 @@ export class AppComponent implements OnInit {
     const urlGameId = normalizeGameId(this.getParameterByName('gameId') ?? '');
     // A link to the game this browser is already part of offers to resume it on the welcome page
     // instead of asking to join it a second time.
-    if (urlGameId !== '' && urlGameId !== this.sessionService.getSavedSession()?.gameId) {
+    // A code of the wrong length cannot be a game's: the join page would show it without a way to correct it.
+    if (urlGameId.length === GAME_ID_LENGTH && urlGameId !== this.sessionService.getSavedSession()?.gameId) {
       this.joinWithId = true;
       this.stateService.setGameId(urlGameId);
     }
@@ -103,13 +105,8 @@ export class AppComponent implements OnInit {
     }
   }
 
-  getParameterByName(name: any) {
-    let url = window.location.href;
-    name = name.replace(/[[]]/g, "\$&");
-    var regex = new RegExp("[?&]" + name + "(=([^&#]*)|&|#|$)"),
-      results = regex.exec(url);
-    if (!results) return null;
-    if (!results[2]) return '';
-    return decodeURIComponent(results[2].replace('/+/g', " "));
+  /** Reads a query parameter. Never throws, even if a link got mangled on its way (`?gameId=%`). */
+  getParameterByName(name: string): string | null {
+    return new URLSearchParams(window.location.search).get(name);
   }
 }

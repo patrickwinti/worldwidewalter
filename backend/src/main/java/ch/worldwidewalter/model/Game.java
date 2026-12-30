@@ -81,6 +81,8 @@ public class Game {
     private Instant endedAt;
     /** Ranking frozen when the game ended, so that nobody leaving afterwards changes it. */
     private List<Standing> finalStandings = List.of();
+    /** Names by player id of everybody in the final ranking, who can therefore still win an award. */
+    private Map<String, String> namesInFinalRanking = Map.of();
     // A game plays on until the host ends it, unless limitRounds() is called.
     private int chosenNumberOfRounds = Integer.MAX_VALUE;
     @Getter
@@ -92,6 +94,7 @@ public class Game {
     // Rounds that took their prompt from the deck, also those of matches before the last restart.
     private int deckPromptsUsed = 0;
     // Prompts written by the players that are still to be played, the next one first.
+    @ToString.Exclude // their texts must not end up in the log
     private final List<CustomPrompt> customPrompts = new CopyOnWriteArrayList<>();
     @Getter
     private final Map<String, Integer> points = new ConcurrentHashMap<>();
@@ -401,10 +404,8 @@ public class Game {
         if (ended) {
             return;
         }
-        getCurrentRoundOptional()
-                .filter(round -> !isRoundFinished(round))
-                .ifPresent(round -> round.getPointsAwarded().forEach((playerId, value) ->
-                        points.computeIfPresent(playerId, (id, total) -> total - value)));
+        getSettledPoints().forEach(points::put);
+        namesInFinalRanking = namesOfPlayers();
         finalStandings = players.stream()
                 .map(player -> new Standing(player.getName(), points.getOrDefault(player.getId(), 0)))
                 .toList();
@@ -419,6 +420,37 @@ public class Game {
      */
     public List<Standing> getFinalStandings() {
         return finalStandings;
+    }
+
+    /**
+     * Who can win an award: the players of the game or, once it has ended, those who were in it at
+     * that moment, so that nobody leaving the final screen passes their award on to somebody else.
+     *
+     * @return names by player id
+     */
+    public Map<String, String> getNamesOfAwardCandidates() {
+        return ended ? namesInFinalRanking : namesOfPlayers();
+    }
+
+    private Map<String, String> namesOfPlayers() {
+        return players.stream().collect(Collectors.toMap(Player::getId, Player::getName, (first, second) -> first));
+    }
+
+    /**
+     * The points without those of a round that is still being voted in. Votes score at once, so the
+     * plain {@link #getPoints()} would tell the remaining voters what the others picked.
+     *
+     * @return points per player id
+     */
+    public Map<String, Integer> getSettledPoints() {
+        Map<String, Integer> settled = new HashMap<>(points);
+        if (!ended) {
+            getCurrentRoundOptional()
+                    .filter(round -> !isRoundFinished(round))
+                    .ifPresent(round -> round.getPointsAwarded().forEach((playerId, value) ->
+                            settled.computeIfPresent(playerId, (id, total) -> total - value)));
+        }
+        return settled;
     }
 
     /**
@@ -503,6 +535,7 @@ public class Game {
         started = false;
         ended = false;
         finalStandings = List.of();
+        namesInFinalRanking = Map.of();
         numberOfRounds = chosenNumberOfRounds;
     }
 

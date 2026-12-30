@@ -1,5 +1,6 @@
 package ch.worldwidewalter.service;
 
+import ch.worldwidewalter.dto.RankingDto;
 import ch.worldwidewalter.mapper.ResultMapper;
 import ch.worldwidewalter.mapper.RoundStatusMapper;
 import ch.worldwidewalter.model.Deck;
@@ -20,8 +21,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import static ch.worldwidewalter.TimeHelper.*;
@@ -46,6 +49,8 @@ class GameEndingTest {
     private RoundService roundService;
     @Autowired
     private RoundMaintenanceService roundMaintenanceService;
+    @Autowired
+    private AwardService awardService;
     @MockitoBean
     private GameNotifier gameNotifier;
 
@@ -264,6 +269,54 @@ class GameEndingTest {
         assertEquals(ranking, ResultMapper.toGameResults(game, List.of()).getRanking().stream()
                 .map(entry -> new Standing(entry.getPlayerName(), entry.getPoints()))
                 .toList());
+    }
+
+    @Test
+    void theAwardsOutliveWinnersWhoLeaveTheFinalScreen() {
+        playRound();
+        playRound();
+        gameService.endGame(gameId, host.getId());
+        var awards = awardService.getAwards(game);
+        assertFalse(awards.isEmpty());
+
+        players.forEach(player -> gameService.leaveGame(gameId, player.getId()));
+
+        assertEquals(awards, awardService.getAwards(game));
+    }
+
+    @Test
+    void whoeverLeftBeforeTheEndWinsNoAward() {
+        playRound();
+        playRound();
+        assertFalse(awardService.getAwards(game).isEmpty());
+        players.forEach(player -> gameService.leaveGame(gameId, player.getId()));
+
+        assertTrue(awardService.getAwards(game).isEmpty());
+    }
+
+    @Test
+    void theRankingShowsTheVotesOfARoundOnlyOnceItIsOver() {
+        Round first = playRound();
+        var standing = pointsShown();
+        startRound();
+        players.forEach(this::answer);
+
+        vote(voters().getFirst());
+
+        assertNotEquals(game.getSettledPoints(), game.getPoints(), "votes score at once");
+        assertEquals(standing, pointsShown());
+        assertEquals(standing, ResultMapper.toRoundResults(game, first, host.getId()).getRanking().stream()
+                .collect(Collectors.toMap(RankingDto::getPlayerName, RankingDto::getPoints)),
+                "somebody still looking at the results of the previous round learns nothing either");
+
+        voters().stream().skip(1).forEach(this::vote);
+        assertNotEquals(standing, pointsShown());
+        assertEquals(game.getPoints(), game.getSettledPoints());
+    }
+
+    private Map<String, Integer> pointsShown() {
+        return ResultMapper.toGameResults(game, List.of()).getRanking().stream()
+                .collect(Collectors.toMap(RankingDto::getPlayerName, RankingDto::getPoints));
     }
 
     @Test

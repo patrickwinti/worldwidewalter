@@ -46,6 +46,7 @@ export const de: Translations = {
   'join.notFound': 'Spiel nicht gefunden.',
   'join.nameTaken': 'Dieser Name ist im Spiel schon vergeben.',
   'join.full': 'Das Spiel ist bereits voll.',
+  'join.copyFailed': 'Der Link konnte nicht kopiert werden.',
 
   'lobby.mixedDeck': 'Mit versauten Sätzen · nur für Erwachsene',
   'lobby.heading': 'Warteraum',

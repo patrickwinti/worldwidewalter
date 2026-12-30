@@ -23,9 +23,9 @@ public final class ResultMapper {
     }
 
     /**
-     * The standing across the whole game. Carries no per-proposition breakdown, because no
-     * single round is being looked at. Once the game has ended this is the final ranking, which no
-     * longer changes when players leave or join for another match.
+     * The standing across the whole game, without the votes of a round still running. Carries no
+     * per-proposition breakdown, because no single round is being looked at. Once the game has
+     * ended this is the final ranking, which no longer changes when players leave or join for another match.
      *
      * @param game   the game to score
      * @param awards the awards of the match so far
@@ -56,7 +56,7 @@ public final class ResultMapper {
     }
 
     private static List<RankingDto> ranking(Game game, Round round) {
-        return game.getPoints()
+        return game.getSettledPoints()
                 .entrySet()
                 .stream()
                 .map(entry -> new RankingDto(game.getPlayerNameFromId(entry.getKey()), entry.getValue())

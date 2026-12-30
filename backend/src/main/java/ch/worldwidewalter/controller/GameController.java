@@ -139,7 +139,7 @@ public class GameController implements GameControllerApi {
     public ResponseEntity<RoundDto> getRound(String gameId, String playerToken) {
         String playerId = authenticationService.authenticate(gameId, playerToken).getId();
         var round = gameService.getRoundForPlayer(gameId, playerId);
-        logger.log(Level.INFO, "get current round {0}", round);
+        logger.log(Level.INFO, "get current round {0}", round.getId());
         return ResponseEntity.ok(RoundMapper.toDto(round, playerId));
     }
 

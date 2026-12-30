@@ -10,6 +10,7 @@ import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 class RoundServiceImpl implements RoundService {
@@ -42,8 +43,11 @@ class RoundServiceImpl implements RoundService {
         // Do not start the round until everyone who played the previous round has re-entered.
         if (!game.allExpectedPlayersEntered()) return;
 
+        // Entering the round is not enough: somebody who has dropped out since would leave it without
+        // an answer to find. They keep their turn for a later round.
+        var presentPlayerIds = game.getPresentActivePlayers().stream().map(Player::getId).collect(Collectors.toSet());
         var sphinxCandidates = game.getSphinxCandidates();
-        if (sphinxCandidates.keySet().stream().noneMatch(player -> game.hasActivePlayer(player.getId()))) {
+        if (sphinxCandidates.keySet().stream().noneMatch(player -> presentPlayerIds.contains(player.getId()))) {
             // Everybody still due in this cycle is gone. Waiting for them would block the game
             // for the others until they come back, so a new cycle starts early instead.
             game.setSphinxCandidates(new HashMap<>());
@@ -59,7 +63,7 @@ class RoundServiceImpl implements RoundService {
         do {
             var player = Collections.min(temp.entrySet(), Map.Entry.comparingByValue());
             temp.remove(player.getKey());
-            if (game.hasActivePlayer(player.getKey().getId())) {
+            if (presentPlayerIds.contains(player.getKey().getId())) {
                 if (player.getValue() > ONE_ROUND_LEFT) {
                     sphinxCandidates.put(player.getKey(), player.getValue() - 1);
                 } else {

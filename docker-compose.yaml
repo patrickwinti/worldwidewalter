@@ -6,5 +6,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    environment:
+      # Without it, every request is redirected to https, which nothing serves here.
+      SPRING_PROFILES_ACTIVE: dev
     ports: 
       - 8080:8080

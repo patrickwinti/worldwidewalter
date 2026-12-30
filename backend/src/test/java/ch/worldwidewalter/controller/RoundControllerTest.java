@@ -235,7 +235,7 @@ class RoundControllerTest {
         
         when(roundService.getRoundClosedForSelections(any(), any())).thenReturn(round);
         when(roundService.getGameForRound(any())).thenReturn(game);
-        when(game.getPoints()).thenReturn(points);
+        when(game.getSettledPoints()).thenReturn(points);
         when(game.getPlayerNameFromId(p1Id)).thenReturn(p1Name);
         when(game.getPlayerNameFromId(p2Id)).thenReturn(p2Name);
         

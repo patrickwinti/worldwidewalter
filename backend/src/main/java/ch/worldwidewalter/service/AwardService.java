@@ -23,8 +23,8 @@ public interface AwardService {
      *     <li><b>Funniest answer:</b> the answer with the most laughs, by whoever wrote it.</li>
      * </ul>
      * Only finished rounds count, so nothing about a running one can be read off the awards. Players
-     * who left the game cannot win, but their votes and laughs still count. Tied winners share an
-     * award. It is left out if too many are tied, or if there is too little to base it on; see the
+     * who left before the game ended cannot win, but their votes and laughs still count. Tied
+     * winners share an award. It is left out if too many are tied, or if there is too little to base it on; see the
      * constants of the implementation.
      *
      * @param game the game to look at

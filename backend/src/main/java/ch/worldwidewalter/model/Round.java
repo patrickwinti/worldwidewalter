@@ -16,16 +16,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static ch.worldwidewalter.utils.InstantWrapper.isInFuture;
 
 /**
- * Model class with round information
+ * Model class with round information. Its string form names only the round, so that neither the
+ * players' own prompts nor their answers can end up in the log.
  */
 @Getter
-@ToString
+@ToString(onlyExplicitlyIncluded = true)
 @EqualsAndHashCode
 @RequiredArgsConstructor
 public class Round {
     /** What {@code EvaluationService} awards for picking the sphinx's answer. */
     private static final int POINTS_FOR_FINDING_SPHINX = 1;
     @NotNull
+    @ToString.Include
     private final String id;
     @NotNull
     private final Prompt prompt;
@@ -50,6 +52,7 @@ public class Round {
     private final Instant createdAt = InstantWrapper.getNow();
     /** Position of the round within its game, counted from 1; set when it is added to the game. */
     @Setter
+    @ToString.Include
     private int number = 0;
     @Setter
     private int tempSphinxPoints = 0;

@@ -93,6 +93,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     /**
      * Enables the simple broker with STOMP heartbeats in both directions. Without a task scheduler
      * the broker negotiates heartbeats to 0,0, and a silent client is only noticed once TCP gives up.
+     * Each client gets its messages in the order they were published. Otherwise two that follow each
+     * other closely can swap places, and the client keeps showing the older state.
      *
      * @param config the broker registry to configure
      */
@@ -102,5 +104,6 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 .setHeartbeatValue(new long[]{SERVER_HEARTBEAT_MS, CLIENT_HEARTBEAT_MS})
                 .setTaskScheduler(messageBrokerTaskScheduler);
         config.setApplicationDestinationPrefixes(APPLICATION_PREFIX);
+        config.setPreservePublishOrder(true);
     }
 }

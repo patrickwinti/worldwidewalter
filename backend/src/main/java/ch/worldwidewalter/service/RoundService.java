@@ -16,7 +16,7 @@ public interface RoundService {
     /**
      * Selects candidates depending on in which round the game is in.
      * Sphinx can be repeated if the turn has multiple rounds.
-     * Players leaving the game will not be considered for Sphinx selection
+     * Players who left the game or have dropped out will not be considered for Sphinx selection
      *
      * @param game in which the sphinx is to be selected
      */

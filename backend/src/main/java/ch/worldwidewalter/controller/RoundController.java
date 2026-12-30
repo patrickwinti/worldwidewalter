@@ -74,7 +74,7 @@ public class RoundController implements RoundControllerApi {
     public ResponseEntity<PropositionSelectionDto> getAllPropositionForRound(String roundId, String playerToken) {
         String playerId = authenticationService.authenticateForRound(roundId, playerToken).getId();
         var round = roundService.getRoundReadyForSelections(roundId, playerId);
-        logger.log(Level.INFO, "round selections returned {0}", round);
+        logger.log(Level.INFO, "round selections returned {0}", roundId);
         return ResponseEntity.ok(RoundMapper.toSelectionDto(roundId, roundService.getGameForRound(roundId), round, playerId));
     }
 

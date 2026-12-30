@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 @Service
@@ -36,8 +35,7 @@ class AwardServiceImpl implements AwardService {
     @Override
     public List<Award> getAwards(Game game) {
         List<Round> rounds = game.getFinishedRounds();
-        Map<String, String> names = game.getAllPlayers()
-                .collect(Collectors.toMap(Player::getId, Player::getName, (first, second) -> first));
+        Map<String, String> names = game.getNamesOfAwardCandidates();
         List<Award> awards = new ArrayList<>();
         if (rounds.size() >= MIN_ROUNDS_FOR_PLAYER_AWARDS) {
             playerAward(AwardType.BEST_BLUFFER, votesLured(rounds), MIN_COUNT, names).ifPresent(awards::add);

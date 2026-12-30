@@ -5,6 +5,7 @@ import { WsService } from "../../../service/ws.service";
 import { LanguageService } from "../../../service/language.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
+import { NotificationService } from "../../../service/notification.service";
 import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
 import { catchError, EMPTY, firstValueFrom, map, Observable, startWith, Subject, Subscription, switchMap, takeUntil } from "rxjs";
@@ -32,6 +33,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
               private languageService: LanguageService,
               private shareService: ShareService,
               private turnSignalService: TurnSignalService,
+              private notificationService: NotificationService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -96,7 +98,15 @@ export class LobbyComponent implements OnInit, OnDestroy {
   startGame(): void {
     firstValueFrom(this.gameService.startGame(this.gameId)).then(
       () => { /* transition happens for everyone via the "started" broadcast */ },
-      () => { /* ignore; the button simply stays available */ }
+      () => {
+        // Only the answer may have got lost: then the broadcast has already moved everybody on.
+        if (!this.lobby?.started) {
+          this.notificationService.notify({
+            kind: 'host-action-failed',
+            message: this.languageService.t('game.hostActionError')
+          });
+        }
+      }
     );
   }
 

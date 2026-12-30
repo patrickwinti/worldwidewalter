@@ -12,6 +12,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { LanguageService } from "../../../service/language.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
+import { NotificationService } from "../../../service/notification.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { QrCodeComponent } from '../../qr-code/qr-code.component';
 import { Language } from "../../../model/language";
@@ -274,6 +275,38 @@ describe('LobbyComponent', () => {
     fixture.detectChanges();
     expect(freeSeats()).toBe(0);
     expect(fixture.nativeElement.textContent).not.toContain(missing());
+  });
+
+  describe('when starting fails', () => {
+    let notify: jasmine.Spy;
+    let answer: Subject<void>;
+    const start = () => fixture.nativeElement.querySelector('.www-dock .www-btn--primary').click();
+
+    beforeEach(() => {
+      notify = spyOn(TestBed.inject(NotificationService), 'notify');
+      answer = new Subject();
+      gameService.startGame.and.returnValue(answer);
+      gameService.getLobby.and.returnValue(of(lobby({minimumPlayers: 1, players: [{id: 'host-1', playerName: 'A'}]})));
+      fixture.detectChanges();
+    });
+
+    it('tells the host, who can try again', fakeAsync(() => {
+      start();
+      answer.error(new Error('offline'));
+      tick();
+
+      expect(notify).toHaveBeenCalledOnceWith(jasmine.objectContaining({kind: 'host-action-failed'}));
+      expect(component.canStart).toBeTrue();
+    }));
+
+    it('stays quiet if the game has started and only the answer got lost', fakeAsync(() => {
+      start();
+      push(lobby({started: true}));
+      answer.error(new Error('offline'));
+      tick();
+
+      expect(notify).not.toHaveBeenCalled();
+    }));
   });
 
   it('does not offer start to a non-host', () => {

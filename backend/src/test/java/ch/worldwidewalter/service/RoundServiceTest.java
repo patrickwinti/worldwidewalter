@@ -719,6 +719,66 @@ class RoundServiceTest {
     }
     
     @Test
+    void selectSphinx_passesOverAPlayerWhoEnteredAndThenDroppedOut() {
+        enableFixedClocked();
+        var ctx = gameWaitingForItsSphinx();
+        // Next in turn, as the others would be the sphinx only after them.
+        ctx.game.setSphinxCandidates(ctx.game.getAllPlayers()
+                .collect(Collectors.toMap(player -> player, player -> player == ctx.dropout ? 1 : 2)));
+        ctx.game.markPlayerDisconnected(ctx.dropout.getId());
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
+
+        roundService.selectSphinx(ctx.game);
+
+        var sphinx = Objects.requireNonNull(ctx.game.getCurrentRound()).getSphinx();
+        assertNotNull(sphinx);
+        assertNotEquals(ctx.dropout.getId(), sphinx.getId(), "there would be no answer to find");
+        assertTrue(ctx.game.getSphinxCandidates().keySet().stream()
+                .anyMatch(player -> player.getId().equals(ctx.dropout.getId())), "they keep their turn");
+    }
+
+    @Test
+    void selectSphinx_startsNewCycleWhenTheOnlyRemainingCandidateDroppedOut() {
+        enableFixedClocked();
+        var ctx = gameWaitingForItsSphinx();
+        ctx.game.markPlayerDisconnected(ctx.dropout.getId());
+        ctx.game.setSphinxCandidates(new HashMap<>(Map.of(ctx.dropout, 1)));
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
+
+        roundService.selectSphinx(ctx.game);
+
+        var sphinx = Objects.requireNonNull(ctx.game.getCurrentRound()).getSphinx();
+        assertNotNull(sphinx, "the dropout must not block the round");
+        assertNotEquals(ctx.dropout.getId(), sphinx.getId());
+    }
+
+    @Test
+    void selectSphinx_stillPicksAPlayerWithinTheGracePeriod() {
+        enableFixedClocked();
+        var ctx = gameWaitingForItsSphinx();
+        ctx.game.markPlayerDisconnected(ctx.dropout.getId());
+        ctx.game.setSphinxCandidates(new HashMap<>(Map.of(ctx.dropout, 1)));
+        offsetFixedClockBy(java.time.Duration.ofSeconds(9));
+
+        roundService.selectSphinx(ctx.game);
+
+        assertEquals(ctx.dropout, Objects.requireNonNull(ctx.game.getCurrentRound()).getSphinx());
+    }
+
+    private record WaitingGame(Game game, Player dropout) {
+    }
+
+    /** Four players have entered the round, which has no sphinx yet. */
+    private static WaitingGame gameWaitingForItsSphinx() {
+        Game game = createGame();
+        var players = Stream.of("Alice", "Bob", "Charlie", "Dave").map(name -> createPlayer(name)).toList();
+        players.forEach(game::registerPlayer);
+        game.addRound(createRound());
+        players.forEach(game::moveToActivePlayers);
+        return new WaitingGame(game, players.get(1));
+    }
+
+    @Test
     void presentPlayerCanStillAnswerAfterAnAuthorDisappeared() {
         enableFixedClocked();
         var game = mockRoundInRepository();

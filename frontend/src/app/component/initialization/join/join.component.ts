@@ -113,8 +113,14 @@ export class JoinComponent implements OnInit {
     return getJoinUrl(this.gameId);
   }
 
-  copyLink(): void {
-    navigator.clipboard.writeText(this.getTextToBeCopied());
+  /** The browser may refuse to copy, and offers no clipboard at all over plain HTTP. */
+  async copyLink(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.getTextToBeCopied());
+    } catch {
+      this.errorKey = 'join.copyFailed';
+      this.cd.markForCheck();
+    }
   }
 
   protected readonly MAX_NAME_LENGTH = MAX_NAME_LENGTH;

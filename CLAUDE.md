@@ -35,10 +35,10 @@ mvn -P dev clean package       # Dev build (frontend uses environment.dev.ts -> 
 mvn clean package              # Runs backend + frontend tests, then packages
 ```
 
-Run the packaged app:
+Run the packaged app (the `dev` profile turns off the HTTPS redirect, which nothing answers locally):
 
 ```bash
-java -jar backend/target/backend-1.0.5.jar
+java -jar backend/target/backend-*.jar --spring.profiles.active=dev
 ```
 
 ### Backend only
@@ -72,7 +72,7 @@ cd frontend && npm run build          # Production build (prod config, hashed ou
 ```bash
 ./build-image.sh                              # mvn clean package + docker build -> worldwidewalter:local
 ./build-image.sh worldwidewalter:<version> --push # also tag/push ghcr.io/patrickwinti/worldwidewalter
-docker-compose up --build -d                  # Start on port 8080
+docker-compose up --build -d                  # Start on port 8080 with the dev profile
 ```
 
 ### Release (GitHub Actions)
@@ -264,6 +264,9 @@ ch.worldwidewalter/
 - `AwardService` computes the awards of the match for `GET /games/{id}/results` from
   `Game.getFinishedRounds()` (a round running when the game ends never counts). Its Javadoc and
   constants define the rules: tied winners share, more than three or too little data means no award.
+  Once the game has ended, those who were in it then stay the candidates (`Game.getNamesOfAwardCandidates`).
+- Votes score at once, but rankings show `Game.getSettledPoints()`, without the round still being voted
+  in: the points would tell the remaining voters what the others picked.
 - **Duplicate answers:** `Answer` decides by the rules of the game's language whether two answers are
   the same; `docs/glossary.md` lists the rules with examples and `AnswerTest` has them as a table.
   Change all three together. A wrong merge is worse than a missed duplicate (merged answers score
@@ -286,8 +289,8 @@ ch.worldwidewalter/
 **Round progress:** a phase closes when no *present* active player still owes their part
 (`Game.getPlayersMissing*`), not when a number of answers is reached: answers of players who left
 stay in the round but do not replace those of present ones. Enough present players are needed only
-to *start* a round (`Game.hasEnoughPlayers`); a running one keeps taking answers however many are
-absent. A phase closes early with at least two propositions or one selection, so two players who are
+to *start* a round (`Game.hasEnoughPlayers`), and only a present one can become the
+sphinx; a running one keeps taking answers however many are absent. A phase closes early with at least two propositions or one selection, so two players who are
 left can finish the round; the next one starts only with enough players again
 (`RoundStatusDto.missingPlayers`), and until then the results screen blocks "Continue" and shows the
 game code. The
@@ -349,6 +352,8 @@ chosen number of rounds.
   being waited for, host, round number and total, gameStarted, gameEnded, time left to extend).
 - `/topic/games/{gameId}/laughs` → `LaughsDto` (counts of one finished round, named by `roundId`: players
   may be looking at different rounds). `AnswerRevealComponent` follows it while the results are open.
+- Broadcasts carry the whole state, so the last one must be the newest: `GameNotifierImpl` reads and
+  sends the state under a lock per game, and `setPreservePublishOrder` keeps the order on the way to each client.
 - The service layer only depends on the `GameNotifier` interface; `GameNotifierImpl` in
   `websocket/` is the transport.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an

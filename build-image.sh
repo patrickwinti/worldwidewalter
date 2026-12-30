@@ -57,5 +57,5 @@ if [[ "$PUSH" == "1" ]]; then
   docker push "$REMOTE_LATEST"
   echo "Pushed $REMOTE_TAG and $REMOTE_LATEST"
 else
-  echo "Run with: docker run --rm -p 8080:8080 $IMAGE_TAG"
+  echo "Run with: docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=dev $IMAGE_TAG"
 fi

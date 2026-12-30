@@ -40,6 +40,11 @@ class WebSocketConfigTest {
     }
 
     @Test
+    void messagesReachAClientInTheOrderTheyWerePublished() {
+        assertThat(simpleBrokerMessageHandler.isPreservePublishOrder()).isTrue();
+    }
+
+    @Test
     void framesToForbiddenDestinationsCountTowardsTheRateLimit() {
         // The rate limiter must see a frame before the destination check drops it.
         assertThat(clientInboundChannel.getInterceptors())

@@ -66,6 +66,32 @@ describe('AppComponent', () => {
       expect(stateService.setGameId).toHaveBeenCalledOnceWith('ABCD');
     });
 
+    describe('as the browser hands it over', () => {
+      const original = window.location.href;
+      const visit = (query: string) => {
+        window.history.replaceState(null, '', query);
+        fixture.componentInstance.ngOnInit();
+      };
+
+      afterEach(() => window.history.replaceState(null, '', original));
+
+      it('reads the game code next to other parameters', () => {
+        visit('?utm=x&gameId=abcd#top');
+
+        expect(stateService.setGameId).toHaveBeenCalledOnceWith('ABCD');
+      });
+
+      for (const code of ['%', 'ABC', 'ABCDE', '']) {
+        it(`opens the welcome page if the link is broken (${code || 'empty'})`, () => {
+          visit('?gameId=' + code);
+
+          expect(fixture.componentInstance.ready).toBeTrue();
+          expect(fixture.componentInstance.joinWithId).toBeFalsy();
+          expect(stateService.setGameId).not.toHaveBeenCalled();
+        });
+      }
+    });
+
     it('opens the welcome page without a game code', () => {
       openLink(null);
 

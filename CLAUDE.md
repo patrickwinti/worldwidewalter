@@ -505,6 +505,9 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) as
   a QR code, which `QrCodeComponent` draws in the browser with `uqr` (small in the lobby, enlarged in a `<dialog>` on a tap), and behind a share icon:
   `ShareService` opens the device's share sheet; without `navigator.share` the icon copies the link.
+- The site can be installed on a phone (`assets/manifest.json`, `assets/icons/`, tags in `index.html`): it then opens
+  full screen from its icon, always at `/`. There is no service worker, so it needs a connection and always
+  loads the deployed version.
 - `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
   holds and releases it). The browser drops the lock when the page is hidden; it is taken again when
   the page is back, or on the next tap if it was refused. Failures are silent.

@@ -308,6 +308,12 @@ img, svg { max-width: 100%; }
 .www-muted { color: var(--text-dim); }
 .www-center { text-align: center; }
 
+/* Only on a phone or tablet, and only in the browser: the installed app has no use for it. */
+.www-install-hint { display: none; margin: 0; font-size: 0.85rem; }
+@media (display-mode: browser) and (hover: none) and (pointer: coarse) {
+  .www-install-hint { display: block; }
+}
+
 .www-btn {
   display: inline-flex;
   align-items: center;

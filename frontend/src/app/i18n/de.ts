@@ -38,6 +38,7 @@ export const de: Translations = {
   'welcome.fewerRounds': 'Eine Runde weniger',
   'welcome.moreRounds': 'Eine Runde mehr',
   'welcome.newGame': 'Neues Spiel',
+  'welcome.installHint': 'Tipp: Leg Walter auf den Startbildschirm und spiel im Vollbild, über „Teilen“ oder das Browser-Menü.',
 
   'join.heading': 'Gib den Spiel-Code ein',
   'join.code': 'Spiel-Code',

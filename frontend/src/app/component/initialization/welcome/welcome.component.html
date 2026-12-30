@@ -46,6 +46,9 @@
     <p *ngIf="createErrorKey" class="www-error-text">{{ createErrorKey | t }}</p>
   </div>
 
+  <!-- Not with a game to resume: on an iPhone the installed app does not know the seat taken in the browser. -->
+  <p *ngIf="!savedSession" class="www-muted www-install-hint">{{ 'welcome.installHint' | t }}</p>
+
   <div class="www-dock www-dock--row">
     <button type="button" class="www-btn www-btn--primary"
             [disabled]="!canCreateGame" (click)="requestNewGame()">{{ 'welcome.newGame' | t }}</button>

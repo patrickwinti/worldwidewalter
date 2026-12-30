@@ -39,6 +39,7 @@ export const en = {
   'welcome.fewerRounds': 'One round fewer',
   'welcome.moreRounds': 'One round more',
   'welcome.newGame': 'New game',
+  'welcome.installHint': 'Tip: add Walter to your home screen to play full screen, via “Share” or the browser menu.',
 
   'join.heading': 'Enter the game code',
   'join.code': 'Game code',

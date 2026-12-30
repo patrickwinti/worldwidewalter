@@ -92,6 +92,19 @@ describe('TestComponent', () => {
     }));
   }
 
+  it('hints at the home screen unless there is a game to resume', fakeAsync(() => {
+    const hint = () => fixture.nativeElement.querySelector('.www-install-hint');
+    component.savedSession = {gameId: 'ABCD', playerId: 'p1', playerToken: 'secret-1', playerName: 'Anna'};
+    fixture.detectChanges();
+    expect(hint()).toBeNull();
+
+    sessionService.leave.and.resolveTo();
+    component.leaveSavedGame();
+    tick();
+    fixture.detectChanges();
+    expect(hint().textContent).toBe(TestBed.inject(LanguageService).t('welcome.installHint'));
+  }));
+
   it('creates the game with the chosen number of rounds, within bounds', fakeAsync(() => {
     gameService.requestNewGame.and.returnValue(of({gameId: 'gameId', host: {id: 'h', playerName: 'Host', token: 't'}}));
     component.playerName = 'Host';

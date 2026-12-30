@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InputLimitIntegrationTest {
     private static final String HEADER_PLAYER = "X-PLAYER-TOKEN";
     private static final int LIMIT = 42;
+    private static final int NAME_LIMIT = 20;
 
     @Autowired
     private MockMvc mvc;
@@ -50,19 +51,25 @@ class InputLimitIntegrationTest {
 
     @Test
     void createGame_rejectsOverlongAndBlankNames() throws Exception {
-        createGame("x".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
+        createGame("x".repeat(NAME_LIMIT + 1)).andExpect(status().isBadRequest());
         createGame("x".repeat(100_000)).andExpect(status().isBadRequest());
         createGame("   ").andExpect(status().isBadRequest());
-        createGame("x".repeat(LIMIT)).andExpect(status().isOk());
+        createGame("\u200B").andExpect(status().isBadRequest());
+        createGame("\u00A0").andExpect(status().isBadRequest());
+        createGame("x".repeat(NAME_LIMIT)).andExpect(status().isOk());
     }
 
     @Test
     void joinGame_rejectsOverlongAndBlankNames_andKeepsTheLobbyClean() throws Exception {
         String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
 
-        join(gameId, "y".repeat(LIMIT + 1)).andExpect(status().isBadRequest());
+        join(gameId, "y".repeat(NAME_LIMIT + 1)).andExpect(status().isBadRequest());
         join(gameId, "").andExpect(status().isBadRequest());
-        join(gameId, "Maria").andExpect(status().isOk());
+        join(gameId, " \u200B ").andExpect(status().isBadRequest());
+        join(gameId, " Maria ").andExpect(status().isOk());
+        join(gameId, "maria").andExpect(status().isUnprocessableContent());
+        join(gameId, "Maria\u200B").andExpect(status().isUnprocessableContent());
+        join(gameId, " HOST").andExpect(status().isUnprocessableContent());
 
         assertEquals(List.of("Host", "Maria"),
                 gameService.getGame(gameId).getAllPlayers().map(p -> p.getName()).sorted().toList());

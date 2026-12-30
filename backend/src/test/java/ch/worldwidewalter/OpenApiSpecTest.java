@@ -39,7 +39,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>{@code openapi.json} at the repo root &mdash; the single-file bundle of that tree,
  *       committed for Swagger UI and other tools &mdash; is still up to date;</li>
  *   <li>the application actually serves the operations the contract declares, and no others;</li>
- *   <li>the input length limit in the contract matches {@code MAX_INPUT_LENGTH} in the frontend.</li>
+ *   <li>the input length limits in the contract match {@code MAX_INPUT_LENGTH} and
+ *       {@code MAX_NAME_LENGTH} in the frontend.</li>
  * </ul>
  *
  * <p>Regenerate the bundle with:
@@ -57,8 +58,6 @@ class OpenApiSpecTest {
     /** Where the openapi-generator-maven-plugin resolves api/openapi.yaml into one file. */
     private static final String BUNDLE_PATH = "target/openapi-bundle/" + SPEC_FILE_NAME;
     private static final String FRONTEND_SETTINGS = "frontend/src/app/shared/settings.ts";
-    private static final Pattern MAX_INPUT_LENGTH =
-            Pattern.compile("export\\s+const\\s+MAX_INPUT_LENGTH\\s*=\\s*(\\d+)");
 
     @Autowired
     private MockMvc mvc;
@@ -104,29 +103,35 @@ class OpenApiSpecTest {
     }
 
     /**
-     * The 42-character input limit exists twice: as {@code maxLength} in the contract, which the
-     * backend enforces through Bean Validation on the generated DTOs, and as
-     * {@code MAX_INPUT_LENGTH} in the frontend, which sizes the input fields. The generated
+     * The input limits exist twice: as {@code maxLength} in the contract, which the backend
+     * enforces through Bean Validation on the generated DTOs, and as constants in the settings of
+     * the frontend, which size the input fields. The generated
      * TypeScript client carries no constraints, so nothing else notices when the two disagree
      * and players start getting 400s for text the UI let them type.
      */
     @Test
     void inputLimitsMatchTheFrontend() throws Exception {
-        Path settings = repoRoot().resolve(FRONTEND_SETTINGS);
-        Matcher matcher = MAX_INPUT_LENGTH.matcher(Files.readString(settings, StandardCharsets.UTF_8));
-        assertTrue(matcher.find(), "MAX_INPUT_LENGTH not found in " + settings);
-        int frontendLimit = Integer.parseInt(matcher.group(1));
-
         JsonNode schemas = new JsonMapper()
                 .readTree(Files.readString(Path.of(BUNDLE_PATH).toAbsolutePath(), StandardCharsets.UTF_8))
                 .path("components").path("schemas");
-        Map<String, JsonNode> limits = Map.of(
-                "PlayerJoinRequestDto.playerName",
-                schemas.path("PlayerJoinRequestDto").path("properties").path("playerName").path("maxLength"),
-                "PropositionSubmissionDto.gaps[]",
-                schemas.path("PropositionSubmissionDto").path("properties").path("gaps").path("items").path("maxLength"));
-        limits.forEach((field, maxLength) -> assertEquals(frontendLimit, maxLength.asInt(-1),
-                field + " maxLength in api/ must equal MAX_INPUT_LENGTH in " + FRONTEND_SETTINGS));
+        int nameLimit = frontendLimit("MAX_NAME_LENGTH");
+        assertLimit(nameLimit, schemas.path("PlayerJoinRequestDto").path("properties").path("playerName"));
+        assertLimit(nameLimit, schemas.path("GameCreationRequestDto").path("properties").path("playerName"));
+        assertLimit(frontendLimit("MAX_INPUT_LENGTH"),
+                schemas.path("PropositionSubmissionDto").path("properties").path("gaps").path("items"));
+    }
+
+    private static void assertLimit(int frontendLimit, JsonNode field) {
+        assertEquals(frontendLimit, field.path("maxLength").asInt(-1),
+                "maxLength in api/ must equal the limit in " + FRONTEND_SETTINGS + ": " + field);
+    }
+
+    private static int frontendLimit(String constant) throws Exception {
+        Path settings = repoRoot().resolve(FRONTEND_SETTINGS);
+        Matcher matcher = Pattern.compile("export\\s+const\\s+" + constant + "\\s*=\\s*(\\d+)")
+                .matcher(Files.readString(settings, StandardCharsets.UTF_8));
+        assertTrue(matcher.find(), constant + " not found in " + settings);
+        return Integer.parseInt(matcher.group(1));
     }
 
     /** "POST /api/games" for every operation of an OpenAPI document, sorted. */

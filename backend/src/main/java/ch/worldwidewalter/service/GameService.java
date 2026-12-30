@@ -22,6 +22,7 @@ public interface GameService {
      * @return new game with the host registered
      * @throws GameError.TooManyOpenGamesException if the server already holds
      *                                             {@code game.maximum-open-games} games
+     * @throws PlayerError.InvisibleNameException  if the name has no visible character
      */
     Game createGame(@NotNull String hostName, @NotNull Language language, @NotNull Deck deck, @Nullable Integer numberOfRounds)
             throws GameError.ExistAlready, GameError.TooManyOpenGamesException;
@@ -119,7 +120,8 @@ public interface GameService {
      * @return new player
      * @throws GameError.NotFoundException     if game is not found
      * @throws GameError.FullCapacityException if every seat is taken; absent players keep theirs
-     * @throws GameError.NameTakenException    if another player already uses that name
+     * @throws GameError.NameTakenException    if the name looks the same as that of another player
+     * @throws PlayerError.InvisibleNameException if the name has no visible character
      */
     Player enterGame(@NotNull String gameId, @NotNull String playerName) throws GameError.NotFoundException, GameError.FullCapacityException;
     

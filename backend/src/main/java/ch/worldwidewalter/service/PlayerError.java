@@ -38,4 +38,14 @@ public abstract class PlayerError extends RuntimeException {
             super("Player token is not valid for this request");
         }
     }
+
+    /**
+     * The requested name has nothing to see in it, e.g. only spaces or zero-width characters
+     */
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public static class InvisibleNameException extends PlayerError {
+        public InvisibleNameException() {
+            super("The name has no visible character");
+        }
+    }
 }

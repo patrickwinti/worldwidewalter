@@ -551,6 +551,8 @@ img, svg { max-width: 100%; }
   color: var(--text-dim);
   text-align: center;
 }
+/* The overlay says who is missing; this would show through behind it. */
+.www-app:has(.www-overlay) .www-wait { visibility: hidden; }
 .www-wait__dots { display: flex; gap: 5px; }
 .www-wait__dots i {
   width: 7px;
@@ -867,9 +869,10 @@ www-current-game-info { display: block; }
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-2);
-  align-items: end;
 }
+/* The spots are as high as the row, whatever the length of their names; all but the first start lower. */
 .www-podium__spot {
+  margin-top: var(--sp-3);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -880,6 +883,7 @@ www-current-game-info { display: block; }
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .www-podium__spot--first {
+  margin-top: 0;
   padding-top: var(--sp-5);
   background: color-mix(in srgb, var(--gold) 9%, var(--surface));
   border-color: color-mix(in srgb, var(--gold) 40%, transparent);
@@ -1016,7 +1020,8 @@ www-current-game-info { display: block; }
   gap: var(--sp-3);
   padding: var(--sp-5);
   text-align: center;
-  background: color-mix(in srgb, var(--ink) 78%, transparent);
+  /* Nearly opaque: not every device draws the blur, and the text must not mix with the page behind it. */
+  background: color-mix(in srgb, var(--ink) 92%, transparent);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
@@ -1191,24 +1196,27 @@ www-current-game-info { display: block; }
 .www-progress__extend { background: var(--gold-ink); color: var(--gold); }
 .www-btn--small { min-height: 36px; padding: 6px 12px; border-radius: 10px; font-size: var(--step--1); }
 
-/* ---------- a round on a short screen ---------- */
-/* Small phones: sentence, answer field and button must fit together, or the field starts behind the
-   dock. The limit is one that no common phone crosses when its browser hides or shows the bars while
-   scrolling, which would make the page jump. */
-@media (max-height: 620px) {
-  .www-progress { row-gap: var(--sp-1); padding-block: var(--sp-1); }
-  .www-progress__last { min-height: 36px; padding-block: 0; }
-  .www-progress__extend { min-height: 30px; padding-block: 2px; }
+/* ---------- a round on a phone ---------- */
+/* Sentence, answer field and button must fit together, or the field starts behind the dock. So the
+   round is tight up to a height of 700 px and gets its usual spacing over the next 80 px. svh is the
+   height with the browser's bars shown, so nothing moves when they hide while scrolling. */
+:root { --slack: clamp(0px, 100svh - 700px, 80px); }
 
-  www-round .www-screen { gap: var(--sp-3); padding-top: var(--sp-3); }
-  www-round .www-sphinx { gap: var(--sp-1); }
-  www-round .www-card--prompt { padding: var(--sp-3) var(--sp-4); }
-  www-round .www-prompt { font-size: var(--step-1); }
-  www-round .www-field-group { gap: var(--sp-2); }
-  /* The placeholder of the field says it as well; screen readers still find the label. */
-  www-enter-proposition .www-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-  www-round .www-dock { padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); }
-  www-round .www-timer__ring,
-  www-round .www-timer__ring svg { width: 42px; height: 42px; }
-  www-round .www-timer__value { font-size: 0.68rem; }
+.www-progress {
+  row-gap: calc(var(--sp-1) + var(--slack) * .05);
+  padding-block: calc(var(--sp-1) + var(--slack) * .05);
 }
+.www-progress__last { min-height: calc(36px + var(--slack) * .2); padding-block: calc(var(--slack) * .1); }
+.www-progress__extend { min-height: calc(30px + var(--slack) * .075); padding-block: calc(2px + var(--slack) * .05); }
+
+www-round .www-screen { gap: calc(var(--sp-3) + var(--slack) * .15); padding-top: calc(var(--sp-3) + var(--slack) * .15); }
+www-round .www-sphinx { gap: calc(var(--sp-1) + var(--slack) * .05); }
+www-round .www-card--prompt { padding: calc(var(--sp-3) + var(--slack) * .15) calc(var(--sp-4) + var(--slack) * .1); }
+www-round .www-prompt { font-size: calc(var(--step-1) + var(--slack) * .05); }
+www-round .www-field-group { gap: calc(var(--sp-2) + var(--slack) * .05); }
+www-round .www-dock { padding-bottom: calc(var(--sp-3) + var(--slack) * .05 + env(safe-area-inset-bottom)); }
+www-round .www-timer__ring,
+www-round .www-timer__ring svg { width: calc(42px + var(--slack) * .15); height: calc(42px + var(--slack) * .15); }
+www-round .www-timer__value { font-size: calc(0.68rem + var(--slack) * .024); }
+/* No label without slack: the placeholder of the field says it as well, and screen readers still find it. */
+www-enter-proposition .www-label { max-height: calc(var(--slack) * 20); overflow: hidden; }

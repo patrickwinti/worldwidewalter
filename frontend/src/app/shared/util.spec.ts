@@ -1,4 +1,18 @@
-import { containsNonEmptyString, isNonEmptyString } from "./util";
+import { containsNonEmptyString, isNonEmptyString, isVisibleName } from "./util";
+
+describe('isVisibleName', () => {
+  for (const name of [undefined, '', '  ', '\t', '\u00A0', '\u200B', ' \u200B ', '\u200D', '\u3164']) {
+    it(`finds nothing to see in ${JSON.stringify(name)} (${name ? encodeURIComponent(name) : ''})`, () => {
+      expect(isVisibleName(name)).toBeFalse();
+    });
+  }
+
+  for (const name of ['Ann', ' a ', '7', '👩\u200D💻', 'محمد']) {
+    it(`accepts ${name}`, () => {
+      expect(isVisibleName(name)).toBeTrue();
+    });
+  }
+});
 
 describe('isNonEmptyString', () => {
   it('should return false for empty string', () => {

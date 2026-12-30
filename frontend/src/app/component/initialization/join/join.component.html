@@ -21,6 +21,7 @@
 
     <label class="www-label" for="join-name">{{ 'common.yourName' | t }}</label>
     <input id="join-name" class="www-field" type="text" name="playerName" autofocus
+           enterkeyhint="go" (keydown.enter)="joinOnEnter($event)"
            [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
 
     <www-language-switch></www-language-switch>

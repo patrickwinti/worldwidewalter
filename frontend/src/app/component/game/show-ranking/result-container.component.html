@@ -7,7 +7,7 @@
       </www-ranking-display>
     </div>
 
-    <div class="www-dock www-dock--solid" *ngIf="extensionDeadline !== undefined; else nextRound">
+    <div class="www-dock" *ngIf="extensionDeadline !== undefined; else nextRound">
       <www-count-down [deadline]="extensionDeadline"></www-count-down>
       <p class="www-center www-muted" role="status">{{ (isHost ? 'results.lastRoundHost' : 'results.lastRound') | t }}</p>
       <ng-container *ngIf="isHost">

@@ -1162,6 +1162,10 @@ www-current-game-info { display: block; }
   top: calc(var(--appbar-h) + env(safe-area-inset-top));
   z-index: 20;
   padding: var(--sp-2) var(--sp-5);
+  /* The note about the last round goes beside the round number if there is room, else below it. */
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
   background: var(--ink);
   border-bottom: 1px solid var(--line);
 }
@@ -1169,6 +1173,7 @@ www-current-game-info { display: block; }
 .www-progress--above-overlay { z-index: 51; }
 .www-progress__row,
 .www-progress__last {
+  flex: 1 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1177,7 +1182,6 @@ www-current-game-info { display: block; }
 .www-progress__row { min-height: 36px; }
 .www-progress__round { font-size: var(--step--1); font-weight: 600; color: var(--text-dim); }
 .www-progress__last {
-  margin-top: var(--sp-2);
   padding: var(--sp-2) var(--sp-3);
   min-height: 52px;
   border-radius: var(--radius);
@@ -1186,3 +1190,25 @@ www-current-game-info { display: block; }
 }
 .www-progress__extend { background: var(--gold-ink); color: var(--gold); }
 .www-btn--small { min-height: 36px; padding: 6px 12px; border-radius: 10px; font-size: var(--step--1); }
+
+/* ---------- a round on a short screen ---------- */
+/* Small phones: sentence, answer field and button must fit together, or the field starts behind the
+   dock. The limit is one that no common phone crosses when its browser hides or shows the bars while
+   scrolling, which would make the page jump. */
+@media (max-height: 620px) {
+  .www-progress { row-gap: var(--sp-1); padding-block: var(--sp-1); }
+  .www-progress__last { min-height: 36px; padding-block: 0; }
+  .www-progress__extend { min-height: 30px; padding-block: 2px; }
+
+  www-round .www-screen { gap: var(--sp-3); padding-top: var(--sp-3); }
+  www-round .www-sphinx { gap: var(--sp-1); }
+  www-round .www-card--prompt { padding: var(--sp-3) var(--sp-4); }
+  www-round .www-prompt { font-size: var(--step-1); }
+  www-round .www-field-group { gap: var(--sp-2); }
+  /* The placeholder of the field says it as well; screen readers still find the label. */
+  www-enter-proposition .www-label { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  www-round .www-dock { padding-bottom: calc(var(--sp-3) + env(safe-area-inset-bottom)); }
+  www-round .www-timer__ring,
+  www-round .www-timer__ring svg { width: 42px; height: 42px; }
+  www-round .www-timer__value { font-size: 0.68rem; }
+}

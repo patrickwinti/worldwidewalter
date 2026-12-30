@@ -488,11 +488,11 @@ class GameControllerTest {
     }
     
     @Test
-    void enterRound_403_game() throws Exception {
-        doThrow(new RoundError.IllegalOperationException()).when(gameService).enterRound(any(), any());
+    void enterRound_425_tooLateForTheRunningRound() throws Exception {
+        doThrow(new RoundError.IllegalStateException()).when(gameService).enterRound(any(), any());
         mvc.perform(MockMvcRequestBuilders.put("/api/games/{gameId}/rounds", GAME_ID)
                         .header(HEADER_PLAYER, PLAYER_TOKEN))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isTooEarly());
         verify(gameService).enterRound(GAME_ID, PLAYER_ID);
     }
     

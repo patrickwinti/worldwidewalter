@@ -138,6 +138,16 @@ public class Round {
     public boolean hasWaitedForRemainingPlayers() {
         return !isInFuture(createdAt.plus(continueWaitDuration));
     }
+
+    /**
+     * Whether the round has been over for as long as the next one waits for players who do not
+     * continue.
+     *
+     * @return true if the players had that time to look at the results
+     */
+    public boolean hasLeftTimeForResults() {
+        return isFinishedAt(InstantWrapper.getNow().minus(continueWaitDuration));
+    }
     
     /**
      * Adds a player's selection for a proposition.

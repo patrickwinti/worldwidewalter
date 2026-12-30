@@ -49,9 +49,7 @@ put:
         New round started, added to the round, or already part of the running round (e.g. after
         a reload), also of a finished last round that the host may still extend
     '403':
-      description: >-
-        Player cannot enter this round because it's either already running, or the
-        X-PLAYER-TOKEN header does not belong to a player of this game
+      $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':
       $ref: '../components/responses/GameNotFound.yaml'
     '409':
@@ -60,8 +58,8 @@ put:
       $ref: '../components/responses/GameEnded.yaml'
     '425':
       description: >-
-        Game has not started yet, or its last round is over and the host has not decided yet
-        whether to add another one
+        Game has not started yet, or the player is too late for the current round and has to wait
+        until the players of that round open the next one, or until the host adds one after the last
     '429':
       $ref: '../components/responses/TooManyRequests.yaml'
     '500':

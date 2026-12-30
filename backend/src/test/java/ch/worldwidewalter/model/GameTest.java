@@ -433,6 +433,22 @@ class GameTest {
     }
     
     @Test
+    void latecomerDoesNotTakeThePlaceOfAPlayerStillLookingAtTheResults() {
+        Game game = createGame();
+        game.addRound(createRound());
+        IntStream.range(0, 3).forEach(value -> addActivePlayer(game));
+        var players = game.getAllPlayers().toList();
+        var latecomer = registerPlayer(game);
+
+        game.addRound(createRound());
+        List.of(players.get(0), players.get(1), latecomer).forEach(game::moveToActivePlayers);
+        assertFalse(game.allExpectedPlayersEntered());
+
+        game.moveToActivePlayers(players.get(2));
+        assertTrue(game.allExpectedPlayersEntered());
+    }
+
+    @Test
     void endedGameKeepsTheScoresAndRestartResetsThem() {
         Game game = createGame();
         Player player = registerPlayer(game);

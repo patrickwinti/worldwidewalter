@@ -65,9 +65,9 @@ public class Game {
     // Names of players who left after taking part in a round, which still shows what they did.
     private final Map<String, String> namesOfFormerPlayers = new ConcurrentHashMap<>();
     private boolean roundReachedMinimumPlayers = false;
-    // Number of players who took part in the previous round; the next round waits for this many
-    // to re-enter (click "Continue") before it starts. Zero for the very first round.
-    private int expectedContinueCount = 0;
+    // Ids of the players who took part in the previous round; the next round waits for those of
+    // them who are present to re-enter (click "Continue"). Empty for the very first round.
+    private Set<String> expectedToContinue = Set.of();
     @Getter
     @Setter
     @Nullable
@@ -530,7 +530,7 @@ public class Game {
         points.replaceAll((playerId, value) -> 0);
         activePlayers.clear();
         sphinxCandidates.clear();
-        expectedContinueCount = 0;
+        expectedToContinue = Set.of();
         roundReachedMinimumPlayers = false;
         started = false;
         ended = false;
@@ -675,9 +675,10 @@ public class Game {
      * @param round the round to add
      */
     public void addRound(Round round) {
-        // Remember how many players were in the round we are leaving, so the new round can wait
-        // for all of them to re-enter before it starts (0 for the first round of the game).
-        this.expectedContinueCount = (int) getPresentActivePlayersCount();
+        // Remember who was in the round we are leaving, so the new round can wait for all of them
+        // to re-enter before it starts (nobody for the first round of the game). Not only how many:
+        // a latecomer must not take the place of somebody still looking at the results.
+        this.expectedToContinue = getPresentActivePlayers().stream().map(Player::getId).collect(Collectors.toUnmodifiableSet());
         activePlayers.clear();
         roundReachedMinimumPlayers = false;
         round.setNumber(rounds.size() + 1);
@@ -698,8 +699,7 @@ public class Game {
      * @return true if all expected players have entered the current round
      */
     public boolean allExpectedPlayersEntered() {
-        int expected = Math.min(expectedContinueCount, getPresentPlayers().size());
-        if (getPresentActivePlayersCount() >= expected) {
+        if (getPlayersNotEnteredRound().stream().noneMatch(player -> expectedToContinue.contains(player.getId()))) {
             return true;
         }
         // Backstop: a player who leaves the results screen open would otherwise block the next
@@ -707,6 +707,21 @@ public class Game {
         return getCurrentRoundOptional()
                 .map(Round::hasWaitedForRemainingPlayers)
                 .orElse(false);
+    }
+
+    /**
+     * Whether the given player may open the round after the current one, once that is finished.
+     * Somebody who was not part of it has no results to look at and asks for the next round all the
+     * time. They leave opening it to those who were, whose time to continue starts with it. Only when
+     * none of those is present, or none has continued for a while, do they not have to wait any longer.
+     *
+     * @param playerId player identifier
+     * @return true if the player's request may create the next round
+     */
+    public boolean mayOpenNextRound(@NotNull String playerId) {
+        return hasActivePlayer(playerId)
+                || getPresentActivePlayers().isEmpty()
+                || getCurrentRoundOptional().map(Round::hasLeftTimeForResults).orElse(true);
     }
     
     /**

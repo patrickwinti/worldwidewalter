@@ -1629,7 +1629,7 @@
             "description" : "New round started, added to the round, or already part of the running round (e.g. after a reload), also of a finished last round that the host may still extend"
           },
           "403" : {
-            "description" : "Player cannot enter this round because it's either already running, or the X-PLAYER-TOKEN header does not belong to a player of this game"
+            "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
           },
           "404" : {
             "description" : "Game has not been found"
@@ -1641,7 +1641,7 @@
             "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
           },
           "425" : {
-            "description" : "Game has not started yet, or its last round is over and the host has not decided yet whether to add another one"
+            "description" : "Game has not started yet, or the player is too late for the current round and has to wait until the players of that round open the next one, or until the host adds one after the last"
           },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",

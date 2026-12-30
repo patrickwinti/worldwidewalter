@@ -150,13 +150,15 @@ public interface GameService {
     /**
      * Player requested to participate in the current round of the game. If round is currently not available a new one
      * will be created. A player who is already part of the running round simply stays in it, also of
-     * a finished last round that the host may still extend.
+     * a finished last round that the host may still extend. Somebody who is too late for the running
+     * round has to ask again until the next one has been opened.
      *
      * @param gameId   game identifier
      * @param playerId player identifier
-     * @throws GameError.NotFoundException   if game is not found
-     * @throws PlayerError.NotFoundException if player is not found
-     * @throws GameError.EndedException      if the game has ended
+     * @throws GameError.NotFoundException      if game is not found
+     * @throws PlayerError.NotFoundException    if player is not found
+     * @throws GameError.EndedException         if the game has ended
+     * @throws RoundError.IllegalStateException if the player has to wait for the next round
      */
     void enterRound(@NotNull String gameId, @NotNull String playerId) throws GameError.NotFoundException, PlayerError.NotFoundException;
 

@@ -23,6 +23,8 @@ export class JoinComponent implements OnInit {
   joinGameId: string;
   errorKey: TranslationKey | null = null;
   isCopyButtonVisible: boolean;
+  /** Joining twice would take a second seat. */
+  private joining = false;
 
   constructor(private gameService: GameService,
               private stateService: StateService,
@@ -52,11 +54,25 @@ export class JoinComponent implements OnInit {
     }
   }
 
+  /** Joins from the keyboard, which covers the button. Does nothing while the code or the name is missing. */
+  joinOnEnter(event: Event): void {
+    if ((event as KeyboardEvent).isComposing || !this.canJoinGame) {
+      return;
+    }
+    // Closes the keyboard: an error appears below the field.
+    (event.target as HTMLElement).blur();
+    this.joinGame();
+  }
+
   async joinGame() {
+    if (this.joining) {
+      return;
+    }
     this.playerName = this.playerName.trim();
     this.joinGameId = normalizeGameId(this.joinGameId);
 
     if (isNonEmptyString(this.playerName)) {
+      this.joining = true;
       await firstValueFrom(this.gameService.joinGame({
           playerName: this.playerName
         } as PlayerJoinRequestDto,
@@ -83,7 +99,8 @@ export class JoinComponent implements OnInit {
             }
             this.cd.markForCheck();
           }
-        );
+        )
+        .finally(() => this.joining = false);
     }
   }
 

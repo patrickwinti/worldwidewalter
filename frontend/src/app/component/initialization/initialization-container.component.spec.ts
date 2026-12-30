@@ -47,6 +47,19 @@ describe('InitializationContainerComponent', () => {
     expect(component.state).toBe(InitializationState.WELCOME_PAGE);
   });
 
+  it('opens the next page at its top, wherever the last one was scrolled to', () => {
+    const page = document.createElement('div');
+    page.style.height = '5000px';
+    document.body.appendChild(page);
+    window.scrollTo(0, 300);
+    expect(window.scrollY).toBe(300);
+
+    component.setState(InitializationState.LOBBY);
+
+    expect(window.scrollY).toBe(0);
+    page.remove();
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });

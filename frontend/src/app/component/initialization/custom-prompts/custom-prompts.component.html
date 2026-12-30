@@ -9,7 +9,7 @@
           (click)="closeFromBackdrop($event, sheet)">
     <div class="www-own-prompts">
       <h3>{{ 'prompts.heading' | t }}</h3>
-      <p class="www-muted">{{ 'prompts.hint' | t }}</p>
+      <p class="www-muted www-own-prompts__hint">{{ 'prompts.hint' | t }}</p>
 
       <p *ngIf="fullKey; else form" class="www-muted">{{ fullKey | t }}</p>
       <ng-template #form>
@@ -18,11 +18,12 @@
                   aria-describedby="custom-prompt-problem"
                   maxlength="{{ MAX_PROMPT_LENGTH }}" [(ngModel)]="text"
                   (keydown.enter)="$event.preventDefault(); add()"></textarea>
-        <p *ngIf="text.trim()" id="custom-prompt-problem" class="www-muted">{{ (problemKey ?? 'prompts.ready') | t: {max: own.maximumGaps} }}</p>
         <div class="www-own-prompts__actions">
           <button type="button" class="www-btn www-btn--ghost" (click)="insertGap()">{{ 'prompts.insertGap' | t }}</button>
           <button type="button" class="www-btn www-btn--teal" [disabled]="!canAdd" (click)="add()">{{ 'prompts.add' | t }}</button>
         </div>
+        <!-- Below the buttons: it appears while typing and would push them behind the keyboard. -->
+        <p *ngIf="text.trim()" id="custom-prompt-problem" class="www-muted">{{ (problemKey ?? 'prompts.ready') | t: {max: own.maximumGaps} }}</p>
       </ng-template>
       <p *ngIf="errorKey" class="www-error-text" role="alert">{{ errorKey | t }}</p>
 

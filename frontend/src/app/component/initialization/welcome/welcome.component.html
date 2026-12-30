@@ -1,4 +1,4 @@
-<div class="www-screen">
+<div class="www-screen www-welcome">
   <div class="www-stack-lg">
     <p class="www-title">{{ 'welcome.titleLead' | t }} <em>Walter</em></p>
     <p class="www-lede">{{ 'welcome.lede' | t }}</p>
@@ -22,16 +22,6 @@
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
            [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
     <www-language-switch labelKey="language.gameLabel"></www-language-switch>
-    <div class="www-stepper" role="group" [attr.aria-label]="'welcome.rounds' | t">
-      <span class="www-toggle__title">{{ 'welcome.rounds' | t }}</span>
-      <span class="www-stepper__controls">
-        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.fewerRounds' | t"
-                [disabled]="numberOfRounds <= MIN_ROUNDS" (click)="changeRounds(-1)">−</button>
-        <output class="www-stepper__value">{{ numberOfRounds }}</output>
-        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.moreRounds' | t"
-                [disabled]="numberOfRounds >= MAX_ROUNDS" (click)="changeRounds(1)">+</button>
-      </span>
-    </div>
     <div class="www-field-group" role="group" [attr.aria-label]="'welcome.deck' | t">
       <span class="www-label">{{ 'welcome.deck' | t }}</span>
       <div class="www-segmented">
@@ -43,12 +33,22 @@
         <span *ngIf="deck === option.deck" class="www-muted" role="status">{{ option.hintKey | t }}</span>
       </ng-container>
     </div>
+    <div class="www-stepper" role="group" [attr.aria-label]="'welcome.rounds' | t">
+      <span class="www-toggle__title">{{ 'welcome.rounds' | t }}</span>
+      <span class="www-stepper__controls">
+        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.fewerRounds' | t"
+                [disabled]="numberOfRounds <= MIN_ROUNDS" (click)="changeRounds(-1)">−</button>
+        <output class="www-stepper__value">{{ numberOfRounds }}</output>
+        <button type="button" class="www-stepper__button" [attr.aria-label]="'welcome.moreRounds' | t"
+                [disabled]="numberOfRounds >= MAX_ROUNDS" (click)="changeRounds(1)">+</button>
+      </span>
+    </div>
     <p *ngIf="createErrorKey" class="www-error-text">{{ createErrorKey | t }}</p>
   </div>
 
-  <div class="www-dock">
-    <button type="button" class="www-btn www-btn--primary www-btn--block"
+  <div class="www-dock www-dock--row">
+    <button type="button" class="www-btn www-btn--primary"
             [disabled]="!canCreateGame" (click)="requestNewGame()">{{ 'welcome.newGame' | t }}</button>
-    <button type="button" class="www-btn www-btn--ghost www-btn--block" (click)="goToJoinPage()">{{ 'common.joinGame' | t }}</button>
+    <button type="button" class="www-btn www-btn--ghost" (click)="goToJoinPage()">{{ 'common.joinGame' | t }}</button>
   </div>
 </div>

@@ -1,5 +1,7 @@
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { throwError } from "rxjs";
+import { Subject, throwError } from "rxjs";
+import { FormsModule } from "@angular/forms";
+import { PlayerCredentialsDto } from "@api";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 
 import { JoinComponent } from './join.component';
@@ -22,6 +24,7 @@ describe('JoinComponent', () => {
     stateService = getStateServiceMock();
 
     await TestBed.configureTestingModule({
+      imports: [FormsModule],
       declarations: [JoinComponent, TranslatePipe, LanguageSwitchComponent],
       providers: [
         {provide: GameService, useValue: gameService},
@@ -51,6 +54,50 @@ describe('JoinComponent', () => {
     expect(component.errorKey).toBe('common.tooManyRequests');
     expect(component.joinGameId).toBe('ABCD', 'the code is kept for the next attempt');
   }));
+
+  describe('Enter in the name field', () => {
+    const enter = (init: KeyboardEventInit = {}) => fixture.nativeElement.querySelector('#join-name')
+      .dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', ...init}));
+    let answer: Subject<PlayerCredentialsDto>;
+
+    beforeEach(fakeAsync(() => {
+      answer = new Subject();
+      gameService.joinGame.and.returnValue(answer);
+      stateService.getGameId.and.returnValue('ABCD');
+      stateService.getPlayerName.and.returnValue('Maria');
+      fixture.detectChanges();
+      tick();
+    }));
+
+    it('joins, but only once while the answer is on its way', fakeAsync(() => {
+      enter();
+      enter();
+      component.joinGame();
+
+      expect(gameService.joinGame).toHaveBeenCalledOnceWith({playerName: 'Maria'}, 'ABCD');
+    }));
+
+    it('can be tried again after an error', fakeAsync(() => {
+      enter();
+      answer.error(new HttpErrorResponse({status: HttpStatusCode.UnprocessableEntity}));
+      tick();
+      expect(component.errorKey).toBe('join.nameTaken');
+
+      enter();
+      expect(gameService.joinGame).toHaveBeenCalledTimes(2);
+    }));
+
+    it('does nothing without a name or a complete code, nor while an input method is composing', fakeAsync(() => {
+      enter({isComposing: true});
+      component.playerName = ' ';
+      enter();
+      component.playerName = 'Maria';
+      component.joinGameId = 'ABC';
+      enter();
+
+      expect(gameService.joinGame).not.toHaveBeenCalled();
+    }));
+  });
 
   describe('ngOnInit', () => {
     it('should set gameIdIsReadOnly to true if gameId presetValue present', () => {

@@ -9,8 +9,6 @@
           (click)="closeFromBackdrop($event, sheet)">
     <div class="www-own-prompts">
       <h3>{{ 'prompts.heading' | t }}</h3>
-      <p class="www-muted www-own-prompts__hint">{{ 'prompts.hint' | t }}</p>
-
       <p *ngIf="fullKey; else form" class="www-muted">{{ fullKey | t }}</p>
       <ng-template #form>
         <textarea #field class="www-field www-own-prompts__field" name="customPrompt" rows="3" enterkeyhint="done"
@@ -22,10 +20,11 @@
           <button type="button" class="www-btn www-btn--ghost" (click)="insertGap()">{{ 'prompts.insertGap' | t }}</button>
           <button type="button" class="www-btn www-btn--teal" [disabled]="!canAdd" (click)="add()">{{ 'prompts.add' | t }}</button>
         </div>
-        <!-- Below the buttons: it appears while typing and would push them behind the keyboard. -->
+        <!-- All texts are below the buttons: above them they would push these behind the keyboard of a small phone. -->
         <p *ngIf="text.trim()" id="custom-prompt-problem" class="www-muted">{{ (problemKey ?? 'prompts.ready') | t: {max: own.maximumGaps} }}</p>
       </ng-template>
       <p *ngIf="errorKey" class="www-error-text" role="alert">{{ errorKey | t }}</p>
+      <p class="www-muted">{{ 'prompts.hint' | t }}</p>
 
       <ul *ngIf="prompts.length" class="www-own-prompts__list">
         <li *ngFor="let prompt of prompts" class="www-own-prompts__item">

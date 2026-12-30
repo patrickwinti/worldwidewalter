@@ -511,8 +511,6 @@ img, svg { max-width: 100%; }
 .www-own-prompts p { margin: 0; }
 .www-own-prompts { display: flex; flex-direction: column; gap: var(--sp-3); }
 .www-sheet .www-own-prompts h3 { margin: 0; }
-/* Small, like everything above the field: the buttons below it must stay above the keyboard of a small phone. */
-.www-own-prompts__hint { font-size: var(--step--1); }
 .www-own-prompts__close { margin-top: auto; }
 .www-own-prompts-trigger { width: 100%; padding-block: var(--sp-3); color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .www-own-prompts-trigger::before { content: "+ "; color: var(--accent-text); }
@@ -740,6 +738,10 @@ www-current-game-info { display: block; }
   border-color: var(--gold);
   -webkit-hyphens: auto;
   hyphens: auto;
+  /* Only very long words: a short one goes to the next line as a whole. */
+  -webkit-hyphenate-limit-before: 8;
+  -webkit-hyphenate-limit-after: 5;
+  hyphenate-limit-chars: 14 5 5;
 }
 
 /* ============================================================

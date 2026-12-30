@@ -4,11 +4,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static ch.worldwidewalter.TestHelper.*;
@@ -43,6 +45,31 @@ class GameTest {
         assertFalse(player.hasToken(null));
         assertFalse(new Player("id", null, "Anna").hasToken(null));
         assertFalse(player.toString().contains("secret"));
+    }
+
+    @Test
+    void playerIsStillFoundInAMapAfterDroppingOut() {
+        var player = new Player("id", "secret", "Anna");
+        var map = new HashMap<>(Map.of(player, 1));
+
+        player.markDisconnected(Instant.EPOCH);
+
+        assertEquals(1, map.remove(player));
+        assertEquals(new Player("id", "other", "Bert"), player, "only the id counts");
+        assertNotEquals(new Player("other", "secret", "Anna"), player);
+    }
+
+    @Test
+    void removePlayer_takesADroppedOutPlayerOffTheSphinxCandidates() {
+        var game = createGame();
+        var leaving = registerPlayer(game);
+        var staying = registerPlayer(game);
+        assertEquals(2, game.getSphinxCandidates().size());
+
+        game.markPlayerDisconnected(leaving.getId());
+        game.removePlayer(leaving.getId());
+
+        assertEquals(Set.of(staying), game.getSphinxCandidates().keySet());
     }
 
     @AfterEach

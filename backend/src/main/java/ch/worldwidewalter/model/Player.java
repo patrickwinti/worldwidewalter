@@ -18,18 +18,22 @@ import java.time.Instant;
  * (lobby, host marking, sphinx of a round), and the secret {@code token}, which only the player's
  * own client receives and which authenticates their requests. The token is left out of
  * {@code toString} so that logging a player never leaks it.
+ *
+ * <p>Two players are equal if their {@code id} is. Players are the keys of the sphinx candidates, so
+ * nothing that changes while they play, such as {@code connected}, may be part of the hash code: a
+ * map would no longer find a player who dropped out.
  */
 @Data
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Player {
     @NotNull
+    @EqualsAndHashCode.Include
     private String id;
     @NotNull
     @ToString.Exclude
-    @EqualsAndHashCode.Exclude
     private String token;
     private String name;
     private boolean connected = true;
-    @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private Instant disconnectedSince;
 

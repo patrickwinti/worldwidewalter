@@ -157,6 +157,15 @@ describe('TestComponent', () => {
       expect(component.playerName).toBe('Anna');
     }));
 
+    it('shortens a remembered name from before names were limited', fakeAsync(() => {
+      sessionService.getSavedSession.and.returnValue({...saved, playerName: 'A'.repeat(42)});
+      gameService.getLobby.and.returnValue(of(lobby({})));
+      component.ngOnInit();
+      tick();
+      expect(component.playerName).toBe('A'.repeat(20));
+      expect(component.canCreateGame).toBeTrue();
+    }));
+
     it('offers to return to a game that has ended, for its final ranking', fakeAsync(() => {
       gameService.getLobby.and.returnValue(of(lobby({ended: true})));
       component.ngOnInit();

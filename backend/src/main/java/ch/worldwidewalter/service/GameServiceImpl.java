@@ -5,6 +5,7 @@ import ch.worldwidewalter.model.Deck;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Language;
 import ch.worldwidewalter.model.Player;
+import ch.worldwidewalter.model.PlayerName;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.repository.PromptRepository;
 import ch.worldwidewalter.utils.RandomProvider;
@@ -50,7 +51,7 @@ class GameServiceImpl implements GameService {
     public Game createGame(@NotNull String hostName, @NotNull Language language, @NotNull Deck deck,
                            @Nullable Integer numberOfRounds)
             throws GameError.ExistAlready {
-        Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), hostName.trim());
+        Player host = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), visibleName(hostName));
         int rounds = numberOfRounds == null ? gameProperties.getDefaultNumberOfRounds() : numberOfRounds;
         for (int attempt = 0; attempt < MAX_ROOM_CODE_ATTEMPTS; attempt++) {
             var game = new Game(randomProvider.getRoomCode(),
@@ -210,10 +211,10 @@ class GameServiceImpl implements GameService {
                 LOGGER.log(Level.INFO, "Game {0} is full, player cannot join", gameId);
                 throw new GameError.FullCapacityException();
             }
-            String name = playerName.trim();
+            String name = visibleName(playerName);
             // Names identify players in the round and in the results, so a duplicate is
             // rejected and the player picks another one instead of being silently renamed.
-            if (g.getAllPlayers().anyMatch(player -> name.equalsIgnoreCase(player.getName()))) {
+            if (g.getAllPlayers().anyMatch(player -> PlayerName.isSame(name, player.getName()))) {
                 throw new GameError.NameTakenException(name);
             }
             Player tempPlayer = new Player(UUID.randomUUID().toString(), randomProvider.getPlayerToken(), name);
@@ -227,6 +228,14 @@ class GameServiceImpl implements GameService {
             gameNotifier.notifyRoundChanged(game);
         }
         return joined[0];
+    }
+
+    private static String visibleName(String typed) {
+        String name = PlayerName.clean(typed);
+        if (name.isEmpty()) {
+            throw new PlayerError.InvisibleNameException();
+        }
+        return name;
     }
 
     @Override

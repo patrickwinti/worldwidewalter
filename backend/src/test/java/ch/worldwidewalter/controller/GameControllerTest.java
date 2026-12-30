@@ -549,7 +549,7 @@ class GameControllerTest {
     }
 
     //region input limits (maxLength / non-blank from api/components/schemas/PlayerJoinRequestDto.yaml)
-    private static final String NAME_AT_LIMIT = "a".repeat(42);
+    private static final String NAME_AT_LIMIT = "a".repeat(20);
     
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "\\t"})

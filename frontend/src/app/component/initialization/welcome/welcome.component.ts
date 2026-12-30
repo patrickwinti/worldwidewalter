@@ -4,8 +4,8 @@ import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { isNonEmptyString } from "../../../shared/util";
-import { DEFAULT_ROUNDS, MAX_INPUT_LENGTH, MAX_ROUNDS, MIN_ROUNDS } from "../../../shared/settings";
+import { isNonEmptyString, isVisibleName } from "../../../shared/util";
+import { DEFAULT_ROUNDS, MAX_NAME_LENGTH, MAX_ROUNDS, MIN_ROUNDS } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
 import { isSeatGone, SavedSession, SessionService } from "../../../service/session.service";
 import { TranslationKey } from "../../../i18n/en";
@@ -54,7 +54,8 @@ export class WelcomeComponent implements OnInit {
       return;
     }
     if (isNonEmptyString(saved.playerName)) {
-      this.playerName = saved.playerName;
+      // It may be from before names were limited.
+      this.playerName = saved.playerName.slice(0, MAX_NAME_LENGTH);
     }
     firstValueFrom(this.gameService.getLobby(saved.gameId)).then(
       () => {
@@ -78,7 +79,7 @@ export class WelcomeComponent implements OnInit {
   }
 
   get canCreateGame(): boolean {
-    return isNonEmptyString(this.playerName);
+    return isVisibleName(this.playerName);
   }
 
   /**
@@ -87,7 +88,7 @@ export class WelcomeComponent implements OnInit {
    */
   async requestNewGame() {
     const name = this.playerName.trim();
-    if (!isNonEmptyString(name)) {
+    if (!isVisibleName(name)) {
       return;
     }
     await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.deck,
@@ -158,7 +159,7 @@ export class WelcomeComponent implements OnInit {
     this.initializationStateEmitter.emit(InitializationState.JOIN_GAME);
   }
 
-  protected readonly MAX_INPUT_LENGTH = MAX_INPUT_LENGTH;
+  protected readonly MAX_NAME_LENGTH = MAX_NAME_LENGTH;
   protected readonly MIN_ROUNDS = MIN_ROUNDS;
   protected readonly MAX_ROUNDS = MAX_ROUNDS;
 }

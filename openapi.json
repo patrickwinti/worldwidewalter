@@ -182,8 +182,8 @@
             "type" : "integer"
           },
           "playerName" : {
-            "description" : "Display name of the host, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.",
-            "maxLength" : 42,
+            "description" : "Display name of the host, with the same rules as PlayerJoinRequestDto.playerName.",
+            "maxLength" : 20,
             "minLength" : 1,
             "pattern" : ".*\\S.*",
             "type" : "string"
@@ -327,8 +327,8 @@
         "description" : "The name a player wants to join a game under.",
         "properties" : {
           "playerName" : {
-            "description" : "Display name, at most 42 characters and not blank. Leading and trailing whitespace is trimmed by the server. The limit is MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts; OpenApiSpecTest keeps the two in step.",
-            "maxLength" : 42,
+            "description" : "Display name, at most 20 characters, at least one of them visible. The server trims it and drops invisible characters. A name that differs from another one in the game only by those or by upper and lower case is taken (422). The limit is MAX_NAME_LENGTH in frontend/src/app/shared/settings.ts; OpenApiSpecTest keeps the two in step.",
+            "maxLength" : 20,
             "minLength" : 1,
             "pattern" : ".*\\S.*",
             "type" : "string"

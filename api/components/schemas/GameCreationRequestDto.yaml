@@ -8,10 +8,9 @@ properties:
   playerName:
     type: string
     description: >-
-      Display name of the host, at most 42 characters and not blank. Leading and trailing
-      whitespace is trimmed by the server. Same limit as PlayerJoinRequestDto.playerName.
+      Display name of the host, with the same rules as PlayerJoinRequestDto.playerName.
     minLength: 1
-    maxLength: 42
+    maxLength: 20
     pattern: '.*\S.*'
   language:
     $ref: './LanguageDto.yaml'

@@ -91,6 +91,8 @@ describe('JoinComponent', () => {
       enter({isComposing: true});
       component.playerName = ' ';
       enter();
+      component.playerName = '\u200B';
+      enter();
       component.playerName = 'Maria';
       component.joinGameId = 'ABC';
       enter();

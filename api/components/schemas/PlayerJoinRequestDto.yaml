@@ -7,9 +7,10 @@ properties:
   playerName:
     type: string
     description: >-
-      Display name, at most 42 characters and not blank. Leading and trailing whitespace is
-      trimmed by the server. The limit is MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts;
-      OpenApiSpecTest keeps the two in step.
+      Display name, at most 20 characters, at least one of them visible. The server trims it and
+      drops invisible characters. A name that differs from another one in the game only by those
+      or by upper and lower case is taken (422). The limit is MAX_NAME_LENGTH in
+      frontend/src/app/shared/settings.ts; OpenApiSpecTest keeps the two in step.
     minLength: 1
-    maxLength: 42
+    maxLength: 20
     pattern: '.*\S.*'

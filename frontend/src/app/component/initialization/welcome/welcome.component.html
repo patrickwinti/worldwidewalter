@@ -20,7 +20,7 @@
   <div class="www-field-group">
     <label class="www-label" for="welcome-name">{{ 'common.yourName' | t }}</label>
     <input id="welcome-name" class="www-field" type="text" name="playerName" autofocus
-           [placeholder]="'common.enterName' | t" maxlength="{{MAX_INPUT_LENGTH}}" [(ngModel)]="playerName"/>
+           [placeholder]="'common.enterName' | t" maxlength="{{MAX_NAME_LENGTH}}" [(ngModel)]="playerName"/>
     <www-language-switch labelKey="language.gameLabel"></www-language-switch>
     <div class="www-field-group" role="group" [attr.aria-label]="'welcome.deck' | t">
       <span class="www-label">{{ 'welcome.deck' | t }}</span>

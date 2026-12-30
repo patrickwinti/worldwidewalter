@@ -21,18 +21,13 @@ describe('LanguageService', () => {
     });
   });
 
-  it('starts in the browser language', () => {
-    spyOnProperty(navigator, 'language').and.returnValue('de-CH');
+  it('starts in German, whatever the browser language is', () => {
+    spyOnProperty(navigator, 'language').and.returnValue('en-US');
     expect(TestBed.inject(LanguageService).language()).toBe(Language.de);
+    expect(document.documentElement.lang).toBe('de');
   });
 
-  it('falls back to English for other browser languages', () => {
-    spyOnProperty(navigator, 'language').and.returnValue('fr-CH');
-    expect(TestBed.inject(LanguageService).language()).toBe(Language.en);
-  });
-
-  it('prefers the remembered choice over the browser language', () => {
-    spyOnProperty(navigator, 'language').and.returnValue('de-CH');
+  it('prefers the remembered choice over German', () => {
     cookies.set('language', 'en');
     expect(TestBed.inject(LanguageService).language()).toBe(Language.en);
   });

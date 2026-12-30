@@ -6,12 +6,14 @@ import { Language } from "../model/language";
 
 const LANGUAGE_COOKIE = 'language';
 const LANGUAGE_COOKIE_DAYS = 365;
+/** Shown until the player picks a language, whatever their browser is set to. */
+const DEFAULT_LANGUAGE: Language = Language.de;
 const TRANSLATIONS: Record<Language, Translations> = { de, en };
 
 /**
  * Holds the language the interface is shown in and translates its texts.
  *
- * Outside a game that is the player's own choice, or the browser's language until they make one.
+ * Outside a game that is the player's own choice, or German until they make one.
  * Inside a game it is the language the host created the game in, so the interface matches the
  * prompts; the player's own choice is kept and returns once they leave.
  */
@@ -19,7 +21,7 @@ const TRANSLATIONS: Record<Language, Translations> = { de, en };
   providedIn: 'root'
 })
 export class LanguageService {
-  private readonly current = signal<Language>(Language.en);
+  private readonly current = signal<Language>(DEFAULT_LANGUAGE);
   readonly language = this.current.asReadonly();
 
   constructor(private cookieService: CookieService) {
@@ -42,11 +44,11 @@ export class LanguageService {
   }
 
   /**
-   * Returns to the player's own choice, or the browser's language if they never made one.
+   * Returns to the player's own choice, or the default language if they never made one.
    */
   usePreferred(): void {
     const saved = this.cookieService.get(LANGUAGE_COOKIE);
-    this.show(isLanguage(saved) ? saved : browserLanguage());
+    this.show(isLanguage(saved) ? saved : DEFAULT_LANGUAGE);
   }
 
   /**
@@ -65,8 +67,4 @@ export class LanguageService {
 
 function isLanguage(value: string): value is Language {
   return Object.keys(TRANSLATIONS).includes(value);
-}
-
-function browserLanguage(): Language {
-  return navigator.language.toLowerCase().startsWith('de') ? Language.de : Language.en;
 }

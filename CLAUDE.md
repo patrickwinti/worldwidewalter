@@ -501,7 +501,7 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
   server has the last word; the number of all sentences comes live with the lobby broadcast.
 - The host picks the language of a game when creating it. It decides the prompt deck, and via
   `LobbyDto.language` every player's interface follows it. Outside a game `LanguageService` uses the
-  player's own choice (`language` cookie), or else the browser's language.
+  player's own choice (`language` cookie), or else German.
 - URL param `?gameId=xyz` enables direct joining. The lobby offers that link (`getJoinUrl`) as
   a QR code, which `QrCodeComponent` draws in the browser with `uqr` (small in the lobby, enlarged in a `<dialog>` on a tap), and behind a share icon:
   `ShareService` opens the device's share sheet; without `navigator.share` the icon copies the link.

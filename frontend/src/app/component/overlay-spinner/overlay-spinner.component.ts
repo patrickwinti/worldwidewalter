@@ -22,6 +22,8 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   private subscription = new Subscription();
   private waiting = false;
   private status: RoundStatusDto | null = null;
+  /** Number of the round that was already under way when this player asked to enter. */
+  private missedRound: number | undefined;
 
   get gameId(): string {
     return this.stateService.getGameId();
@@ -49,6 +51,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
       } else {
         // The names belong to the wait that just ended; keeping them would mislabel the next one.
         this.status = null;
+        this.missedRound = undefined;
       }
       this.cd.markForCheck();
     }));
@@ -77,6 +80,11 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
     if (!this.waiting) {
       return;
     }
+    // Only the first status of a wait tells: a round this player has entered is announced as
+    // running too, a moment before their own request learns about it.
+    if (this.status === null && this.isJoiningGame() && status?.phase !== RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS) {
+      this.missedRound = status?.roundNumber;
+    }
     this.status = status;
     this.cd.markForCheck();
   }
@@ -91,12 +99,20 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
     return this.isJoiningGame() && this.status?.extensionRemainingMs != null;
   }
 
+  /** The player came too late for the current round and gets into the next one by themselves. */
+  private get isWaitingForNextRound(): boolean {
+    return this.missedRound !== undefined && this.missedRound === this.status?.roundNumber;
+  }
+
   get displayText(): string {
     if (!this.waiting) {
       return this.languageService.t('overlay.loading');
     }
     if (this.isExtensionPending) {
       return this.languageService.t('overlay.waitingForExtension');
+    }
+    if (this.isWaitingForNextRound) {
+      return this.languageService.t('overlay.nextRound');
     }
     if (this.missingPlayers > 0) {
       return this.languageService.t(this.missingPlayers === 1 ? 'game.missingOne' : 'game.missingMany',
@@ -110,7 +126,7 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
 
   get progressText(): string {
     const expected = this.status?.expected ?? 0;
-    if (!this.waiting || expected <= 0 || this.missingPlayers > 0 || this.isExtensionPending) {
+    if (!this.waiting || expected <= 0 || this.missingPlayers > 0 || this.isExtensionPending || this.isWaitingForNextRound) {
       return '';
     }
     return this.languageService.t('overlay.progress', { completed: this.status?.completed ?? 0, expected });

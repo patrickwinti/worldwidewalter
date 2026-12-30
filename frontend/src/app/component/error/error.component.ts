@@ -50,7 +50,7 @@ export class ErrorComponent implements OnInit, OnDestroy {
     if (this.httpError !== null) {
       switch (this.httpError.status) {
         case HttpStatusCode.Forbidden:
-          return this.languageService.t('error.alreadyRunning');
+          return this.languageService.t('error.notInGame');
         case HttpStatusCode.NotFound:
           return this.languageService.t('error.notFound');
         case HttpStatusCode.Conflict:

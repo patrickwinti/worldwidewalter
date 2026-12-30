@@ -164,6 +164,31 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.progressText).toBe('');
   });
 
+  it('tells a late player that they are in the next round, until that one opens', async () => {
+    stateService.getCurrentState.and.returnValue(GameState.REQUEST_NEW_ROUND);
+    serve(status({ roundNumber: 4 }));
+
+    await startWaiting();
+    expect(component.displayText).toBe('This round is already running. You will be in the next one');
+    expect(component.progressText).toBe('');
+
+    statuses.next(status({ phase: RoundStatusDto.PhaseEnum.FINISHED, waitingFor: [], roundNumber: 4 }));
+    expect(component.displayText).toBe('This round is already running. You will be in the next one');
+
+    statuses.next(status({ phase: RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS, roundNumber: 5 }));
+    expect(component.displayText).toBe('Waiting for Anna and Ben');
+  });
+
+  it('does not call a player late whose round starts while they wait for it', async () => {
+    stateService.getCurrentState.and.returnValue(GameState.REQUEST_NEW_ROUND);
+    serve(status({ phase: RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS, roundNumber: 5 }));
+
+    await startWaiting();
+    statuses.next(status({ roundNumber: 5 }));
+
+    expect(component.displayText).toBe('Waiting for answers from Anna and Ben');
+  });
+
   it('falls back to the generic text when no names are known', async () => {
     gameStatusService.refresh.and.returnValue(EMPTY);
 

@@ -273,6 +273,9 @@ class GameServiceImpl implements GameService {
                 }
                 LOGGER.log(Level.INFO, "Player returns to the last round of game {0}", gameId);
             } else if (game.needsNewRound()) {
+                if (!game.mayOpenNextRound(playerId)) {
+                    throw new RoundError.IllegalStateException();
+                }
                 var round = roundService.createNewRound(game);
                 game.addRound(round);
                 game.moveToActivePlayers(playerEnteringRound);
@@ -287,8 +290,8 @@ class GameServiceImpl implements GameService {
                 LOGGER.info("Round is full, player cannot join");
                 throw new GameError.FullCapacityException();
             } else {
-                LOGGER.info("Player cannot join current session");
-                throw new RoundError.IllegalOperationException();
+                // Too late for this round. They keep asking and so get into the next one by themselves.
+                throw new RoundError.IllegalStateException();
             }
             return game;
         });

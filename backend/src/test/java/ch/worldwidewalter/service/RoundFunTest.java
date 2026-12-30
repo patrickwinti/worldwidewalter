@@ -240,6 +240,11 @@ class RoundFunTest {
         everybodyVotes();
         Player late = gameService.enterGame(game.getId(), "Late");
 
+        // The others are still looking at them, so the next round is not opened yet either.
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.resumeRound(game.getId(), late.getId()));
+        assertSame(round, game.getCurrentRound());
+
+        gameService.enterRound(game.getId(), sphinx.getId());
         gameService.resumeRound(game.getId(), late.getId());
 
         assertNotSame(round, game.getCurrentRound());

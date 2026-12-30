@@ -258,7 +258,7 @@ class GameIntegrationTest {
         // can't participate in round anymore
         offsetFixedClockBy(gameProperties.getPropositionSubmissionDuration().minus(gameProperties.getRoundEnterLimitDuration()).plus(1, ChronoUnit.SECONDS));
         var neusPlayer = gameService.enterGame(gameId, "Neus ");
-        assertThrows(RoundError.IllegalOperationException.class, () -> gameService.enterRound(gameId, neusPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.enterRound(gameId, neusPlayer.getId()));
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.getRoundForPlayer(gameId, neusPlayer.getId()));
         
         roundService.submitProposition(round1.getId(), grifudPlayer.getId(), answer(round1, "Lysistrata"));

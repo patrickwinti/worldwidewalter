@@ -305,6 +305,10 @@ phase never reopens; a player who returns after the propositions closed may stil
 answer gets a **409**. `RoundMaintenanceService` also re-broadcasts the round status, without editing
 the game, when the present players of a running game changed.
 
+**Latecomers:** who joins or comes back while a round is past its answers gets a **425** and so enters
+the next one by themselves. They do not open it as long as a player of the last round may still be looking
+at the results (`Game.mayOpenNextRound`), and it waits for exactly those players (`expectedToContinue`).
+
 **End of the game:** a game lasts `Game.numberOfRounds` rounds, chosen at creation
 (`GameCreationRequestDto.numberOfRounds`, 1–50, default `game.default-number-of-rounds`). In the last
 round and on its results the host may add one round (`POST /games/{id}/extend`), which becomes the new

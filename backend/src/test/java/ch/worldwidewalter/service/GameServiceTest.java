@@ -261,8 +261,51 @@ class GameServiceTest {
         
         game.registerPlayer(cannotEnterCurrentlyPlayer);
         assertFalse(game.hasActivePlayer(cannotEnterCurrentlyPlayer.getId()));
-        assertThrows(RoundError.IllegalOperationException.class, () -> gameService.enterRound(GAME_ID, cannotEnterCurrentlyPlayer.getId()));
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.enterRound(GAME_ID, cannotEnterCurrentlyPlayer.getId()));
         assertFalse(game.hasActivePlayer(cannotEnterCurrentlyPlayer.getId()));
+    }
+
+    @Test
+    void latecomerGetsIntoTheNextRoundOnceAPlayerOfTheLastOneOpensIt() {
+        enableFixedClocked();
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, 3).mapToObj(i -> registerPlayer(game)).toList();
+        var finished = finishedRound(game, players);
+        var latecomer = registerPlayer(game);
+
+        // The others are looking at the results.
+        assertThrows(RoundError.IllegalStateException.class, () -> gameService.enterRound(GAME_ID, latecomer.getId()));
+        assertSame(finished, game.getCurrentRound());
+
+        gameService.enterRound(GAME_ID, players.getFirst().getId());
+        gameService.enterRound(GAME_ID, latecomer.getId());
+
+        assertNotSame(finished, game.getCurrentRound());
+        assertTrue(game.hasActivePlayer(latecomer.getId()));
+    }
+
+    @Test
+    void latecomerOpensTheNextRoundIfNobodyElseDoes() {
+        enableFixedClocked();
+        var game = mockGameInRepository();
+        var players = IntStream.range(0, 3).mapToObj(i -> registerPlayer(game)).toList();
+        var finished = finishedRound(game, players);
+        var latecomer = registerPlayer(game);
+
+        offsetFixedClockBy(DEFAULT_CONTINUE_WAIT_DURATION);
+        gameService.enterRound(GAME_ID, latecomer.getId());
+
+        assertNotSame(finished, game.getCurrentRound());
+    }
+
+    private static Round finishedRound(Game game, List<Player> players) {
+        var round = createRound();
+        game.addRound(round);
+        players.forEach(game::moveToActivePlayers);
+        round.setSphinx(players.getFirst());
+        round.closePropositionPhase();
+        round.closeSelectionPhase();
+        return round;
     }
     
     @Test

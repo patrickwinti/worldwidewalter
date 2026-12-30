@@ -131,8 +131,10 @@ class GameEndingTest {
         assertThrows(RoundError.IllegalStateException.class, () -> gameService.enterRound(gameId, late.getId()));
 
         gameService.extendGame(gameId, host.getId());
+        gameService.enterRound(gameId, host.getId());
         gameService.enterRound(gameId, late.getId());
         assertEquals(3, game.getRoundNumber());
+        assertTrue(game.hasActivePlayer(late.getId()));
     }
     //endregion
 

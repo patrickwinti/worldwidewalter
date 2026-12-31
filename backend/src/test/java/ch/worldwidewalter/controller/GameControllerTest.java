@@ -378,6 +378,14 @@ class GameControllerTest {
     }
 
     @Test
+    void testStartGame_410_ended() throws Exception {
+        doThrow(new GameError.EndedException()).when(gameService).startGame(GAME_ID, PLAYER_ID);
+        mvc.perform(MockMvcRequestBuilders.post("/api/games/{gameId}/start", GAME_ID)
+                        .header(HEADER_PLAYER, PLAYER_TOKEN))
+                .andExpect(status().isGone());
+    }
+
+    @Test
     void testGetLobby_200() throws Exception {
         var game = createGame(GAME_ID);
         var host = createPlayer("Host");

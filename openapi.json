@@ -1752,6 +1752,9 @@
           "409" : {
             "description" : "Not enough players to start"
           },
+          "410" : {
+            "description" : "Game has ended; the final ranking is available under /games/{gameId}/results"
+          },
           "429" : {
             "description" : "Rate limit exceeded for this client IP (or, for creating and joining games, the tighter limit of that operation). Wait as long as Retry-After says before asking again. The body is a short plain-text explanation.",
             "headers" : {

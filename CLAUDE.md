@@ -145,7 +145,8 @@ To change the API, edit the spec first, then follow the compiler.
 - Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
   (`yyyy-MM-dd HH:mm:ss`, UTC) is pinned globally for
   `Instant` in `ch.worldwidewalter.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
-  (`tools.jackson`), not `com.fasterxml.jackson.databind`.
+  (`tools.jackson`), not `com.fasterxml.jackson.databind`. The same class makes requests strict: a value
+  of another type than the contract says (1.5 rounds, a number as an answer) is a **400**, not converted.
 - **Frontend** generates its models and typed Angular HTTP services from the same spec into
   `frontend/src/app/api/` (git-ignored, imported via the `@api` path alias), automatically via
   the `pre*` npm hooks before `start` / `build` / `build-dev` / `test` / `test-headless`; by hand
@@ -318,7 +319,7 @@ last one, so a double tap gets a **409** instead of a second round. Once the las
 (`Game.isAwaitingExtension`) nobody can start another; `RoundMaintenanceService` ends the game when the
 host has not extended it within `round.extension-wait-duration` (`RoundStatusDto.extensionRemainingMs`).
 Extending and ending take the same lock, so exactly one wins; after the end every request of a round,
-and extending, gets a **410**. Votes of a round that is cut off do not count, and
+and extending or starting, gets a **410** (`restart` leads back to the lobby). Votes of a round that is cut off do not count, and
 `Game.getFinalStandings` freezes the ranking, so players who leave stay in it. A restart brings back the
 chosen number of rounds.
 

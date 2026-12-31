@@ -18,9 +18,15 @@ export class AppComponent implements OnInit {
   joinWithId: boolean;
   ready = false;
 
+  /**
+   * Makes the browser ask before the page is closed or reloaded, but only while the player has a seat in
+   * a game: on the start page there is nothing to lose.
+   *
+   * @return false to make Angular cancel the event, which is what brings up the browser's question
+   */
   @HostListener('window:beforeunload')
-  beforeUnloadHandler() {
-    return false;
+  beforeUnloadHandler(): boolean {
+    return !this.hasSeat;
   }
 
   /**

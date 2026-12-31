@@ -197,6 +197,71 @@ describe('RoundComponent', () => {
     });
   });
 
+  describe('sending the answer of the Sphinx fails', () => {
+    beforeEach(() => component.round = {...component.round, sphinx: {id: 'me', playerName: 'Me'}});
+
+    const failWith = (httpStatus: number) => gameService.submitProposition.and.returnValue(
+      throwError(() => new HttpErrorResponse({status: httpStatus})));
+
+    it('lets them try again, as there is no vote without it', async () => {
+      failWith(500);
+      await component.sendProposition(['a']);
+      expect(notify).toHaveBeenCalledOnceWith(jasmine.objectContaining({kind: 'proposition-not-submitted'}));
+      expect(stateService.setState).not.toHaveBeenCalled();
+
+      gameService.submitProposition.and.returnValue(of(undefined));
+      await component.sendProposition(['a']);
+      expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);
+    });
+
+    [403, 404, 409].forEach(httpStatus =>
+      it(`moves them on if another attempt would be refused as well: ${httpStatus}`, async () => {
+        failWith(httpStatus);
+        await component.sendProposition(['a']);
+        expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);
+      }));
+  });
+
+  it('does not hold up the others if their answer could not be sent', async () => {
+    gameService.submitProposition.and.returnValue(throwError(() => new HttpErrorResponse({status: 500})));
+    await component.sendProposition(['a']);
+    expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);
+  });
+
+  describe('a player who is still writing', () => {
+    const PhaseEnum = RoundStatusDto.PhaseEnum;
+
+    beforeEach(() => {
+      stateService.getStateObservable.and.returnValue(new BehaviorSubject<GameState>(GameState.ENTER_PROPOSITION));
+      component.round = {...component.round, roundNumber: 2, sphinx: {id: '', playerName: 'Anna'}};
+      component.ngOnInit();
+    });
+
+    [PhaseEnum.SELECTIONS, PhaseEnum.FINISHED].forEach(phase =>
+      it(`is moved on when their answer is no longer accepted: ${phase}`, () => {
+        status.next({roundNumber: 2, phase});
+        expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);
+      }));
+
+    it('is left alone as long as they can answer, without the notice meant for the Sphinx', () => {
+      status.next({roundNumber: 1, phase: PhaseEnum.FINISHED});
+      status.next({roundNumber: 2, phase: PhaseEnum.PROPOSITIONS, extraTimeRemainingMs: 60_000});
+      expect(stateService.setState).not.toHaveBeenCalled();
+      expect(component.extraTimeDeadline).toBeUndefined();
+    });
+
+    it('is not moved on twice while their answer is on its way', async () => {
+      const response = new Subject<void>();
+      gameService.submitProposition.and.returnValue(response);
+      const sending = component.sendProposition(['a']);
+      status.next({roundNumber: 2, phase: PhaseEnum.SELECTIONS});
+      expect(stateService.setState).not.toHaveBeenCalled();
+      response.next();
+      await sending;
+      expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);
+    });
+  });
+
   it('moves the others on when their time is up, with or without an answer', async () => {
     await component.sendProposition(['']);
     expect(stateService.setState).toHaveBeenCalledOnceWith(GameState.SELECT_PROPOSITION);

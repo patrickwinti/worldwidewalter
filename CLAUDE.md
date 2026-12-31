@@ -379,7 +379,7 @@ chosen number of rounds.
   (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
 - `GameStatusService` (frontend) is the only subscriber of the round topic, for as long as the game
   container is on screen, with a `GET /games/{id}/rounds/status` snapshot at the start and after every
-  (re)connect; the results and the final screen also poll it every 2 s. It moves the client to the
+  (re)connect; the answer screen, the results and the final screen also poll it every 2 s. It moves the client to the
   final screen or back to the lobby, whatever it is doing. `OverlaySpinnerComponent` names the players a
   round is waiting for from it, `GameProgressComponent` shows the round number and the host's controls.
 
@@ -504,8 +504,9 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - `ResultContainerComponent` tells a player who is still at the results that the next round waits, has
   started or is under way (from the round status). It does not move them on: somebody who has put the phone
   down would hold up everybody in the round.
-- `RoundComponent` keeps the sphinx on the answer screen when the time runs out without an answer, until the
-  status brings the extra time (`extraTimeRemainingMs`) or the end of the round.
+- `RoundComponent` follows the round status (polled too) while a player is writing, and moves them on when their
+  answer is no longer accepted, e.g. because the sphinx has left. It keeps the sphinx on the answer screen when the
+  time runs out without an answer, until the extra time starts (`extraTimeRemainingMs`), and when sending it failed.
 - `AnswerRevealComponent` plays the reveal locally from the round results: least picked proposition
   first, the sphinx's last, then the projected ranking and "Continue". It can be skipped, is not played
   with `prefers-reduced-motion`, and its progress is kept in `sessionStorage` (`shared/reveal-progress.ts`)

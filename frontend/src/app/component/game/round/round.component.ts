@@ -17,6 +17,15 @@ function isGameEnded(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === HttpStatusCode.Gone;
 }
 
+/** Answers to a submission after which another attempt would be refused as well. */
+const FINAL_STATUS: number[] = [
+  HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict, HttpStatusCode.Gone
+];
+
+function canTryAgain(error: unknown): boolean {
+  return !(error instanceof HttpErrorResponse && FINAL_STATUS.includes(error.status));
+}
+
 @Component({
   selector: 'www-round',
   templateUrl: './round.component.html',
@@ -71,8 +80,8 @@ export class RoundComponent implements OnInit, OnDestroy {
         take(1),
         takeUntil(this.destroy$)
       ).subscribe(() => this.advanceSphinxWhenSelectionsComplete());
-      this.followExtraTime();
     }
+    this.followStatusWhileWriting();
   }
 
   ngOnDestroy(): void {
@@ -120,6 +129,11 @@ export class RoundComponent implements OnInit, OnDestroy {
           kind: 'proposition-not-submitted',
           message: this.languageService.t('proposition.sendError')
         });
+        if (this.isSphinx() && canTryAgain(error)) {
+          // Everybody depends on this answer, so the sphinx stays here with what they have typed.
+          this.submitting = false;
+          return;
+        }
       }
     }
     this.submitting = false;
@@ -169,10 +183,10 @@ export class RoundComponent implements OnInit, OnDestroy {
   }
 
   /**
-   * While the sphinx is writing, watches for their extra time to start, and for the round to end
-   * without them.
+   * While the player is writing, watches for the round to go on without their answer, e.g. because the
+   * sphinx has left, and for the extra time of the sphinx to start.
    */
-  private followExtraTime(): void {
+  private followStatusWhileWriting(): void {
     const answered$ = this.stateObservable$.pipe(filter(state => state !== GameState.ENTER_PROPOSITION));
     merge(this.gameStatusService.getStatusObservable(), this.gameStatusService.keepFresh().pipe(ignoreElements())).pipe(
       takeUntil(merge(answered$, this.destroy$))
@@ -184,10 +198,11 @@ export class RoundComponent implements OnInit, OnDestroy {
       || status.roundNumber < this.round.roundNumber) {
       return;
     }
-    if (status.roundNumber > this.round.roundNumber || status.phase === RoundStatusDto.PhaseEnum.FINISHED) {
-      // Loading the answers finds out whether to show the results or the next round.
+    if (status.roundNumber > this.round.roundNumber || status.phase === RoundStatusDto.PhaseEnum.SELECTIONS
+      || status.phase === RoundStatusDto.PhaseEnum.FINISHED) {
+      // Loading the answers finds out whether to show the vote, the results or the next round.
       this.stateService.setState(GameState.SELECT_PROPOSITION);
-    } else if (status.extraTimeRemainingMs != null && this.extraTimeDeadline === undefined) {
+    } else if (this.isSphinx() && status.extraTimeRemainingMs != null && this.extraTimeDeadline === undefined) {
       this.extraTimeDeadline = Date.now() + status.extraTimeRemainingMs;
       this.cd.markForCheck();
     }

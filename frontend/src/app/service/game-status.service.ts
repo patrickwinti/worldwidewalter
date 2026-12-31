@@ -1,8 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import {
-  BehaviorSubject, catchError, EMPTY, exhaustMap, firstValueFrom, Observable, startWith, Subject, Subscription, switchMap,
-  takeUntil, tap, timer
+  BehaviorSubject, catchError, EMPTY, exhaustMap, filter, firstValueFrom, Observable, startWith, Subject, Subscription,
+  switchMap, takeUntil, tap, timer
 } from "rxjs";
 import { RoundStatusDto } from "@api";
 import { GameService } from "./game.service";
@@ -72,11 +72,13 @@ export class GameStatusService {
 
   /**
    * Fetches the status once and publishes it to everybody. Dropped if a newer one is pushed in the
-   * meantime; a failure is ignored, as the next push or fetch brings the state.
+   * meantime, or if the player has left the game; a failure is ignored, as the next push or fetch brings the state.
    */
   refresh(): Observable<RoundStatusDto> {
-    return this.gameService.getRoundStatus(this.stateService.getGameId()).pipe(
+    const gameId = this.stateService.getGameId();
+    return this.gameService.getRoundStatus(gameId).pipe(
       takeUntil(this.pushed),
+      filter(() => this.stateService.getGameId() === gameId),
       tap(status => this.onStatus(status)),
       catchError(() => EMPTY)
     );

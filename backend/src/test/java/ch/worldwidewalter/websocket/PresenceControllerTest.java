@@ -60,6 +60,13 @@ class PresenceControllerTest {
     }
 
     @Test
+    void registerPresenceIgnoresMissingGameId() {
+        controller.registerPresence("session-1", null, "secret-1");
+
+        verifyNoInteractions(authenticationService, registry, gameService, presenceHandler);
+    }
+
+    @Test
     void registerPresenceIgnoresMissingToken() {
         controller.registerPresence("session-1", "WXYZ", null);
 

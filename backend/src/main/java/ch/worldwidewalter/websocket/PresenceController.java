@@ -46,18 +46,21 @@ public class PresenceController {
      * <p>
      * A token that belongs to no player of the game is ignored: there is nobody to answer over
      * STOMP, and the socket still receives the public topics. A session that was registered
-     * before keeps that registration.
+     * before keeps that registration. A message without a game id is ignored in the same way:
+     * a required header would write a stack trace to the log for everyone who leaves it out.
      *
      * @param sessionId   the STOMP session id
-     * @param gameId      the game the player is in
+     * @param gameId      the game the player is in, may be missing
      * @param playerToken secret token of the player, may be missing
      */
     @MessageMapping("/presence/register")
     public void registerPresence(
             @Header("simpSessionId") String sessionId,
-            @Header("gameId") String gameId,
+            @Header(name = "gameId", required = false) String gameId,
             @Header(name = "playerToken", required = false) String playerToken) {
-        Optional<Player> player = authenticationService.findPlayer(gameId, playerToken);
+        Optional<Player> player = gameId == null
+                ? Optional.empty()
+                : authenticationService.findPlayer(gameId, playerToken);
         if (player.isEmpty()) {
             LOGGER.log(Level.WARNING, "Ignored presence registration of session {0} in game {1}: unknown player token",
                     new Object[]{sessionId, gameId});

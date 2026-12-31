@@ -9,10 +9,13 @@ import ch.worldwidewalter.service.GameService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.messaging.simp.SimpMessageHeaderAccessor;
 import org.springframework.messaging.simp.SimpMessageType;
@@ -120,6 +123,21 @@ class ForgedBroadcastTest {
     @Test
     void presenceRegistrationStillWorks() {
         register(connect());
+    }
+
+    /** Anybody can send such a message, so it must not write a stack trace to the log each time. */
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void presenceRegistrationWithoutGameIdIsIgnoredWithoutStackTrace(CapturedOutput output) {
+        StompConnection connection = connect();
+
+        connection.send("SEND", "destination:/app/presence/register\nplayerToken:" + host.getToken() + "\n", "");
+
+        await().until(() -> output.getAll().contains("Ignored presence registration"));
+        assertThat(output.getAll()).doesNotContain("MessageHandlingException");
+
+        // The connection survives and can still be used properly.
+        register(connection);
     }
 
     private void register(StompConnection connection) {

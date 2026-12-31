@@ -5,12 +5,12 @@
   <div *ngFor="let proposition of propositionSelectionDto.propositions" class="www-choice www-choice--guess"
        [class.www-choice--own]="proposition.own">
     <span class="www-choice__text">
-      {{ proposition.gaps.join(', ') }}
+      {{ joinGaps(proposition.gaps) }}
       <span *ngIf="proposition.numberOfAuthors > 1" class="www-choice__by">· {{ 'selection.authors' | t: {count: proposition.numberOfAuthors} }}</span>
     </span>
     <span *ngIf="proposition.own" class="www-choice__own-tag">{{ 'selection.own' | t }}</span>
     <select *ngIf="!proposition.own" #select class="www-field www-guess__select"
-            [attr.aria-label]="'guess.label' | t: {answer: proposition.gaps.join(', ')}"
+            [attr.aria-label]="'guess.label' | t: {answer: joinGaps(proposition.gaps)}"
             (change)="guess(proposition, select.value)">
       <option value="" [selected]="guessFor(proposition) === ''">{{ 'guess.nobody' | t }}</option>
       <option *ngFor="let player of propositionSelectionDto.authorCandidates" [value]="player.id"

@@ -21,7 +21,7 @@
       </svg>
     </span>
     <span class="www-choice__text">
-      {{ proposition.gaps.join(', ') }}
+      {{ joinGaps(proposition.gaps) }}
       <span *ngIf="proposition.numberOfAuthors > 1" class="www-choice__by">· {{ 'selection.authors' | t: {count: proposition.numberOfAuthors} }}</span>
     </span>
     <span class="www-choice__own-tag" *ngIf="isOwn(proposition)">{{ 'selection.own' | t }}</span>

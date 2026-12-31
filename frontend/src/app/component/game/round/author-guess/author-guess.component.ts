@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
 import { AuthorGuessDto, PropositionDto, PropositionSelectionDto } from "@api";
+import { joinGaps } from "../../../../shared/util";
 
 /**
  * What the Sphinx does while the others vote: guess who wrote which suggestion. There is nothing to
@@ -44,4 +45,6 @@ export class AuthorGuessComponent implements OnInit {
     this.guessesChanged.emit([...this.guesses]
       .map(([propositionId, guessed]) => ({ propositionId, playerId: guessed })));
   }
+
+  protected readonly joinGaps = joinGaps;
 }

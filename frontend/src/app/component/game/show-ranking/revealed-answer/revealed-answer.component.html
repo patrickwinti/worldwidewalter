@@ -1,6 +1,6 @@
 <div class="www-answer">
   <div class="www-answer__body">
-    <p *ngIf="showAnswer" class="www-answer__text">{{ selection.gaps.join(', ') }}</p>
+    <p *ngIf="showAnswer" class="www-answer__text">{{ joinGaps(selection.gaps) }}</p>
     <p class="www-answer__meta">
       <span>{{ 'results.by' | t }}</span> {{ selection.authors.join(', ') || '—' }}
       <strong *ngIf="selection.authorPoints > 0" class="www-answer__points">+{{ selection.authorPoints }}</strong>

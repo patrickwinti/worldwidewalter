@@ -31,6 +31,11 @@ describe('RevealedAnswerComponent', () => {
     expect(points()).toEqual(['+2']);
   });
 
+  it('shows which gap was left empty', () => {
+    show({gaps: ['cake', '']});
+    expect(page().querySelector('.www-answer__text')!.textContent).toBe('cake, …');
+  });
+
   it('shows no points where nobody earned any', () => {
     show({authors: ['Ann', 'Dora'], authorPoints: 0});
     expect(points()).toEqual([]);

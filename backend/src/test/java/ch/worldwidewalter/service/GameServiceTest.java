@@ -571,6 +571,28 @@ class GameServiceTest {
         verify(gameNotifier).notifyRoundChanged(game);
     }
 
+    @Test
+    void testANewcomerWaitingForTheNextRoundDoesNotBecomeTheHost() {
+        enableFixedClocked();
+        var game = mockLobbyGameInRepository(MIN_NUMBER_OF_PLAYERS);
+        var players = game.getAllPlayers().toList();
+        game.markStarted();
+        game.addRound(createRound());
+        players.forEach(game::moveToActivePlayers);
+        game.getCurrentRound().setSphinx(players.get(1));
+        registerPlayer(game);
+        // Draws the last candidate, which would be the newcomer.
+        when(randomProvider.getRandomIndex(anyInt())).thenAnswer(draw -> draw.getArgument(0, Integer.class) - 1);
+
+        gameService.leaveGame(GAME_ID, players.getFirst().getId());
+        assertTrue(game.isHost(players.getLast().getId()));
+
+        game.markPlayerDisconnected(players.getLast().getId());
+        offsetFixedClockBy(Duration.ofSeconds(11));
+        gameService.reassignHostIfAbsent(GAME_ID);
+        assertTrue(game.isHost(players.get(2).getId()));
+    }
+
     private Game mockLobbyGameInRepository(int playerCount) {
         var game = createGame(GAME_ID);
         var players = IntStream.range(0, playerCount).mapToObj(i -> registerPlayer(game)).toList();

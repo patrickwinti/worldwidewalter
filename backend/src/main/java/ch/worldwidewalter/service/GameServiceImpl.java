@@ -182,8 +182,8 @@ class GameServiceImpl implements GameService {
     }
 
     /**
-     * Picks a random present player as the new host, unless the host became present again in the
-     * meantime or nobody is left to promote.
+     * Picks a random one of the {@link Game#getHostCandidates()} as the new host, unless the host
+     * became present again in the meantime or nobody is left to promote.
      *
      * @param game the game to reassign the host for
      */
@@ -191,7 +191,7 @@ class GameServiceImpl implements GameService {
         if (game.isHostPresent()) {
             return;
         }
-        List<Player> candidates = game.getPresentPlayers();
+        List<Player> candidates = game.getHostCandidates();
         if (candidates.isEmpty()) {
             return;
         }

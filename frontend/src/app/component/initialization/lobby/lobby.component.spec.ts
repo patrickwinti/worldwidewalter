@@ -3,6 +3,7 @@ import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testin
 
 import { LobbyComponent } from './lobby.component';
 import { getGameServiceMock, getStateServiceMock, getWsServiceMock } from "../../../testing/mock-services";
+import { HttpErrorResponse } from "@angular/common/http";
 import { of, Subject, throwError } from "rxjs";
 import { GameService } from "../../../service/game.service";
 import { StateService } from "../../../service/state.service";
@@ -13,6 +14,7 @@ import { LanguageService } from "../../../service/language.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
 import { NotificationService } from "../../../service/notification.service";
+import { SessionService } from "../../../service/session.service";
 import { TranslatePipe } from '../../../i18n/translate.pipe';
 import { QrCodeComponent } from '../../qr-code/qr-code.component';
 import { Language } from "../../../model/language";
@@ -29,6 +31,7 @@ describe('LobbyComponent', () => {
   let connected: Subject<void>;
   let shareService: jasmine.SpyObj<ShareService>;
   let turnSignalService: jasmine.SpyObj<TurnSignalService>;
+  let sessionService: jasmine.SpyObj<SessionService>;
 
   const lobby = (over: Partial<LobbyDto>): LobbyDto =>
     ({players: [], hostId: 'host-1', started: false, minimumPlayers: 4, ended: false, language: Language.de, ...over});
@@ -40,6 +43,7 @@ describe('LobbyComponent', () => {
     connected = new Subject<void>();
     shareService = jasmine.createSpyObj('ShareService', ['canShare', 'shareGame']);
     turnSignalService = jasmine.createSpyObj('TurnSignalService', ['endLobbyWait']);
+    sessionService = jasmine.createSpyObj('SessionService', ['forget']);
     wsService.getConnectedObservable.and.returnValue(connected);
     gameService.refreshLobby.calls.reset();
     await TestBed.configureTestingModule({
@@ -50,7 +54,8 @@ describe('LobbyComponent', () => {
         {provide: StateService, useValue: stateService},
         {provide: WsService, useValue: wsService},
         {provide: ShareService, useValue: shareService},
-        {provide: TurnSignalService, useValue: turnSignalService}
+        {provide: TurnSignalService, useValue: turnSignalService},
+        {provide: SessionService, useValue: sessionService}
       ]
     }).compileComponents();
 
@@ -59,6 +64,8 @@ describe('LobbyComponent', () => {
     stateService.getGameId.and.returnValue('WXYZ');
     stateService.getPlayerId.and.returnValue('host-1');
     gameService.getLobby.and.returnValue(of(lobby({})));
+    // Asked for every few seconds, so also in tests that let time pass for another reason.
+    gameService.refreshLobby.and.returnValue(of(lobby({})));
     gameService.getCustomPrompts.and.returnValue(
       of({prompts: [], maximumPerPlayer: 2, maximumPerGame: 40, maximumGaps: 3}));
   });
@@ -125,6 +132,80 @@ describe('LobbyComponent', () => {
     connected.next();
 
     expect(component.lobby?.hostId).toBe('host-2');
+  });
+
+  describe('when the game no longer exists', () => {
+    const gone = () => throwError(() => new HttpErrorResponse({status: 404}));
+    let emit: jasmine.Spy;
+    let notify: jasmine.Spy;
+    const expectBackAtStart = () => {
+      expect(sessionService.forget).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledOnceWith(jasmine.objectContaining({kind: 'game-gone'}));
+      expect(emit).toHaveBeenCalledOnceWith(InitializationState.WELCOME_PAGE);
+    };
+
+    beforeEach(() => {
+      emit = spyOn(component.initializationStateEmitter, 'emit');
+      notify = spyOn(TestBed.inject(NotificationService), 'notify');
+    });
+
+    it('notices by itself, although nothing is broadcast', fakeAsync(() => {
+      gameService.refreshLobby.and.returnValue(of(lobby({})));
+      fixture.detectChanges();
+      tick(10_000);
+      expect(gameService.refreshLobby).toHaveBeenCalledTimes(1);
+      expect(sessionService.forget).not.toHaveBeenCalled();
+
+      gameService.refreshLobby.and.returnValue(gone());
+      tick(10_000);
+
+      expectBackAtStart();
+      fixture.destroy();
+    }));
+
+    it('notices after a restart of the backend', () => {
+      gameService.refreshLobby.and.returnValue(gone());
+      fixture.detectChanges();
+
+      connected.next();
+
+      expectBackAtStart();
+    });
+
+    it('notices when the host tries to start it', fakeAsync(() => {
+      gameService.startGame.and.returnValue(gone());
+      fixture.detectChanges();
+
+      component.startGame();
+      tick();
+
+      expectBackAtStart();
+      fixture.destroy();
+    }));
+
+    it('leaves the player alone who has moved on before the answer arrived', fakeAsync(() => {
+      const answer = new Subject<void>();
+      gameService.startGame.and.returnValue(answer);
+      fixture.detectChanges();
+      component.startGame();
+      fixture.destroy();
+
+      answer.error(new HttpErrorResponse({status: 404}));
+      tick();
+
+      expect(sessionService.forget).not.toHaveBeenCalled();
+      expect(notify).not.toHaveBeenCalled();
+    }));
+
+    it('stays in the lobby after any other error', () => {
+      gameService.refreshLobby.and.returnValue(throwError(() => new HttpErrorResponse({status: 500})));
+      fixture.detectChanges();
+
+      connected.next();
+
+      expect(sessionService.forget).not.toHaveBeenCalled();
+      expect(emit).not.toHaveBeenCalled();
+    });
   });
 
   it('does not let an older snapshot overwrite a pushed update', () => {

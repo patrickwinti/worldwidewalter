@@ -145,7 +145,8 @@ To change the API, edit the spec first, then follow the compiler.
 - Generated models carry no `@JsonFormat`, so the `*InUtc` wire format
   (`yyyy-MM-dd HH:mm:ss`, UTC) is pinned globally for
   `Instant` in `ch.worldwidewalter.config.JacksonConfig`. Note Spring Boot 4 uses **Jackson 3**
-  (`tools.jackson`), not `com.fasterxml.jackson.databind`.
+  (`tools.jackson`), not `com.fasterxml.jackson.databind`. The same class makes requests strict: a value
+  of another type than the contract says (1.5 rounds, a number as an answer) is a **400**, not converted.
 - **Frontend** generates its models and typed Angular HTTP services from the same spec into
   `frontend/src/app/api/` (git-ignored, imported via the `@api` path alias), automatically via
   the `pre*` npm hooks before `start` / `build` / `build-dev` / `test` / `test-headless`; by hand
@@ -332,7 +333,7 @@ last one, so a double tap gets a **409** instead of a second round. Once the las
 (`Game.isAwaitingExtension`) nobody can start another; `RoundMaintenanceService` ends the game when the
 host has not extended it within `round.extension-wait-duration` (`RoundStatusDto.extensionRemainingMs`).
 Extending and ending take the same lock, so exactly one wins; after the end every request of a round,
-and extending, gets a **410**. Votes of a round that is cut off do not count, and
+and extending or starting, gets a **410** (`restart` leads back to the lobby). Votes of a round that is cut off do not count, and
 `Game.getFinalStandings` freezes the ranking, so players who leave stay in it. A restart brings back the
 chosen number of rounds.
 
@@ -380,7 +381,9 @@ chosen number of rounds.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an
   initial snapshot over REST. Messages sent while the socket is down are lost too, so
   `LobbyComponent` fetches `GET /games/{id}/lobby` again after every (re)connect
-  (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
+  (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there. It also
+  does so every 10 s, since the removal of an idle game is not broadcast: a **404** takes the player back
+  to the welcome page. Reading the lobby does not keep the game alive.
 - `GameStatusService` (frontend) is the only subscriber of the round topic, for as long as the game
   container is on screen, with a `GET /games/{id}/rounds/status` snapshot at the start and after every
   (re)connect; the answer screen, the results and the final screen also poll it every 2 s. It moves the client to the
@@ -540,6 +543,10 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
   holds and releases it). The browser drops the lock when the page is hidden; it is taken again when
   the page is back, or on the next tap if it was refused. Failures are silent.
+- While the overlay waits for other players (`www-overlay--waiting`), the app bar and the rules stay above
+  it, so that a player can leave at any time; during an ordinary request it covers them.
+- An answer needs a visible character in at least one gap, a name in itself: `VisibleText` (backend) and
+  `hasVisibleText` in `shared/util.ts` have the same list of invisible ones.
 - `TurnSignalService` vibrates when a request that was held back for other players (425), or the wait
   in the lobby, ends with something to do: enter an answer or vote. Steps that are already open (after
   a reload or the player's own tap) stay still, and so does the sphinx's screen during the vote.

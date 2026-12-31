@@ -1,14 +1,20 @@
 package ch.worldwidewalter.config;
 
+import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.databind.DeserializationContext;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.cfg.CoercionAction;
+import tools.jackson.databind.cfg.CoercionInputShape;
 import tools.jackson.databind.module.SimpleModule;
+import tools.jackson.databind.type.LogicalType;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -16,7 +22,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Wire format for the {@code *InUtc} timestamps of the API contract.
+ * How the API reads and writes JSON: strictly by the types of the contract, and with one wire
+ * format for its {@code *InUtc} timestamps.
  *
  * <p>The DTOs carrying them are generated from {@code api/openapi.yaml} and so cannot be
  * annotated with {@code @JsonFormat} individually. The format is pinned here instead, for
@@ -39,6 +46,24 @@ public class JacksonConfig {
         return new SimpleModule("utc-timestamp")
                 .addSerializer(Instant.class, new UtcTimestampSerializer())
                 .addDeserializer(Instant.class, new UtcTimestampDeserializer());
+    }
+
+    /**
+     * Refuses a value of another type than the contract says with a 400. Jackson would convert it
+     * silently: 1.5 rounds became one round, and the number 1 the answer "1".
+     *
+     * @return the customizer Spring Boot applies to the application's ObjectMapper
+     */
+    @Bean
+    public JsonMapperBuilderCustomizer strictTypes() {
+        return builder -> builder
+                .disable(MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                .disable(DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                // The switch above does not cover texts.
+                .withCoercionConfig(LogicalType.Textual, texts -> texts
+                        .setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
+                        .setCoercion(CoercionInputShape.Float, CoercionAction.Fail)
+                        .setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail));
     }
 
     private static final class UtcTimestampSerializer extends ValueSerializer<Instant> {

@@ -29,17 +29,19 @@ public interface GameService {
 
     /**
      * Starts the game so the first round can begin. Only the host may start, and only once
-     * enough players are present.
+     * enough players are present. An ended game has to be restarted first.
      *
      * @param gameId   game identifier
      * @param playerId player requesting the start (must be the host)
      * @return the started game
      * @throws GameError.NotFoundException         if game is not found
      * @throws GameError.NotHostException          if the player is not the host
+     * @throws GameError.EndedException            if the game has ended
      * @throws GameError.NotEnoughPlayersException if fewer than the minimum players are present
      */
     Game startGame(@NotNull String gameId, @NotNull String playerId)
-            throws GameError.NotFoundException, GameError.NotHostException, GameError.NotEnoughPlayersException;
+            throws GameError.NotFoundException, GameError.NotHostException, GameError.EndedException,
+            GameError.NotEnoughPlayersException;
 
     /**
      * Ends the game for everybody. Only the host may end it. The final ranking stays available

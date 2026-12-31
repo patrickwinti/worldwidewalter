@@ -449,6 +449,30 @@ class GameServiceTest {
     }
 
     @Test
+    void testStartGameThrowsWhenEnded() {
+        var game = mockLobbyGameInRepository(MIN_NUMBER_OF_PLAYERS);
+        gameService.startGame(GAME_ID, game.getHostId());
+        gameService.endGame(GAME_ID, game.getHostId());
+        clearInvocations(gameNotifier);
+
+        assertThrows(GameError.EndedException.class, () -> gameService.startGame(GAME_ID, game.getHostId()));
+        verify(gameNotifier, never()).notifyLobbyChanged(any());
+
+        gameService.restartGame(GAME_ID, game.getHostId());
+        assertDoesNotThrow(() -> gameService.startGame(GAME_ID, game.getHostId()));
+    }
+
+    @Test
+    void testStartGameAgainWhileRunningIsAccepted() {
+        // The host's app repeats the request if the answer to the first one got lost.
+        var game = mockLobbyGameInRepository(MIN_NUMBER_OF_PLAYERS);
+        gameService.startGame(GAME_ID, game.getHostId());
+
+        assertDoesNotThrow(() -> gameService.startGame(GAME_ID, game.getHostId()));
+        assertTrue(game.isStarted());
+    }
+
+    @Test
     void testEndGameMarksGameEndedAndNotifies() {
         var game = mockGameInRepository();
         game.setHostId(registerPlayer(game).getId());

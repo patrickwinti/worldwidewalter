@@ -76,9 +76,13 @@ class GameServiceImpl implements GameService {
 
     @Override
     public Game startGame(@NotNull String gameId, @NotNull String playerId)
-            throws GameError.NotFoundException, GameError.NotHostException, GameError.NotEnoughPlayersException {
+            throws GameError.NotFoundException, GameError.NotHostException, GameError.EndedException,
+            GameError.NotEnoughPlayersException {
         Game game = entityService.editGame(gameId, g -> {
             requireHost(g, playerId);
+            if (g.isEnded()) {
+                throw new GameError.EndedException();
+            }
             if (!g.hasEnoughPlayersToStart()) {
                 throw new GameError.NotEnoughPlayersException();
             }

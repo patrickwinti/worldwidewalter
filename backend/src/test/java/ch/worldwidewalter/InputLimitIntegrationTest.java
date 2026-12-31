@@ -6,6 +6,8 @@ import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.service.GameService;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -59,6 +61,28 @@ class InputLimitIntegrationTest {
         createGame("x".repeat(NAME_LIMIT)).andExpect(status().isOk());
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{'playerName':'Ann','language':'de','numberOfRounds':1.5}",
+            "{'playerName':'Ann','language':'de','numberOfRounds':'5'}",
+            "{'playerName':'Ann','language':'de','numberOfRounds':true}",
+            "{'playerName':'Ann','language':'de','dirtyDeck':'true'}",
+            "{'playerName':'Ann','language':'de','dirtyDeck':1}",
+            "{'playerName':7,'language':'de'}",
+            "{'playerName':true,'language':'de'}"})
+    void createGame_rejectsValuesOfAnotherType(String body) throws Exception {
+        createGameFrom(body).andExpect(status().isBadRequest());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{'playerName':'Ann','language':'de'}",
+            "{'playerName':'7','language':'de','deck':'mixed','numberOfRounds':5}",
+            "{'playerName':'Ann','language':'de','dirtyDeck':true,'numberOfRounds':null}"})
+    void createGame_acceptsValuesOfTheRightType(String body) throws Exception {
+        createGameFrom(body).andExpect(status().isOk());
+    }
+
     @Test
     void joinGame_rejectsOverlongAndBlankNames_andKeepsTheLobbyClean() throws Exception {
         String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
@@ -101,6 +125,9 @@ class InputLimitIntegrationTest {
                 .andExpect(status().isBadRequest());
         submit(round.getId(), player, Collections.nCopies(walters, " ")).andExpect(status().isBadRequest());
         submit(round.getId(), player, List.of()).andExpect(status().isBadRequest());
+        for (Object other : List.of(1, 1.5, true)) {
+            submit(round.getId(), player, Collections.nCopies(walters, other)).andExpect(status().isBadRequest());
+        }
         assertTrue(gameService.getGame(gameId).getCurrentRound().getPropositions().isEmpty(),
                 "a rejected proposition must not reach the round");
 
@@ -115,13 +142,20 @@ class InputLimitIntegrationTest {
                 .content(json.writeValueAsString(Map.of("playerName", name, "language", "de"))));
     }
 
+    /** Takes single quotes for readability. */
+    private ResultActions createGameFrom(String body) throws Exception {
+        return mvc.perform(post("/api/games")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body.replace('\'', '"')));
+    }
+
     private ResultActions join(String gameId, String name) throws Exception {
         return mvc.perform(post("/api/games/{gameId}/players", gameId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("playerName", name))));
     }
 
-    private ResultActions submit(String roundId, String playerToken, List<String> gaps) throws Exception {
+    private ResultActions submit(String roundId, String playerToken, List<?> gaps) throws Exception {
         return mvc.perform(post("/api/rounds/{roundId}/propositions", roundId)
                 .header(HEADER_PLAYER, playerToken)
                 .contentType(MediaType.APPLICATION_JSON)

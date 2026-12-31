@@ -20,7 +20,8 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
   isLoading$ = this.loadingService.getIsLoadingObservable();
 
   private subscription = new Subscription();
-  private waiting = false;
+  /** Whether it is the other players who hold things up, rather than a request in flight. */
+  waiting = false;
   private status: RoundStatusDto | null = null;
   /** Number of the round that was already under way when this player asked to enter. */
   private missedRound: number | undefined;

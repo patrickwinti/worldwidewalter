@@ -89,6 +89,17 @@ describe('GameStatusService', () => {
     expect(latest).toEqual(ENDED);
   });
 
+  it('drops a snapshot of a game the player has left', () => {
+    const snapshot = new Subject<RoundStatusDto>();
+    gameService.getRoundStatus.and.returnValue(snapshot);
+    service.follow();
+    state.setGameId('');
+    state.leaveGame();
+    snapshot.next(ENDED);
+    expect(state.getCurrentState()).toBe(GameState.INITIALIZATION);
+    expect(latest).toBeNull();
+  });
+
   it('keeps the status fresh while subscribed, also after a failure', fakeAsync(() => {
     gameService.getRoundStatus.and.returnValue(throwError(() => new Error('offline')));
     const polling = service.keepFresh().subscribe();

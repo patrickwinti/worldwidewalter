@@ -79,7 +79,13 @@ export class WsService implements OnDestroy {
     this.active.get(topic)?.unsubscribe();
     this.active.delete(topic);
     if (this.client?.connected) {
-      this.active.set(topic, this.client.subscribe(topic, message => callback(JSON.parse(message.body))));
+      this.active.set(topic, this.client.subscribe(topic, message => {
+        // The connection closes in the background, so messages still arrive after the player has left:
+        // the last one of an ended game would take them back to its final screen.
+        if (this.subscriptions.get(topic) === callback) {
+          callback(JSON.parse(message.body));
+        }
+      }));
     }
   }
 

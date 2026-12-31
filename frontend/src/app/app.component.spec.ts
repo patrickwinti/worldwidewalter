@@ -129,6 +129,42 @@ describe('AppComponent', () => {
     expect(sessionService.leave).toHaveBeenCalledTimes(1);
   });
 
+  describe('closing or reloading the page', () => {
+    // Karma's own handler takes the event for a real reload and aborts the whole run.
+    let karmaHandler: typeof window.onbeforeunload;
+    const browserAsks = () => {
+      const event = new Event('beforeunload', {cancelable: true});
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    beforeEach(() => {
+      karmaHandler = window.onbeforeunload;
+      window.onbeforeunload = null;
+      fixture.componentInstance.ready = true;
+    });
+
+    afterEach(() => window.onbeforeunload = karmaHandler);
+
+    it('does not make the browser ask on the start page', () => {
+      signedIn('', '', '');
+
+      expect(browserAsks()).toBeFalse();
+    });
+
+    it('does not make the browser ask on the join page of a link, before the player has joined', () => {
+      signedIn('', '', 'ABCD');
+
+      expect(browserAsks()).toBeFalse();
+    });
+
+    it('makes the browser ask while the player has a seat in a game', () => {
+      signedIn('public-id', 'secret-token', 'ABCD');
+
+      expect(browserAsks()).toBeTrue();
+    });
+  });
+
   it('marks the player absent with their token when the page is hidden for good', () => {
     signedIn('public-id', 'secret-token', 'ABCD');
 

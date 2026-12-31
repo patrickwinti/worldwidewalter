@@ -313,6 +313,36 @@ class RoundPhaseClosingTest {
         assertRoundIsOverWithoutAVote();
     }
 
+    @Test
+    void whoLeavesAfterAnsweringCannotComeBackForASecondAnswer() {
+        Player leaver = voters.getFirst();
+        answer(leaver);
+        gameService.leaveGame(game.getId(), leaver.getId());
+        Player returned = gameService.enterGame(game.getId(), leaver.getName());
+
+        assertThrows(RoundError.IllegalStateException.class,
+                () -> gameService.enterRound(game.getId(), returned.getId()));
+
+        // The others finish the round without them, and the next one is open to them again.
+        answer(sphinx);
+        voters.stream().skip(1).forEach(this::answer);
+        voters.stream().skip(1).forEach(this::vote);
+        gameService.enterRound(game.getId(), sphinx.getId());
+        gameService.enterRound(game.getId(), returned.getId());
+        assertTrue(game.hasActivePlayer(returned.getId()));
+    }
+
+    @Test
+    void whoLeavesWithoutAnAnswerMayComeBackIntoTheRound() {
+        Player leaver = voters.getFirst();
+        gameService.leaveGame(game.getId(), leaver.getId());
+        Player returned = gameService.enterGame(game.getId(), leaver.getName());
+
+        gameService.enterRound(game.getId(), returned.getId());
+
+        assertTrue(game.hasActivePlayer(returned.getId()));
+    }
+
     private void assertRoundIsOverWithoutAVote() {
         assertTrue(game.isRoundFinished(round));
         assertEquals(PhaseEnum.FINISHED, RoundStatusMapper.toDto(game).getPhase());

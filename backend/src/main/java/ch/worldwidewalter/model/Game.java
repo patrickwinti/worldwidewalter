@@ -68,6 +68,8 @@ public class Game {
     // Ids of the players the current round waits for: those who took part in the previous one and
     // have to click "Continue" or, for the first round, everybody who was present in the lobby.
     private Set<String> expectedToContinue = Set.of();
+    // Ids of players who joined after an author had left the current round, see registerPlayer().
+    private final Set<String> barredFromCurrentRound = ConcurrentHashMap.newKeySet();
     @Getter
     @Setter
     @Nullable
@@ -172,6 +174,17 @@ public class Game {
         return getCurrentRoundOptional()
                 .map(round -> round.canEnterRound() && isMissingPlayerProposition(round) && hasCapacityForNewActivePlayer())
                 .orElse(false);
+    }
+    
+    /**
+     * Whether the given player can enter the current round, see {@link #canRoundBeEntered()}. Not if
+     * they joined after somebody had left it whose answer stays in it, because they may be that player.
+     *
+     * @param playerId player identifier
+     * @return true if the round is open for them
+     */
+    public boolean canEnterCurrentRound(@NotNull String playerId) {
+        return canRoundBeEntered() && !barredFromCurrentRound.contains(playerId);
     }
     
     /**
@@ -568,6 +581,7 @@ public class Game {
         activePlayers.clear();
         sphinxCandidates.clear();
         expectedToContinue = Set.of();
+        barredFromCurrentRound.clear();
         roundReachedMinimumPlayers = false;
         started = false;
         ended = false;
@@ -729,6 +743,7 @@ public class Game {
         this.expectedToContinue = (rounds.isEmpty() ? getPresentPlayers() : getPresentActivePlayers()).stream()
                 .map(Player::getId).collect(Collectors.toUnmodifiableSet());
         activePlayers.clear();
+        barredFromCurrentRound.clear();
         roundReachedMinimumPlayers = false;
         round.setNumber(rounds.size() + 1);
         rounds.add(round);
@@ -935,13 +950,24 @@ public class Game {
     }
 
     /**
-     * Adds player to game and as a sphinx candidate
+     * Adds player to game and as a sphinx candidate. If the current round holds an answer of somebody
+     * who has left, the new player has to wait for the next one: nobody can tell whether they are the
+     * same person, who would get a second answer or, as the former sphinx, vote knowing the solution.
      *
      * @param player new player entering
      */
     public void registerPlayer(Player player) {
+        if (getCurrentRoundOptional().map(this::hasAnswerOfFormerPlayer).orElse(false)) {
+            barredFromCurrentRound.add(player.getId());
+        }
         points.put(player.getId(), 0);
         players.add(player);
         sphinxCandidates.put(player, numberOfRoundsInTurn);
+    }
+
+    private boolean hasAnswerOfFormerPlayer(Round round) {
+        return round.getPropositions().stream()
+                .flatMap(proposition -> proposition.getPlayerIds().stream())
+                .anyMatch(authorId -> players.stream().noneMatch(player -> player.getId().equals(authorId)));
     }
 }

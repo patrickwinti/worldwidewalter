@@ -6,6 +6,7 @@ import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Prompt;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
+import ch.worldwidewalter.model.VisibleText;
 import ch.worldwidewalter.utils.RandomProvider;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
@@ -167,8 +168,8 @@ class RoundServiceImpl implements RoundService {
         if (gaps.stream().anyMatch(Objects::isNull)) {
             throw new PropositionError.InvalidException("a gap is null");
         }
-        if (gaps.stream().allMatch(String::isBlank)) {
-            throw new PropositionError.InvalidException("all gaps are blank");
+        if (gaps.stream().allMatch(VisibleText::isInvisible)) {
+            throw new PropositionError.InvalidException("there is nothing to see in any gap");
         }
     }
 

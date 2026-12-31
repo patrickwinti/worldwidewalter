@@ -183,7 +183,7 @@ ch.worldwidewalter/
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Answer (duplicate rules), Prompt, CustomPrompt,
-                WalterText (the placeholder in a sentence), Deck, Language, Award
+                VisibleText (is there anything to see), WalterText (the placeholder in a sentence), Deck, Language, Award
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
@@ -201,7 +201,9 @@ ch.worldwidewalter/
   change under a pessimistic lock and saves — never mutate a `Game` fetched via `getGame`.
 - `CleanUpService` removes games idle > `game.idle-time-before-removal` (scheduled via
   `@EnableScheduling`). Every edit counts as activity, so polls must not edit a game they cannot
-  change: players who only wait (e.g. for a third player) do not keep it alive.
+  change: players who only wait (e.g. for a third player) do not count as active. While a player still
+  has a live WebSocket session (`PlayerConnections`; `Player.connected` is also true for somebody who
+  never opened one), a game is kept for `game.idle-time-before-removal-while-connected` instead.
 - **Flood protection** keeps a request flood from exhausting the in-memory state; everything is
   in-process (no external store) and configured under `rate-limit.*`:
   - At most `game.maximum-open-games` games exist at once. `EntityService.saveNewGame` checks the
@@ -320,6 +322,8 @@ points. `Round` works the extra time out from the clock; `Game.closeCompletedPha
 **Latecomers:** who joins or comes back while a round is past its answers gets a **425** and so enters
 the next one by themselves. They do not open it as long as a player of the last round may still be looking
 at the results (`Game.mayOpenNextRound`), and it waits for exactly those players (`expectedToContinue`).
+Who joins while a round holds an answer of somebody who has left is a latecomer as well
+(`Game.canEnterCurrentRound`): it may be the same person, coming back for a second answer.
 
 **End of the game:** a game lasts `Game.numberOfRounds` rounds, chosen at creation
 (`GameCreationRequestDto.numberOfRounds`, 1–50, default `game.default-number-of-rounds`). In the last
@@ -432,7 +436,8 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 - `round.sphinx-extra-time=1m`
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `round.extension-wait-duration=2m`, `game.default-number-of-rounds=10`
-- `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
+- `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`,
+  `game.idle-time-before-removal-while-connected=6h`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
 - `game.custom-prompts.maximum-per-player=2`, `game.custom-prompts.maximum-per-game=40`,
   `game.custom-prompts.maximum-gaps=3`; the maximum length (200) is in `api/`, like the 20 for names and the 42 for answers

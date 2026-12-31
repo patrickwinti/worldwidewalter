@@ -664,6 +664,15 @@ class RoundServiceTest {
     }
     
     @Test
+    void submitProposition_onlyInvisibleCharacters() {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, List.of("\u200B", "\u3164 \u00A0")));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
+    
+    @Test
     void submitProposition_nullGap() {
         var round = roundWithActivePlayers();
         var playerId = round.players().get(0).getId();

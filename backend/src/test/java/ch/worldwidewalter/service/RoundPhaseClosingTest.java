@@ -39,6 +39,7 @@ import static org.mockito.Mockito.*;
 class RoundPhaseClosingTest {
     /** Just longer than the grace period after which a disconnected player counts as absent. */
     private static final Duration GRACE_ELAPSED = Duration.ofSeconds(11);
+    private static final Duration PROPOSITION_DURATION = Duration.ofMinutes(5);
     private static final Duration SELECTION_DURATION = Duration.ofMinutes(1);
 
     @Autowired
@@ -230,6 +231,73 @@ class RoundPhaseClosingTest {
         assertThrows(RoundError.ConflictException.class, () -> vote(voters.getLast()));
         assertThrows(RoundError.ConflictException.class,
                 () -> roundService.getRoundReadyForSelections(round.getId(), voters.getLast().getId()));
+    }
+    //endregion
+
+    //region nobody can vote
+    @Test
+    void aRoundWithoutAnswersIsOverWhenTheirTimeIsUp() {
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        assertEquals(PhaseEnum.FINISHED, RoundStatusMapper.toDto(game).getPhase());
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.getRoundReadyForSelections(round.getId(), voters.getFirst().getId()));
+        assertDoesNotThrow(() -> roundService.getRoundClosedForSelections(round.getId(), sphinx.getId()));
+        assertEquals(now(), round.getSelectionSubmissionEnd());
+    }
+
+    @Test
+    void aRoundWithoutAnswersWaitsForThemUntilTheirTimeIsUp() {
+        offsetFixedClockBy(PROPOSITION_DURATION.minusSeconds(1));
+
+        assertFalse(game.isRoundFinished(round));
+        assertEquals(PhaseEnum.PROPOSITIONS, RoundStatusMapper.toDto(game).getPhase());
+    }
+
+    @Test
+    void theVotingDoesNotWaitForTheOnlyPlayerWhoAnswered() {
+        var author = voters.getFirst();
+        answer(author);
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        assertEquals(voters.stream().skip(1).map(Player::getName).sorted().toList(),
+                RoundStatusMapper.toDto(game).getWaitingFor().stream().sorted().toList());
+        var choice = round.findPropositionOf(author.getId()).orElseThrow();
+        voters.stream().skip(1).forEach(voter ->
+                roundService.selectProposition(round.getId(), voter.getId(), choice.getId()));
+
+        assertTrue(round.isFinished());
+    }
+
+    @Test
+    void theRoundIsOverIfOnlyTheAuthorOfTheOnlyAnswerIsLeftToVote() {
+        answer(voters.getFirst());
+        voters.stream().skip(1).forEach(this::dropOut);
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        roundMaintenanceService.maintainRounds();
+
+        assertTrue(round.isFinished());
+    }
+
+    @Test
+    void everybodyVotesOnAnAnswerSeveralPlayersHad() {
+        int gaps = round.getPrompt().getWalters().size();
+        voters.subList(0, 2).forEach(voter -> roundService.submitProposition(round.getId(), voter.getId(),
+                Collections.nCopies(gaps, "Same")));
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        assertEquals(voters.size(), RoundStatusMapper.toDto(game).getWaitingFor().size());
+    }
+
+    @Test
+    void theVotingWaitsForAbsentVotersUntilItsTimeIsUp() {
+        everybodyAnswersBut(null);
+        voters.forEach(this::dropOut);
+
+        roundMaintenanceService.maintainRounds();
+
+        assertFalse(game.isRoundFinished(round));
     }
     //endregion
 

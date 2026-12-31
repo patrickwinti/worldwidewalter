@@ -183,7 +183,7 @@ ch.worldwidewalter/
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Answer (duplicate rules), Prompt, CustomPrompt,
-                WalterText (the placeholder in a sentence), Deck, Language, Award
+                WalterText (the placeholder in a sentence), VisibleText, Deck, Language, Award
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
@@ -293,7 +293,9 @@ to *start* a round (`Game.hasEnoughPlayers`), and only a present one can become 
 sphinx; a running one keeps taking answers however many are absent. A phase closes early with at least two propositions or one selection, so two players who are
 left can finish the round; the next one starts only with enough players again
 (`RoundStatusDto.missingPlayers`), and until then the results screen blocks "Continue" and shows the
-game code. The
+game code. Nobody waits for a vote that cannot be cast: a player whose own answer is the only one owes
+none, and if nobody present has anything to pick once the time for answers is up (e.g. nobody answered),
+the round is over (`Game.isWithoutVoters`). The
 collections in `Game`, `Round` and `Proposition` are concurrent/copy-on-write, because mappers and
 broadcasts read them outside the lock.
 
@@ -363,7 +365,9 @@ chosen number of rounds.
 - A fresh subscription only receives future messages, so a client that subscribes also fetches an
   initial snapshot over REST. Messages sent while the socket is down are lost too, so
   `LobbyComponent` fetches `GET /games/{id}/lobby` again after every (re)connect
-  (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
+  (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there. It also
+  does so every 10 s, since the removal of an idle game is not broadcast: a **404** takes the player back
+  to the welcome page. Reading the lobby does not keep the game alive.
 - `GameStatusService` (frontend) is the only subscriber of the round topic, for as long as the game
   container is on screen, with a `GET /games/{id}/rounds/status` snapshot at the start and after every
   (re)connect; the results and the final screen also poll it every 2 s. It moves the client to the
@@ -515,6 +519,10 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - `WakeLockService` keeps the screen on from the lobby until the player leaves (`SessionService`
   holds and releases it). The browser drops the lock when the page is hidden; it is taken again when
   the page is back, or on the next tap if it was refused. Failures are silent.
+- While the overlay waits for other players (`www-overlay--waiting`), the app bar and the rules stay above
+  it, so that a player can leave at any time; during an ordinary request it covers them.
+- An answer needs a visible character in at least one gap, a name in itself: `VisibleText` (backend) and
+  `isVisibleText` in `shared/util.ts` have the same list of invisible ones.
 - `TurnSignalService` vibrates when a request that was held back for other players (425), or the wait
   in the lobby, ends with something to do: enter an answer or vote. Steps that are already open (after
   a reload or the player's own tap) stay still, and so does the sphinx's screen during the vote.

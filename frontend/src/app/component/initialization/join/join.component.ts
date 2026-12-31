@@ -5,7 +5,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { getJoinUrl, isNonEmptyString, isVisibleName, normalizeGameId } from "../../../shared/util";
+import { getJoinUrl, isNonEmptyString, isVisibleText, normalizeGameId } from "../../../shared/util";
 import { GAME_ID_LENGTH, MAX_NAME_LENGTH } from "../../../shared/settings";
 import { TranslationKey } from "../../../i18n/en";
 import { SessionService } from "../../../service/session.service";
@@ -37,7 +37,7 @@ export class JoinComponent implements OnInit {
   }
 
   get canJoinGame(): boolean {
-    return isVisibleName(this.playerName) && isNonEmptyString(this.joinGameId) && this.joinGameId.length === GAME_ID_LENGTH;
+    return isVisibleText(this.playerName) && isNonEmptyString(this.joinGameId) && this.joinGameId.length === GAME_ID_LENGTH;
   }
 
   ngOnInit(): void {
@@ -71,7 +71,7 @@ export class JoinComponent implements OnInit {
     this.playerName = this.playerName.trim();
     this.joinGameId = normalizeGameId(this.joinGameId);
 
-    if (isVisibleName(this.playerName)) {
+    if (isVisibleText(this.playerName)) {
       this.joining = true;
       await firstValueFrom(this.gameService.joinGame({
           playerName: this.playerName

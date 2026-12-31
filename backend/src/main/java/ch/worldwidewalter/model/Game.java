@@ -224,8 +224,27 @@ public class Game {
     }
     
     private boolean isMissingPlayerSelections(final Round round) {
+        if (isWithoutVoters(round)) {
+            return false;
+        }
         return round.getNumberOfSelectionsSubmitted() < MIN_SELECTIONS_TO_CLOSE
                 || !getPlayersMissingSelection(round).isEmpty();
+    }
+
+    /**
+     * Whether the answers are in but there is nobody to wait for a vote from: nobody answered in time,
+     * or everyone still here (but the sphinx) could only pick their own answer. While all voters are
+     * absent, the phase waits for them until its time is up instead.
+     */
+    private boolean isWithoutVoters(final Round round) {
+        if (round.getSphinx() == null || round.acceptsPropositions()) {
+            return false;
+        }
+        List<Player> present = getPresentActivePlayers().stream()
+                .filter(player -> !round.isSphinx(player.getId()))
+                .toList();
+        return round.getPropositions().isEmpty()
+                || (!present.isEmpty() && present.stream().noneMatch(player -> round.hasChoiceFor(player.getId())));
     }
 
     private boolean isMissingPlayerProposition(final Round round) {
@@ -350,7 +369,7 @@ public class Game {
 
     /**
      * Present players of the current round that still owe a selection. The sphinx does not
-     * select and is therefore never included.
+     * select and is therefore never included, nor is a player whose own answer is the only one.
      *
      * @param round round to check
      * @return the players the round is waiting for
@@ -359,6 +378,7 @@ public class Game {
         return getPresentActivePlayers().stream()
                 .filter(player -> !round.isSphinx(player.getId()))
                 .filter(player -> !round.getSelections().containsKey(player.getId()))
+                .filter(player -> round.hasChoiceFor(player.getId()))
                 .toList();
     }
 

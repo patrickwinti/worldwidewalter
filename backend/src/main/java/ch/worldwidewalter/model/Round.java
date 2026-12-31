@@ -401,4 +401,15 @@ public class Round {
                 .filter(proposition -> proposition.getId().equals(propositionId))
                 .anyMatch(proposition -> proposition.hasSubmitter(playerId) && !proposition.hasDuplicates());
     }
+
+    /**
+     * Whether there is any proposition the given player may vote for. There is none if nobody
+     * answered, or nobody but this player.
+     *
+     * @param playerId the player who would select
+     * @return true if at least one proposition is not the player's own unique one
+     */
+    public boolean hasChoiceFor(String playerId) {
+        return propositions.stream().anyMatch(proposition -> !isOwnUniqueProposition(playerId, proposition.getId()));
+    }
 }

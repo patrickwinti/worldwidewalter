@@ -594,7 +594,7 @@ img, svg { max-width: 100%; }
 .www-sheet__scrim {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 55; /* above the overlay, like the sheet */
   background: rgba(0, 0, 0, .55);
   backdrop-filter: blur(2px);
   -webkit-backdrop-filter: blur(2px);
@@ -606,7 +606,7 @@ img, svg { max-width: 100%; }
   left: 0;
   right: 0;
   bottom: 0;
-  z-index: 41;
+  z-index: 56;
   max-height: 82dvh;
   overflow-y: auto;
   padding: var(--sp-2) var(--sp-5) calc(var(--sp-6) + env(safe-area-inset-bottom));
@@ -1025,6 +1025,9 @@ www-current-game-info { display: block; }
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
 }
+/* Waiting for the others can take long: the player can still leave or read the rules meanwhile. */
+.www-app:has(.www-overlay--waiting) .www-appbar { z-index: 51; }
+.www-app:has(.www-overlay--waiting) .www-sheet-trigger { z-index: 52; }
 .www-overlay__spinner {
   width: 46px;
   height: 46px;

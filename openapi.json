@@ -416,7 +416,7 @@
         "properties" : {
           "gaps" : {
             "default" : null,
-            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them not blank. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
+            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them with a visible character. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
             "items" : {
               "maxLength" : 42,
               "type" : "string"
@@ -1962,7 +1962,7 @@
             "description" : "Proposition submitted to round"
           },
           "400" : {
-            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or every gap blank"
+            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or every gap blank or invisible"
           },
           "403" : {
             "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"

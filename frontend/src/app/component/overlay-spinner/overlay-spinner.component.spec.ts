@@ -92,6 +92,16 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.progressText).toBe('2 of 4');
   });
 
+  it('marks a wait for the others, during which the app bar stays usable', async () => {
+    const overlay = () => fixture.nativeElement.querySelector('.www-overlay').classList;
+    expect(overlay()).not.toContain('www-overlay--waiting');
+
+    await startWaiting();
+    fixture.detectChanges();
+
+    expect(overlay()).toContain('www-overlay--waiting');
+  });
+
   it('asks for the status once per wait, not once per 425 retry', async () => {
     await startWaiting();
 

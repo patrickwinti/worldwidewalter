@@ -9,6 +9,8 @@ import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.RoundTransaction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -660,6 +662,16 @@ class RoundServiceTest {
         var playerId = round.players().get(0).getId();
         assertThrows(PropositionError.InvalidException.class,
                 () -> roundService.submitProposition(round.id(), playerId, List.of("", "  ")));
+        assertTrue(round.round().getPropositions().isEmpty());
+    }
+    
+    @ParameterizedTest
+    @ValueSource(strings = {"\u200B", " \u2060 ", "\u2800", "\u3164"})
+    void submitProposition_allGapsInvisible(String invisible) {
+        var round = roundWithActivePlayers();
+        var playerId = round.players().get(0).getId();
+        assertThrows(PropositionError.InvalidException.class,
+                () -> roundService.submitProposition(round.id(), playerId, List.of(invisible, "")));
         assertTrue(round.round().getPropositions().isEmpty());
     }
     

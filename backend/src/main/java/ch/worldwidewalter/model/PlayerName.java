@@ -9,15 +9,12 @@ import java.util.regex.Pattern;
  * and must not look like the name of another player of the game.
  */
 public final class PlayerName {
-    /** Control and formatting characters, and the few letters and symbols that are drawn as nothing. */
-    private static final String INVISIBLE_CHARACTERS =
-            "\\p{Cc}\\p{Cf}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0F";
-    private static final Pattern INVISIBLE = Pattern.compile("[" + INVISIBLE_CHARACTERS + "]");
+    private static final Pattern INVISIBLE = Pattern.compile("[" + VisibleText.INVISIBLE_CHARACTERS + "]");
     /**
      * The invisible characters no name needs. Not among them are the joiners, variation selectors
      * and tags, which hold an emoji such as a family or a flag together and shape some scripts.
      */
-    private static final Pattern USELESS = Pattern.compile("[" + INVISIBLE_CHARACTERS
+    private static final Pattern USELESS = Pattern.compile("[" + VisibleText.INVISIBLE_CHARACTERS
             + "&&[^\\u200C\\u200D\\uFE00-\\uFE0F\\x{E0020}-\\x{E007F}]]");
     private static final Pattern WHITESPACE = Pattern.compile("[\\s\\p{Z}]+");
 

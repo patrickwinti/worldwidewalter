@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, EventEmitter, OnDestroy, OnInit, Output } from '@angular/core';
+import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { GameService } from "../../../service/game.service";
 import { StateService } from "../../../service/state.service";
 import { WsService } from "../../../service/ws.service";
@@ -6,13 +7,23 @@ import { LanguageService } from "../../../service/language.service";
 import { ShareService } from "../../../service/share.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
 import { NotificationService } from "../../../service/notification.service";
+import { SessionService } from "../../../service/session.service";
 import { InitializationState } from "../../../model/initialization-state";
 import { LobbyDto, PlayerDto } from "@api";
-import { catchError, EMPTY, firstValueFrom, map, Observable, startWith, Subject, Subscription, switchMap, takeUntil } from "rxjs";
+import {
+  catchError, EMPTY, firstValueFrom, map, mergeWith, Observable, startWith, Subject, Subscription, switchMap, takeUntil, timer
+} from "rxjs";
 import { avatarHue, initials } from "../../../shared/avatar";
 import { getJoinUrl } from "../../../shared/util";
 import { Deck } from "../../../model/deck";
 import { TranslationKey } from "../../../i18n/en";
+
+/** How often to check that the game still exists. Reading the lobby does not keep an idle game alive. */
+const REFRESH_INTERVAL_MS = 10_000;
+
+function isGameGone(error: unknown): boolean {
+  return error instanceof HttpErrorResponse && error.status === HttpStatusCode.NotFound;
+}
 
 @Component({
   selector: 'www-lobby',
@@ -34,6 +45,7 @@ export class LobbyComponent implements OnInit, OnDestroy {
               private shareService: ShareService,
               private turnSignalService: TurnSignalService,
               private notificationService: NotificationService,
+              private sessionService: SessionService,
               private cd: ChangeDetectorRef) {
   }
 
@@ -47,8 +59,10 @@ export class LobbyComponent implements OnInit, OnDestroy {
     });
     // A WebSocket subscription only receives future changes. So load a snapshot now, and again
     // each time the socket has (re)connected: the start may have been missed while it was down,
-    // e.g. on a locked phone, and is not broadcast again.
+    // e.g. on a locked phone, and is not broadcast again. Nor is the removal of an idle game, so
+    // ask now and then whether it is still there.
     this.snapshots = this.wsService.getConnectedObservable().pipe(
+      mergeWith(timer(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS)),
       map(() => this.gameService.refreshLobby(gameId)),
       startWith(this.gameService.getLobby(gameId)),
       switchMap(snapshot => this.untilPushed(snapshot))
@@ -98,7 +112,11 @@ export class LobbyComponent implements OnInit, OnDestroy {
   startGame(): void {
     firstValueFrom(this.gameService.startGame(this.gameId)).then(
       () => { /* transition happens for everyone via the "started" broadcast */ },
-      () => {
+      (error: unknown) => {
+        if (isGameGone(error)) {
+          this.leaveVanishedGame();
+          return;
+        }
         // Only the answer may have got lost: then the broadcast has already moved everybody on.
         if (!this.lobby?.started) {
           this.notificationService.notify({
@@ -154,11 +172,33 @@ export class LobbyComponent implements OnInit, OnDestroy {
 
   /**
    * Drops a snapshot that is still loading when an update is pushed: the push may be newer, and
-   * the live subscription delivers everything after it. A failed snapshot is ignored; the next
-   * push or reconnect brings the state.
+   * the live subscription delivers everything after it. A failed snapshot is ignored, as the next
+   * push or snapshot brings the state, unless it says that there is no such game any more.
    */
   private untilPushed(snapshot: Observable<LobbyDto>): Observable<LobbyDto> {
-    return snapshot.pipe(takeUntil(this.pushed), catchError(() => EMPTY));
+    return snapshot.pipe(takeUntil(this.pushed), catchError((error: unknown) => {
+      if (isGameGone(error)) {
+        this.leaveVanishedGame();
+      }
+      return EMPTY;
+    }));
+  }
+
+  /**
+   * The backend no longer knows the game: nobody did anything for too long, or it was restarted. Staying
+   * would show a code that nobody can join with, so the player is told and goes back to the start.
+   */
+  private leaveVanishedGame(): void {
+    if (this.snapshots.closed) {
+      // A late answer: the player has already moved on, perhaps into another game.
+      return;
+    }
+    this.sessionService.forget();
+    this.notificationService.notify({
+      kind: 'game-gone',
+      message: this.languageService.t('welcome.resumeError')
+    });
+    this.initializationStateEmitter.emit(InitializationState.WELCOME_PAGE);
   }
 
   private onLobbyUpdate(lobby: LobbyDto): void {

@@ -1,15 +1,15 @@
-import { containsNonEmptyString, isNonEmptyString, isVisibleName } from "./util";
+import { containsVisibleText, isNonEmptyString, isVisibleText } from "./util";
 
-describe('isVisibleName', () => {
+describe('isVisibleText', () => {
   for (const name of [undefined, '', '  ', '\t', '\u00A0', '\u200B', ' \u200B ', '\u200D', '\u3164']) {
     it(`finds nothing to see in ${JSON.stringify(name)} (${name ? encodeURIComponent(name) : ''})`, () => {
-      expect(isVisibleName(name)).toBeFalse();
+      expect(isVisibleText(name)).toBeFalse();
     });
   }
 
   for (const name of ['Ann', ' a ', '7', '👩\u200D💻', 'محمد']) {
     it(`accepts ${name}`, () => {
-      expect(isVisibleName(name)).toBeTrue();
+      expect(isVisibleText(name)).toBeTrue();
     });
   }
 });
@@ -32,16 +32,20 @@ describe('isNonEmptyString', () => {
   });
 });
 
-describe('containsNonEmptyString', () => {
+describe('containsVisibleText', () => {
   it('should return false for empty array', () => {
-    expect(containsNonEmptyString([])).toBeFalse();
+    expect(containsVisibleText([])).toBeFalse();
   });
 
   it('should return false for array with empty strings', () => {
-    expect(containsNonEmptyString(['', ''])).toBeFalse();
+    expect(containsVisibleText(['', ''])).toBeFalse();
+  });
+
+  it('should return false for array with invisible strings', () => {
+    expect(containsVisibleText(['\u200B', ' \u2060 '])).toBeFalse();
   });
 
   it('should return true if one entry contains non empty string', () => {
-    expect(containsNonEmptyString(['', 'a'])).toBeTrue();
+    expect(containsVisibleText(['', 'a'])).toBeTrue();
   });
 });

@@ -8,7 +8,7 @@ properties:
     type: array
     description: >-
       One word per gap in the prompt, in order: exactly as many entries as the round's prompt
-      has walters, at least one of them not blank. Each entry is at most 42 characters (see
+      has walters, at least one of them with a visible character. Each entry is at most 42 characters (see
       MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.
     minItems: 1
     items:

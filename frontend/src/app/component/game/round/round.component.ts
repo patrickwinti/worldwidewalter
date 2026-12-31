@@ -6,7 +6,7 @@ import { GameState } from "../../../model/game-state";
 import { Timed } from "../../../model/timed";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
 import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
-import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
+import { containsVisibleText, isNonEmptyString } from "../../../shared/util";
 import { LanguageService } from "../../../service/language.service";
 import { GameNotification, NotificationService } from "../../../service/notification.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
@@ -97,7 +97,7 @@ export class RoundComponent implements OnInit, OnDestroy {
       return;
     }
     this.submitting = true;
-    if (containsNonEmptyString(gapReplacements)) {
+    if (containsVisibleText(gapReplacements)) {
       try {
         await firstValueFrom(this.gameService.submitProposition(this.round.id, {
           gaps: gapReplacements

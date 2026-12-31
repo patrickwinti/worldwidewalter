@@ -465,6 +465,55 @@ class GameTest {
     }
 
     @Test
+    void aNewcomerOnlyTakesOverAsHostIfNobodyOfTheCurrentRoundIsPresent() {
+        enableFixedClocked();
+        Game game = createGame();
+        var players = IntStream.range(0, 3).mapToObj(value -> registerPlayer(game)).toList();
+        assertEquals(players, game.getHostCandidates(), "everybody in the lobby");
+
+        startRoundWith(game, players);
+        var newcomer = registerPlayer(game);
+        assertEquals(players, game.getHostCandidates());
+
+        game.markPlayerDisconnected(players.getFirst().getId());
+        offsetFixedClockBy(Duration.ofSeconds(11));
+        assertEquals(players.subList(1, 3), game.getHostCandidates());
+
+        players.forEach(player -> game.markPlayerDisconnected(player.getId()));
+        offsetFixedClockBy(Duration.ofSeconds(22));
+        assertEquals(List.of(newcomer), game.getHostCandidates());
+
+        game.markPlayerDisconnected(newcomer.getId());
+        offsetFixedClockBy(Duration.ofSeconds(33));
+        assertTrue(game.getHostCandidates().isEmpty());
+    }
+
+    @Test
+    void aNewcomerWhoIsFirstInTheNextRoundDoesNotTakeOverFromThoseStillLookingAtTheResults() {
+        Game game = createGame();
+        var players = IntStream.range(0, 3).mapToObj(value -> registerPlayer(game)).toList();
+        startRoundWith(game, players);
+        var newcomer = registerPlayer(game);
+
+        game.addRound(createRound());
+        game.moveToActivePlayers(newcomer);
+        assertEquals(players, game.getHostCandidates());
+
+        players.forEach(game::moveToActivePlayers);
+        game.getCurrentRound().setSphinx(players.getFirst());
+        assertEquals(4, game.getHostCandidates().size(), "the newcomer plays now as well");
+
+        game.restart();
+        assertEquals(4, game.getHostCandidates().size(), "back in the lobby");
+    }
+
+    private static void startRoundWith(Game game, List<Player> players) {
+        game.addRound(createRound());
+        players.forEach(game::moveToActivePlayers);
+        game.getCurrentRound().setSphinx(players.getFirst());
+    }
+
+    @Test
     void endedGameKeepsTheScoresAndRestartResetsThem() {
         Game game = createGame();
         Player player = registerPlayer(game);

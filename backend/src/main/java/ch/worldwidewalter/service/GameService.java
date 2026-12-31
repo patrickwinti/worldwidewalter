@@ -96,9 +96,9 @@ public interface GameService {
             throws GameError.NotFoundException, GameError.NotHostException;
 
     /**
-     * Reassigns the host to a random present player if the current host is no longer present
-     * (left, or disconnected beyond the grace period), whether the game is in the lobby, running or
-     * has ended: only the host can start, extend, end and restart it.
+     * Reassigns the host to a random present player, preferably one of the current round, if the
+     * current host is no longer present (left, or disconnected beyond the grace period), whether the
+     * game is in the lobby, running or has ended: only the host can start, extend, end and restart it.
      * Best-effort and only touches the game when a reassignment actually happens.
      *
      * @param gameId game identifier

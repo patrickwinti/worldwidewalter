@@ -353,7 +353,8 @@ chosen number of rounds.
   their seat so a reload can rejoin. The frontend deliberately marks absent, never leaves, on
   unload.
 - The **host** creates the game, and is the only one who may start, extend, end, or restart it. The
-  host role is reassigned to a random present player when the host leaves or their grace period lapses,
+  host role is reassigned to a random present player (of the current round if there is one, so not to somebody
+  who has just joined: `Game.getHostCandidates`) when the host leaves or their grace period lapses,
   in the lobby (`LobbyMaintenanceService`), in a running game and on the final screen
   (`RoundMaintenanceService`). A host who returns later does not get it back.
 

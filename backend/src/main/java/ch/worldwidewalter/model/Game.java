@@ -620,7 +620,7 @@ public class Game {
 
     /**
      * Players who are still present in the game (connected or within the disconnect grace). Used
-     * for the lobby: the start check and for choosing a replacement host.
+     * for the lobby and its start check.
      *
      * @return the present players
      */
@@ -629,6 +629,23 @@ public class Game {
         return players.stream()
                 .filter(player -> player.isPresent(now, DISCONNECT_GRACE))
                 .toList();
+    }
+
+    /**
+     * Who can take over from a host who has gone: the present players of the current round, so that
+     * somebody who is still waiting for their first round does not get to end the game for the
+     * others. Until that round starts, its players are those it waits for, since a newcomer may
+     * enter it while they are still looking at the last results. If there are none, e.g. in the
+     * lobby, it can be everybody present.
+     *
+     * @return the candidates, empty only if nobody is present
+     */
+    public List<Player> getHostCandidates() {
+        List<Player> present = getPresentPlayers();
+        boolean waitingToStart = getCurrentRoundOptional().map(round -> round.getSphinx() == null).orElse(false);
+        Set<String> playing = waitingToStart ? expectedToContinue : activePlayers.keySet();
+        List<Player> candidates = present.stream().filter(player -> playing.contains(player.getId())).toList();
+        return candidates.isEmpty() ? present : candidates;
     }
 
     /**

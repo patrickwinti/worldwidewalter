@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { AuthorGuessDto, PropositionDto, PropositionSelectionDto, RoundDto } from "@api";
 import { Timed } from "../../../../model/timed";
+import { joinGaps } from "../../../../shared/util";
 
 
 @Component({
@@ -60,4 +61,6 @@ export class SelectPropositionComponent {
   private allPropositionsReadOnly(): boolean {
     return this.propositionSelectionDto.propositions.every(proposition => proposition.readOnly);
   }
+
+  protected readonly joinGaps = joinGaps;
 }

@@ -1,4 +1,4 @@
-import { containsVisibleText, hasVisibleText, isNonEmptyString } from "./util";
+import { containsVisibleText, hasVisibleText, isNonEmptyString, joinGaps } from "./util";
 
 describe('hasVisibleText', () => {
   for (const name of [undefined, '', '  ', '\t', '\u00A0', '\u200B', ' \u200B ', '\u200D', '\u3164']) {
@@ -43,5 +43,17 @@ describe('containsVisibleText', () => {
 
   it('should return true if one entry contains non empty string', () => {
     expect(containsVisibleText(['\u200B', 'a'])).toBeTrue();
+  });
+});
+
+describe('joinGaps', () => {
+  it('separates the gaps by commas', () => {
+    expect(joinGaps(['dog'])).toBe('dog');
+    expect(joinGaps(['dog', 'cat'])).toBe('dog, cat');
+  });
+
+  it('shows which gaps were left empty', () => {
+    expect(joinGaps(['', 'cat'])).toBe('…, cat');
+    expect(joinGaps(['dog', ' \u200B', ''])).toBe('dog, …, …');
   });
 });

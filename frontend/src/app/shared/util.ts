@@ -17,6 +17,11 @@ export function containsVisibleText(texts: string[]): boolean {
   return texts.some(hasVisibleText);
 }
 
+/** An answer on one line; "…" stands for a gap left empty, so that one can tell which gap it was. */
+export function joinGaps(gaps: string[]): string {
+  return gaps.map(gap => hasVisibleText(gap) ? gap : '…').join(', ');
+}
+
 /**
  * Brings a game code typed by hand or taken from a link into the form the backend hands out (upper
  * case), so that it can be compared with the code of a remembered game.

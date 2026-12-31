@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { SelectionDto } from "@api";
+import { joinGaps } from "../../../../shared/util";
 
 /**
  * One answer of the finished round: who wrote it, who picked it, what that earned, whom the Sphinx
@@ -18,4 +19,6 @@ export class RevealedAnswerComponent {
   @Input() laughs = 0;
   @Input() laughedByMe = false;
   @Output() laughToggled = new EventEmitter<void>();
+
+  protected readonly joinGaps = joinGaps;
 }

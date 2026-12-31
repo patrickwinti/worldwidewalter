@@ -38,6 +38,17 @@ describe('AuthorGuessComponent', () => {
     expect(Array.from(selects()[0].options, option => option.value)).toEqual(['', 'ann', 'ben']);
   });
 
+  it('shows which gap of an answer was left empty, also to screen readers', () => {
+    fixture = TestBed.createComponent(AuthorGuessComponent);
+    fixture.componentInstance.propositionSelectionDto = {
+      roundId: 'r1', propositions: [{...proposition('p1'), gaps: ['', 'cat']}]
+    };
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.www-choice__text').textContent.trim()).toBe('…, cat');
+    expect(selects()[0].getAttribute('aria-label')).toContain('…, cat');
+  });
+
   it('emits all guesses with every change, also when one is taken back', () => {
     show();
     pick(0, 'ann');

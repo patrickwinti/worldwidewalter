@@ -48,6 +48,16 @@ describe('SelectPropositionComponent', () => {
     });
   });
 
+  it('shows which gap of an answer was left empty', () => {
+    component.currentPlayerId = 'me';
+    component.round = {id: 'r1', sphinx: {id: 'other', playerName: 'Other'}} as RoundDto;
+    component.propositionSelectionDto = {roundId: 'r1', propositions: [
+      {id: 'p1', gaps: ['', 'cat'], numberOfAuthors: 1, readOnly: false, own: false}]};
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('.www-choice__text').textContent.trim()).toBe('…, cat');
+  });
+
   it('lets the Sphinx guess the authors instead of voting', () => {
     component.currentPlayerId = 'me';
     component.round = {id: 'r1', sphinx: {id: 'me', playerName: 'Me'}} as RoundDto;

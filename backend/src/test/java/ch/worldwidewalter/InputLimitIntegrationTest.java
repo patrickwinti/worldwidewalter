@@ -79,6 +79,7 @@ class InputLimitIntegrationTest {
     void submitProposition_rejectsInputThatDoesNotFitThePrompt() throws Exception {
         String gameId = gameService.createGame("Host", Language.EN, Deck.STANDARD, null).getId();
         gameService.getGame(gameId).markStarted(); // bypass the lobby, as GameIntegrationTest does
+        gameService.leaveGame(gameId, gameService.getGame(gameId).getHostId()); // or the round waits for them
         List<Player> players = IntStream.range(0, 4)
                 .mapToObj(i -> gameService.enterGame(gameId, "p" + i))
                 .peek(player -> gameService.enterRound(gameId, player.getId()))

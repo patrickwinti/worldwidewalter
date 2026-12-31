@@ -122,6 +122,7 @@ export const en = {
 
   'proposition.label': 'Your suggestion — what goes in the gap?',
   'proposition.placeholder': 'Walter replacement {number} (max. {max} characters)',
+  'proposition.extraTime': 'Extra time! There is no vote without your answer.',
   'proposition.submit': 'Submit',
   'proposition.sendError': 'Your suggestion could not be sent.',
 
@@ -132,7 +133,7 @@ export const en = {
   'selection.sendError': 'Your pick could not be sent.',
 
   'results.sphinxAnswer': "The Sphinx's answer was",
-  'results.noSphinxAnswer': 'The Sphinx gave no answer',
+  'results.noSphinxAnswer': 'The Sphinx gave no answer, so there was no vote',
   'results.ranking': 'Ranking',
   'results.sphinxPending': 'And the Sphinx said…',
   'results.skip': 'Skip to the answer',
@@ -165,6 +166,9 @@ export const en = {
   'awards.funniestAnswerValue': '{value} laughs',
   'results.lastRound': 'That was the last round. The host can add another one; otherwise the final ranking follows.',
   'results.lastRoundHost': 'That was the last round. Finish here or add another one?',
+  'results.nextRoundWaiting': 'The others are waiting for you. Round {number} starts soon, even without you.',
+  'results.nextRoundStarted': 'Round {number} has started. Join in now!',
+  'results.nextRoundMissed': 'Round {number} is already running. Continue to be in the next one.',
   'results.showFinal': 'Final ranking',
   'results.extend': 'One more round',
 
@@ -194,6 +198,7 @@ export const en = {
   'overlay.waitingForAnswerMany': 'Waiting for answers from {names}',
   'overlay.waitingForPickOne': 'Waiting for a pick from {names}',
   'overlay.waitingForPickMany': 'Waiting for picks from {names}',
+  'overlay.extraTime': 'Extra time for the Sphinx. Waiting for an answer from {names}',
   'overlay.nextRound': 'This round is already running. You will be in the next one',
   'overlay.waitingForExtension': 'The last round is over. Waiting for the host to add another one',
   'overlay.namesAnd': '{names} and {last}',

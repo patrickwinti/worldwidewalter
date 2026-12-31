@@ -4,11 +4,13 @@ import {
   Component,
   EventEmitter,
   Input,
+  OnChanges,
   OnDestroy,
   OnInit,
-  Output
+  Output,
+  SimpleChanges
 } from '@angular/core';
-import { Subject, takeUntil, timer } from "rxjs";
+import { Subscription, timer } from "rxjs";
 
 @Component({
   selector: 'www-count-down',
@@ -16,7 +18,7 @@ import { Subject, takeUntil, timer } from "rxjs";
   changeDetection: ChangeDetectionStrategy.OnPush,
   standalone: false,
 })
-export class CountDownComponent implements OnInit, OnDestroy {
+export class CountDownComponent implements OnInit, OnChanges, OnDestroy {
   /** End of the phase in epoch milliseconds on this device's clock (see withDeadline), if it has one. */
   @Input() deadline?: number;
   @Output() timeoutEmitter = new EventEmitter<void>();
@@ -38,20 +40,32 @@ export class CountDownComponent implements OnInit, OnDestroy {
   private readonly minutesInAnHour = 60;
   private readonly TIMEOUT_REDUCTION = 2 * this.milliSecondsInASecond;
 
-  private readonly destroy$ = new Subject<boolean>();
+  private ticks = new Subscription();
 
   constructor(private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
+    this.start();
+  }
+
+  /** A phase can be extended; the countdown then starts over and reports the new deadline as well. */
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['deadline'] && !changes['deadline'].firstChange) {
+      this.start();
+    }
+  }
+
+  private start(): void {
+    this.ticks.unsubscribe();
+    this.hasTimedOut = false;
     if (this.deadline === undefined) {
       // No deadline for this phase (the backend left it unset) — nothing to count down.
       return;
     }
     this.timeout = this.deadline - this.TIMEOUT_REDUCTION;
     this.startTime = Date.now();
-    timer(0, 1000)
-      .pipe(takeUntil(this.destroy$))
+    this.ticks = timer(0, 1000)
       .subscribe(() => {
         this.timeDifference = this.getTimeDifference();
         this.allocateTimeUnits();
@@ -63,8 +77,7 @@ export class CountDownComponent implements OnInit, OnDestroy {
         if (this.timeDifference < 0) {
           this.secondsToTimeout = 0;
           this.minutesToTimeout = 0;
-          this.destroy$.next(true);
-          this.destroy$.complete();
+          this.ticks.unsubscribe();
         }
       });
   }
@@ -93,8 +106,7 @@ export class CountDownComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.destroy$.next(true);
-    this.destroy$.complete();
+    this.ticks.unsubscribe();
   }
 
   private getTimeDifference(): number {

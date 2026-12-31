@@ -5,6 +5,7 @@ import ch.worldwidewalter.dto.RoundStatusDto.PhaseEnum;
 import ch.worldwidewalter.model.Game;
 import ch.worldwidewalter.model.Player;
 import ch.worldwidewalter.model.Round;
+import ch.worldwidewalter.utils.InstantWrapper;
 
 import java.time.Duration;
 import java.util.List;
@@ -70,7 +71,16 @@ public final class RoundStatusMapper {
                 .roundNumber(game.getRoundNumber())
                 .numberOfRounds(game.getNumberOfRounds())
                 .extensionRemainingMs(game.getExtensionTimeLeft().map(Duration::toMillis).orElse(null))
+                .extraTimeRemainingMs(extraTimeRemainingMs(game))
+                .joinable(game.canRoundBeEntered())
                 .missingPlayers(game.getMissingPlayersCount());
+    }
+
+    private static Long extraTimeRemainingMs(Game game) {
+        return game.getCurrentRoundOptional()
+                .filter(Round::isInExtraTime)
+                .map(round -> Math.max(0, Duration.between(InstantWrapper.getNow(), round.getPropositionSubmissionEnd()).toMillis()))
+                .orElse(null);
     }
 
     private static List<String> names(List<Player> players) {

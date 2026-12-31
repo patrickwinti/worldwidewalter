@@ -183,7 +183,7 @@ ch.worldwidewalter/
   ratelimit/    RateLimitFilter (HTTP), StompRateLimitInterceptor (STOMP frames), RateLimiter,
                 TokenBucket, ClientIpResolver + IpRange, RateLimitProperties, RateLimitConfiguration
   model/        Game, Round, Player, Proposition, Answer (duplicate rules), Prompt, CustomPrompt,
-                WalterText (the placeholder in a sentence), Deck, Language, Award
+                VisibleText (is there anything to see), WalterText (the placeholder in a sentence), Deck, Language, Award
   repository/   GameRepository (Spring Data KeyValue, in-memory), PromptRepository,
                 TextResourceReader (loads deck_en.txt / deck_de.txt and deck_dirty_en.txt / deck_dirty_de.txt)
   api/          generated controller interfaces (target/generated-sources, from api/openapi.yaml)
@@ -201,7 +201,9 @@ ch.worldwidewalter/
   change under a pessimistic lock and saves — never mutate a `Game` fetched via `getGame`.
 - `CleanUpService` removes games idle > `game.idle-time-before-removal` (scheduled via
   `@EnableScheduling`). Every edit counts as activity, so polls must not edit a game they cannot
-  change: players who only wait (e.g. for a third player) do not keep it alive.
+  change: players who only wait (e.g. for a third player) do not count as active. While a player still
+  has a live WebSocket session (`PlayerConnections`; `Player.connected` is also true for somebody who
+  never opened one), a game is kept for `game.idle-time-before-removal-while-connected` instead.
 - **Flood protection** keeps a request flood from exhausting the in-memory state; everything is
   in-process (no external store) and configured under `rate-limit.*`:
   - At most `game.maximum-open-games` games exist at once. `EntityService.saveNewGame` checks the
@@ -305,9 +307,23 @@ phase never reopens; a player who returns after the propositions closed may stil
 answer gets a **409**. `RoundMaintenanceService` also re-broadcasts the round status, without editing
 the game, when the present players of a running game changed.
 
+**The sphinx** is drawn at random among the present players who are due (`RoundServiceImpl.selectSphinx`):
+everybody has their turn before anybody has another one, and a new cycle does not begin with the previous
+sphinx if somebody else is due. The first round waits for everybody present in the lobby, like later ones
+for the players of the round before (`Game.allExpectedPlayersEntered`, with `round.continue-wait-duration`
+as backstop), or else only the quickest devices could provide its sphinx.
+
+**Extra time:** the vote never opens without the sphinx's answer. If it is missing when the time is up, the
+sphinx alone gets `round.sphinx-extra-time` more (`Round.isInExtraTime`), once per round. An absent sphinx's
+extra time starts as soon as nobody present has anything left to do. Their answer opens the vote at once,
+with its full time. Without one, or as soon as they leave the game, the round is over without a vote or
+points. `Round` works the extra time out from the clock; `Game.closeCompletedPhase` records and announces it.
+
 **Latecomers:** who joins or comes back while a round is past its answers gets a **425** and so enters
 the next one by themselves. They do not open it as long as a player of the last round may still be looking
 at the results (`Game.mayOpenNextRound`), and it waits for exactly those players (`expectedToContinue`).
+Who joins while a round holds an answer of somebody who has left is a latecomer as well
+(`Game.canEnterCurrentRound`): it may be the same person, coming back for a second answer.
 
 **End of the game:** a game lasts `Game.numberOfRounds` rounds, chosen at creation
 (`GameCreationRequestDto.numberOfRounds`, 1–50, default `game.default-number-of-rounds`). In the last
@@ -353,7 +369,8 @@ chosen number of rounds.
   still count towards the limit. Server broadcasts use the broker channel and are not affected.
 - `/topic/games/{gameId}/lobby` → `LobbyDto` (players present, host, started/ended, minimum).
 - `/topic/games/{gameId}/round` → `RoundStatusDto` (phase, expected/completed counts, names still
-  being waited for, host, round number and total, gameStarted, gameEnded, time left to extend).
+  being waited for, host, round number and total, gameStarted, gameEnded, time left to extend, time
+  left of the extra time, whether the round can still be entered).
 - `/topic/games/{gameId}/laughs` → `LaughsDto` (counts of one finished round, named by `roundId`: players
   may be looking at different rounds). `AnswerRevealComponent` follows it while the results are open.
 - Broadcasts carry the whole state, so the last one must be the newest: `GameNotifierImpl` reads and
@@ -366,7 +383,7 @@ chosen number of rounds.
   (`WsService.getConnectedObservable()`); otherwise a missed start would strand the player there.
 - `GameStatusService` (frontend) is the only subscriber of the round topic, for as long as the game
   container is on screen, with a `GET /games/{id}/rounds/status` snapshot at the start and after every
-  (re)connect; the results and the final screen also poll it every 2 s. It moves the client to the
+  (re)connect; the answer screen, the results and the final screen also poll it every 2 s. It moves the client to the
   final screen or back to the lobby, whatever it is doing. `OverlaySpinnerComponent` names the players a
   round is waiting for from it, `GameProgressComponent` shows the round number and the host's controls.
 
@@ -416,9 +433,11 @@ cannot be reached (no response, 502–504), so they must stay idempotent.
 **Configuration** (`backend/src/main/resources/application.properties`; the `dev` profile in
 `application-dev.properties` shortens the timers and lowers the player cap):
 - `round.proposition-submission-duration=5m`, `round.selection-submission-duration=1m`
+- `round.sphinx-extra-time=1m`
 - `round.enter-limit-duration=3m`, `round.continue-wait-duration=45s`
 - `round.extension-wait-duration=2m`, `game.default-number-of-rounds=10`
-- `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`
+- `game.minimum-players=3`, `game.maximum-players=12`, `game.idle-time-before-removal=30m`,
+  `game.idle-time-before-removal-while-connected=6h`
 - `game.maximum-open-games=500` (global cap; 503 beyond it)
 - `game.custom-prompts.maximum-per-player=2`, `game.custom-prompts.maximum-per-game=40`,
   `game.custom-prompts.maximum-gaps=3`; the maximum length (200) is in `api/`, like the 20 for names and the 42 for answers
@@ -487,6 +506,12 @@ api/        GENERATED from api/openapi.yaml — git-ignored, never edit, import 
 - `RoundDto.nextStep` (propose / select / results) tells a client where the player left off, so a
   reload continues the running round in any phase. The first `enterRound` of a page load passes
   `resume=true`, or a reload at the results would already start the next round.
+- `ResultContainerComponent` tells a player who is still at the results that the next round waits, has
+  started or is under way (from the round status). It does not move them on: somebody who has put the phone
+  down would hold up everybody in the round.
+- `RoundComponent` follows the round status (polled too) while a player is writing, and moves them on when their
+  answer is no longer accepted, e.g. because the sphinx has left. It keeps the sphinx on the answer screen when the
+  time runs out without an answer, until the extra time starts (`extraTimeRemainingMs`), and when sending it failed.
 - `AnswerRevealComponent` plays the reveal locally from the round results: least picked proposition
   first, the sphinx's last, then the projected ranking and "Continue". It can be skipped, is not played
   with `prefers-reduced-motion`, and its progress is kept in `sessionStorage` (`shared/reveal-progress.ts`)

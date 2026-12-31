@@ -27,6 +27,7 @@ class RoundTest {
     private static final Duration PROPOSITION_DURATION = Duration.ofMinutes(40);
     private static final Duration PROPOSITION_ENTER_LIMIT = Duration.ofMinutes(10);
     private static final Duration SUBMISSION_DURATION = Duration.ofMinutes(10);
+    private static final Duration SPHINX_EXTRA_TIME = Duration.ofMinutes(1);
     private static final Duration CONTINUE_WAIT_DURATION = Duration.ofSeconds(45);
     
     @BeforeEach
@@ -75,7 +76,7 @@ class RoundTest {
         offsetFixedClockBy(PROPOSITION_DURATION.minus(1, ChronoUnit.MINUTES));
         
         assertTrue(round.acceptsPropositions());
-        round.addProposition(createProposition("1", "Fish "));
+        round.addProposition(createProposition(round.getSphinx().getId(), "Fish "));
         
         assertTrue(round.acceptsPropositions());
         offsetFixedClockBy(PROPOSITION_DURATION);
@@ -89,7 +90,7 @@ class RoundTest {
         round.setSphinx(createPlayer());
         assertTrue(round.acceptsPropositions());
         
-        round.addProposition(createProposition("1", "Joseph"));
+        round.addProposition(createProposition(round.getSphinx().getId(), "Joseph"));
         
         assertTrue(round.acceptsPropositions());
         offsetFixedClockBy(PROPOSITION_DURATION);
@@ -155,6 +156,7 @@ class RoundTest {
     void closingThePropositionPhaseStartsTheSelectionWindowFromThatMoment() {
         Round round = getRound();
         round.setSphinx(createPlayer());
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
         Duration answeredAfter = Duration.ofMinutes(3);
         
         offsetFixedClockBy(answeredAfter);
@@ -171,6 +173,7 @@ class RoundTest {
     void closingThePropositionPhaseTwiceKeepsTheFirstDeadline() {
         Round round = getRound();
         round.setSphinx(createPlayer());
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
         offsetFixedClockBy(Duration.ofMinutes(3));
         round.closePropositionPhase();
         Instant selectionEnd = round.getSelectionSubmissionEnd();
@@ -285,6 +288,7 @@ class RoundTest {
         assertFalse(round.isFinishedAt(getFixedClockInstant()));
 
         round.setSphinx(createPlayer());
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
         round.closePropositionPhase();
         round.closeSelectionPhase();
 
@@ -308,8 +312,84 @@ class RoundTest {
         assertFalse(round.hasParticipant("carol"));
     }
 
+    @Test
+    void theSphinxGetsExtraTimeOnceTheOthersHaveHadTheirs() {
+        Round round = getRound();
+        round.setSphinx(createPlayer());
+        Instant deadline = getFixedClockInstant().plus(PROPOSITION_DURATION);
+        assertEquals(deadline, round.getPropositionSubmissionEnd());
+        assertFalse(round.isInExtraTime());
+
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        assertTrue(round.isInExtraTime());
+        assertTrue(round.acceptsPropositions());
+        assertFalse(round.acceptsSelections());
+        assertEquals(deadline.plus(SPHINX_EXTRA_TIME), round.getPropositionSubmissionEnd());
+
+        // Recording it a moment later must neither extend it further nor grant it again.
+        offsetFixedClockBy(PROPOSITION_DURATION.plusSeconds(2));
+        round.startExtraTime();
+        round.startExtraTime();
+        assertEquals(deadline.plus(SPHINX_EXTRA_TIME), round.getPropositionSubmissionEnd());
+    }
+
+    @Test
+    void theRoundEndsWithoutAVoteIfTheSphinxNeverAnswers() {
+        Round round = getRound();
+        round.setSphinx(createPlayer());
+        round.addProposition(createProposition("voter", "a"));
+
+        offsetFixedClockBy(PROPOSITION_DURATION.plus(SPHINX_EXTRA_TIME));
+
+        assertFalse(round.acceptsPropositions());
+        assertFalse(round.acceptsSelections());
+        assertFalse(round.isInExtraTime());
+        assertTrue(round.isFinished());
+        assertEquals(getFixedClockInstant().plus(PROPOSITION_DURATION).plus(SPHINX_EXTRA_TIME), round.getSelectionSubmissionEnd());
+    }
+
+    @Test
+    void anAnswerInTheExtraTimeStillGivesTheVoteItsFullTime() {
+        Round round = getRound();
+        round.setSphinx(createPlayer());
+        offsetFixedClockBy(PROPOSITION_DURATION.plusSeconds(20));
+        round.startExtraTime();
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
+
+        round.closePropositionPhase();
+
+        assertTrue(round.acceptsSelections());
+        assertEquals(getFixedClockInstant().plus(PROPOSITION_DURATION).plusSeconds(20).plus(SUBMISSION_DURATION),
+                round.getSelectionSubmissionEnd());
+    }
+
+    @Test
+    void theAnswersDoNotCloseWithoutTheSphinxAndACancelledRoundIsOver() {
+        Round round = getRound();
+        round.setSphinx(createPlayer());
+
+        round.closePropositionPhase();
+        assertTrue(round.acceptsPropositions());
+
+        round.cancelWithoutSphinxAnswer();
+        assertTrue(round.isFinished());
+        assertFalse(round.acceptsSelections());
+    }
+
+    @Test
+    void aRoundTheSphinxAnsweredInIsNotCancelled() {
+        Round round = getRound();
+        round.setSphinx(createPlayer());
+        round.addProposition(createProposition(round.getSphinx().getId(), "a"));
+
+        round.cancelWithoutSphinxAnswer();
+
+        assertTrue(round.acceptsPropositions());
+    }
+
     private static Round getRound() {
         return new Round(ID, PROMPT, PROPOSITION_DURATION, PROPOSITION_ENTER_LIMIT, SUBMISSION_DURATION,
-                CONTINUE_WAIT_DURATION);
+                CONTINUE_WAIT_DURATION, SPHINX_EXTRA_TIME);
     }
 }

@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import static ch.worldwidewalter.TestHelper.*;
 import static ch.worldwidewalter.TimeHelper.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RoundStatusMapperTest {
 
@@ -40,6 +41,31 @@ class RoundStatusMapperTest {
         assertEquals(1, status.getCompleted());
         assertEquals(4, status.getExpected());
         assertEquals(3, status.getWaitingFor().size());
+    }
+
+    @Test
+    void tellsHowLongThePlayersCanStillEnterTheRound() {
+        var ctx = startRound();
+        assertEquals(true, RoundStatusMapper.toDto(ctx.game).getJoinable());
+
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.minusSeconds(1));
+        assertEquals(false, RoundStatusMapper.toDto(ctx.game).getJoinable());
+    }
+
+    @Test
+    void showsTheExtraTimeOnlyWhileItRuns() {
+        var ctx = startRound();
+        assertNull(RoundStatusMapper.toDto(ctx.game).getExtraTimeRemainingMs());
+
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plusSeconds(15));
+        var extraTime = RoundStatusMapper.toDto(ctx.game);
+        assertEquals(DEFAULT_SPHINX_EXTRA_TIME.minusSeconds(15).toMillis(), extraTime.getExtraTimeRemainingMs());
+        assertEquals(List.of(ctx.round.getSphinx().getName()), extraTime.getWaitingFor());
+
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plus(DEFAULT_SPHINX_EXTRA_TIME));
+        var over = RoundStatusMapper.toDto(ctx.game);
+        assertNull(over.getExtraTimeRemainingMs());
+        assertEquals(PhaseEnum.FINISHED, over.getPhase());
     }
 
     @Test

@@ -108,6 +108,8 @@ describe('EnterPropositionComponent', () => {
       show(1);
       type(0, '  ');
       enter(0);
+      type(0, '\u200B');
+      enter(0);
       type(0, 'one');
       enter(0, {isComposing: true});
       enter(0, {repeat: true});

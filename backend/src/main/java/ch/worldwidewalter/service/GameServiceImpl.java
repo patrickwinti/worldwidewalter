@@ -280,7 +280,7 @@ class GameServiceImpl implements GameService {
                 game.addRound(round);
                 game.moveToActivePlayers(playerEnteringRound);
                 LOGGER.log(Level.INFO, "Creating a new round for game {0}", gameId);
-            } else if (game.canRoundBeEntered()) {
+            } else if (game.canEnterCurrentRound(playerId)) {
                 game.moveToActivePlayers(playerEnteringRound);
                 roundService.selectSphinx(game);
                 LOGGER.log(Level.INFO, "Adding player to round {0}", gameId);
@@ -290,7 +290,7 @@ class GameServiceImpl implements GameService {
                 LOGGER.info("Round is full, player cannot join");
                 throw new GameError.FullCapacityException();
             } else {
-                // Too late for this round. They keep asking and so get into the next one by themselves.
+                // Too late for this round, or not allowed into it. They keep asking and so get into the next one by themselves.
                 throw new RoundError.IllegalStateException();
             }
             return game;

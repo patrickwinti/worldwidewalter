@@ -2,23 +2,19 @@ export function isNonEmptyString(input: any): boolean {
   return input !== undefined && typeof(input) === 'string' && input.trim().length > 0;
 }
 
-/** Everything drawn as nothing; the backend has the same list in PlayerName. */
+/** Everything drawn as nothing; the backend has the same list in VisibleText. */
 const INVISIBLE = /[\s\p{Z}\p{Cc}\p{Cf}\u034F\u115F\u1160\u2800\u3164\uFFA0\uFE00-\uFE0F]/gu;
 
 /**
- * Whether a name has anything to see in it: more than spaces, zero-width characters and the like.
+ * Whether a text has anything to see in it: more than spaces, zero-width characters and the like.
  */
-export function isVisibleName(name: string | undefined): boolean {
-  return !!name && name.replace(INVISIBLE, '').length > 0;
+export function hasVisibleText(text: string | undefined): boolean {
+  return !!text && text.replace(INVISIBLE, '').length > 0;
 }
 
-export function containsNonEmptyString(listOfStrings: string[]): boolean {
-  for (let s of listOfStrings) {
-    if (isNonEmptyString(s)) {
-      return true;
-    }
-  }
-  return false;
+/** Whether at least one of the texts, e.g. the gaps of an answer, has anything to see in it. */
+export function containsVisibleText(texts: string[]): boolean {
+  return texts.some(hasVisibleText);
 }
 
 /**

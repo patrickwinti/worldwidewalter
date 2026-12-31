@@ -119,6 +119,9 @@ export class OverlaySpinnerComponent implements OnInit, OnDestroy {
         { count: this.missingPlayers, code: this.gameId });
     }
     const names = this.status?.waitingFor ?? [];
+    if (this.status?.extraTimeRemainingMs != null && names.length > 0) {
+      return this.languageService.t('overlay.extraTime', { names: this.formatNames(names) });
+    }
     return names.length > 0
       ? this.languageService.t(waitingKeyFor(this.status?.phase, names.length), { names: this.formatNames(names) })
       : this.languageService.t('overlay.waiting');

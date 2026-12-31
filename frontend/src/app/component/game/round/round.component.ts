@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, Input, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, OnDestroy, OnInit } from '@angular/core';
 import { StateService } from "../../../service/state.service";
 import { GameService } from "../../../service/game.service";
-import { AuthorGuessDto, PropositionSelectionDto, PropositionSubmissionDto, RoundDto } from "@api";
+import { GameStatusService } from "../../../service/game-status.service";
+import { AuthorGuessDto, PropositionSelectionDto, PropositionSubmissionDto, RoundDto, RoundStatusDto } from "@api";
 import { GameState } from "../../../model/game-state";
 import { Timed } from "../../../model/timed";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { catchError, EMPTY, filter, firstValueFrom, Observable, Subject, take, takeUntil } from "rxjs";
-import { containsNonEmptyString, isNonEmptyString } from "../../../shared/util";
+import { catchError, EMPTY, filter, firstValueFrom, ignoreElements, merge, Observable, Subject, take, takeUntil } from "rxjs";
+import { containsVisibleText, isNonEmptyString } from "../../../shared/util";
 import { LanguageService } from "../../../service/language.service";
 import { GameNotification, NotificationService } from "../../../service/notification.service";
 import { TurnSignalService } from "../../../service/turn-signal.service";
@@ -14,6 +15,15 @@ import { TurnSignalService } from "../../../service/turn-signal.service";
 /** The interceptor has already taken the player to the final screen then. */
 function isGameEnded(error: unknown): boolean {
   return error instanceof HttpErrorResponse && error.status === HttpStatusCode.Gone;
+}
+
+/** Answers to a submission after which another attempt would be refused as well. */
+const FINAL_STATUS: number[] = [
+  HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict, HttpStatusCode.Gone
+];
+
+function canTryAgain(error: unknown): boolean {
+  return !(error instanceof HttpErrorResponse && FINAL_STATUS.includes(error.status));
 }
 
 @Component({
@@ -29,6 +39,11 @@ export class RoundComponent implements OnInit, OnDestroy {
 
   propositionSelectionDto$: Observable<Timed<PropositionSelectionDto>>;
   stateObservable$: Observable<GameState>;
+  /**
+   * Until when the sphinx can still answer once the regular time is up, on this device's clock.
+   * Kept as first reported, so the countdown does not start over with every update.
+   */
+  extraTimeDeadline?: number;
 
   private readonly destroy$ = new Subject<void>();
   /** A submission may take a while on a bad connection; the expiring timer must not repeat it. */
@@ -41,7 +56,9 @@ export class RoundComponent implements OnInit, OnDestroy {
               private gameService: GameService,
               private notificationService: NotificationService,
               private languageService: LanguageService,
-              private turnSignalService: TurnSignalService) {
+              private turnSignalService: TurnSignalService,
+              private gameStatusService: GameStatusService,
+              private cd: ChangeDetectorRef) {
   }
 
   ngOnInit(): void {
@@ -64,6 +81,7 @@ export class RoundComponent implements OnInit, OnDestroy {
         takeUntil(this.destroy$)
       ).subscribe(() => this.advanceSphinxWhenSelectionsComplete());
     }
+    this.followStatusWhileWriting();
   }
 
   ngOnDestroy(): void {
@@ -96,8 +114,12 @@ export class RoundComponent implements OnInit, OnDestroy {
     if (this.submitting) {
       return;
     }
+    if (!containsVisibleText(gapReplacements) && this.isSphinx() && this.extraTimeDeadline === undefined) {
+      // The time is up, but there is no vote without the sphinx: their extra time is about to start.
+      return;
+    }
     this.submitting = true;
-    if (containsNonEmptyString(gapReplacements)) {
+    if (containsVisibleText(gapReplacements)) {
       try {
         await firstValueFrom(this.gameService.submitProposition(this.round.id, {
           gaps: gapReplacements
@@ -107,6 +129,11 @@ export class RoundComponent implements OnInit, OnDestroy {
           kind: 'proposition-not-submitted',
           message: this.languageService.t('proposition.sendError')
         });
+        if (this.isSphinx() && canTryAgain(error)) {
+          // Everybody depends on this answer, so the sphinx stays here with what they have typed.
+          this.submitting = false;
+          return;
+        }
       }
     }
     this.submitting = false;
@@ -152,6 +179,32 @@ export class RoundComponent implements OnInit, OnDestroy {
   private notifyNotSubmitted(error: unknown, notification: GameNotification): void {
     if (!isGameEnded(error)) {
       this.notificationService.notify(notification);
+    }
+  }
+
+  /**
+   * While the player is writing, watches for the round to go on without their answer, e.g. because the
+   * sphinx has left, and for the extra time of the sphinx to start.
+   */
+  private followStatusWhileWriting(): void {
+    const answered$ = this.stateObservable$.pipe(filter(state => state !== GameState.ENTER_PROPOSITION));
+    merge(this.gameStatusService.getStatusObservable(), this.gameStatusService.keepFresh().pipe(ignoreElements())).pipe(
+      takeUntil(merge(answered$, this.destroy$))
+    ).subscribe(status => this.onStatusWhileWriting(status));
+  }
+
+  private onStatusWhileWriting(status: RoundStatusDto | null): void {
+    if (this.submitting || status?.roundNumber === undefined || this.round.roundNumber === undefined
+      || status.roundNumber < this.round.roundNumber) {
+      return;
+    }
+    if (status.roundNumber > this.round.roundNumber || status.phase === RoundStatusDto.PhaseEnum.SELECTIONS
+      || status.phase === RoundStatusDto.PhaseEnum.FINISHED) {
+      // Loading the answers finds out whether to show the vote, the results or the next round.
+      this.stateService.setState(GameState.SELECT_PROPOSITION);
+    } else if (this.isSphinx() && status.extraTimeRemainingMs != null && this.extraTimeDeadline === undefined) {
+      this.extraTimeDeadline = Date.now() + status.extraTimeRemainingMs;
+      this.cd.markForCheck();
     }
   }
 

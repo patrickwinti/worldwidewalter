@@ -52,11 +52,11 @@ public interface RoundService {
      *
      * @param roundId  round identifier
      * @param playerId player identifier
-     * @param gaps     one entry per walter of the round's prompt, at least one of them visible
+     * @param gaps     one entry per walter of the round's prompt, at least one of them not blank
      * @throws RoundError.NotFoundException      if round is not found
      * @throws PlayerError.NotFoundException     if player is not found
      * @throws PropositionError.InvalidException if the gaps do not match the prompt's walters,
-     *                                           contain null or have nothing visible
+     *                                           contain null or are all blank
      * @throws RoundError.IllegalStateException  if the round has no sphinx yet
      * @throws RoundError.ConflictException      if the player already submitted a different
      *                                           proposition, or the proposition phase is over

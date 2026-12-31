@@ -64,6 +64,8 @@ describe('LobbyComponent', () => {
     stateService.getGameId.and.returnValue('WXYZ');
     stateService.getPlayerId.and.returnValue('host-1');
     gameService.getLobby.and.returnValue(of(lobby({})));
+    // Asked for every few seconds, so also in tests that let time pass for another reason.
+    gameService.refreshLobby.and.returnValue(of(lobby({})));
     gameService.getCustomPrompts.and.returnValue(
       of({prompts: [], maximumPerPlayer: 2, maximumPerGame: 40, maximumGaps: 3}));
   });

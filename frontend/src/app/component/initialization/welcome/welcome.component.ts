@@ -4,7 +4,7 @@ import { InitializationState } from "../../../model/initialization-state";
 import { firstValueFrom } from "rxjs";
 import { StateService } from "../../../service/state.service";
 import { HttpErrorResponse, HttpStatusCode } from "@angular/common/http";
-import { isNonEmptyString, isVisibleText } from "../../../shared/util";
+import { hasVisibleText, isNonEmptyString } from "../../../shared/util";
 import { DEFAULT_ROUNDS, MAX_NAME_LENGTH, MAX_ROUNDS, MIN_ROUNDS } from "../../../shared/settings";
 import { LanguageService } from "../../../service/language.service";
 import { isSeatGone, SavedSession, SessionService } from "../../../service/session.service";
@@ -79,7 +79,7 @@ export class WelcomeComponent implements OnInit {
   }
 
   get canCreateGame(): boolean {
-    return isVisibleText(this.playerName);
+    return hasVisibleText(this.playerName);
   }
 
   /**
@@ -88,7 +88,7 @@ export class WelcomeComponent implements OnInit {
    */
   async requestNewGame() {
     const name = this.playerName.trim();
-    if (!isVisibleText(name)) {
+    if (!hasVisibleText(name)) {
       return;
     }
     await firstValueFrom(this.gameService.requestNewGame(name, this.languageService.language(), this.deck,

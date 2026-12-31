@@ -88,6 +88,26 @@ describe('ShowRankingComponent', () => {
       expect(fixture.nativeElement.querySelector('.www-dock p')).toBeNull();
     });
 
+    it('tells a player who is still here how far the next round has got', () => {
+      const PhaseEnum = RoundStatusDto.PhaseEnum;
+      const notice = () => component.nextRoundNotice?.key;
+      component.round = {id: 'round', roundNumber: 1} as RoundDto;
+      show({roundNumber: 1, phase: PhaseEnum.FINISHED, joinable: false});
+      expect(notice()).toBeUndefined();
+
+      show({roundNumber: 2, phase: PhaseEnum.WAITING_FOR_PLAYERS, joinable: true});
+      expect(notice()).toBe('results.nextRoundWaiting');
+      show({roundNumber: 2, phase: PhaseEnum.PROPOSITIONS, joinable: true});
+      expect(notice()).toBe('results.nextRoundStarted');
+      expect(fixture.nativeElement.querySelector('.www-dock p').textContent).toContain('2');
+      show({roundNumber: 2, phase: PhaseEnum.SELECTIONS, joinable: false});
+      expect(notice()).toBe('results.nextRoundMissed');
+      expect(button().disabled).toBeFalse();
+
+      show({roundNumber: 2, phase: PhaseEnum.WAITING_FOR_PLAYERS, joinable: true, missingPlayers: 1});
+      expect(notice()).toBeUndefined();
+    });
+
     it('stays possible while the status is not known', () => {
       show(null);
       expect(button().disabled).toBeFalse();

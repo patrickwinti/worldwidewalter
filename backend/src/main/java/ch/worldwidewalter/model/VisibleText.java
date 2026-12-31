@@ -3,8 +3,8 @@ package ch.worldwidewalter.model;
 import java.util.regex.Pattern;
 
 /**
- * Tells whether a text shows anything. {@link String#isBlank()} does not know the characters that
- * are drawn as nothing, such as the zero-width space.
+ * Tells whether a text has anything to see in it. {@code String.isBlank()} does not know zero-width
+ * characters and the like.
  */
 public final class VisibleText {
     /**
@@ -13,18 +13,18 @@ public final class VisibleText {
      */
     static final String INVISIBLE_CHARACTERS =
             "\\p{Cc}\\p{Cf}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0\\uFE00-\\uFE0F";
-    private static final Pattern VISIBLE = Pattern.compile("[^\\s\\p{Z}" + INVISIBLE_CHARACTERS + "]");
+    private static final Pattern NOTHING_TO_SEE = Pattern.compile("[\\s\\p{Z}" + INVISIBLE_CHARACTERS + "]*");
 
     private VisibleText() {
     }
 
     /**
-     * Whether there is anything to see in the text.
+     * Whether a text consists of nothing but spaces and invisible characters.
      *
      * @param text what a player typed
-     * @return false if it consists of nothing but spaces and invisible characters
+     * @return true if the others would see nothing
      */
-    public static boolean isVisible(String text) {
-        return VISIBLE.matcher(text).find();
+    public static boolean isInvisible(String text) {
+        return NOTHING_TO_SEE.matcher(text).matches();
     }
 }

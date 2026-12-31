@@ -6,6 +6,7 @@ import { GameService } from "../../../service/game.service";
 import { GameStatusService } from "../../../service/game-status.service";
 import { GameState } from "../../../model/game-state";
 import { SessionService } from "../../../service/session.service";
+import { TranslationKey } from "../../../i18n/en";
 
 @Component({
   selector: 'www-result-container',
@@ -19,6 +20,8 @@ export class ResultContainerComponent implements OnInit, OnDestroy {
   /** How many players the next round still lacks; continuing is pointless until they are there. */
   missingPlayers = 0;
   isHost = false;
+  /** Tells a player still looking at the results that the others have gone on; undefined if they have not. */
+  nextRoundNotice?: { key: TranslationKey, number: number };
   /**
    * Until when the host can still add a round, on this device's clock; set only once the last round
    * is over. Kept as first reported, so the countdown does not jump with every update.
@@ -47,9 +50,26 @@ export class ResultContainerComponent implements OnInit, OnDestroy {
   private onStatus(status: RoundStatusDto | null): void {
     this.missingPlayers = status?.missingPlayers ?? 0;
     this.isHost = this.gameStatusService.isHost(status);
+    this.nextRoundNotice = this.noticeFor(status);
     this.extensionDeadline = status?.extensionRemainingMs == null ? undefined
       : this.extensionDeadline ?? Date.now() + status.extensionRemainingMs;
     this.cd.markForCheck();
+  }
+
+  /**
+   * The next round does not wait forever, but nobody is moved into it by themselves: a player who
+   * has put the phone down would then keep everybody waiting for their answer.
+   */
+  private noticeFor(status: RoundStatusDto | null): { key: TranslationKey, number: number } | undefined {
+    const number = status?.roundNumber;
+    if (number === undefined || this.round?.roundNumber === undefined || number <= this.round.roundNumber
+      || this.missingPlayers > 0) {
+      return undefined;
+    }
+    if (status?.phase === RoundStatusDto.PhaseEnum.WAITING_FOR_PLAYERS) {
+      return { key: 'results.nextRoundWaiting', number };
+    }
+    return { key: status?.joinable ? 'results.nextRoundStarted' : 'results.nextRoundMissed', number };
   }
 
   extendGame(): void {

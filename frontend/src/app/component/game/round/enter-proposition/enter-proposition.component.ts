@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, EventEmitter, Input, On
 import { RoundDto } from "@api";
 import { Timed } from "../../../../model/timed";
 import { WalterReplacement } from "../../../../model/walterReplacement";
-import { containsVisibleText, isVisibleText } from "../../../../shared/util";
+import { containsVisibleText, hasVisibleText } from "../../../../shared/util";
 import { MAX_INPUT_LENGTH } from "../../../../shared/settings";
 
 @Component({
@@ -13,6 +13,8 @@ import { MAX_INPUT_LENGTH } from "../../../../shared/settings";
 })
 export class EnterPropositionComponent implements OnInit {
   @Input() round: Timed<RoundDto>;
+  /** End of the extra time the sphinx gets once the regular time is up, if it has started. */
+  @Input() extraTimeDeadline?: number;
   @Output() propositionEmitter = new EventEmitter<string[]>();
   @ViewChildren('gap') gaps: QueryList<ElementRef<HTMLInputElement>>;
 
@@ -37,7 +39,7 @@ export class EnterPropositionComponent implements OnInit {
   nextEmptyGap(index: number): number | undefined {
     const others = this.proposition.map((_, i) => i).filter(i => i !== index);
     return [...others.filter(i => i > index), ...others.filter(i => i < index)]
-      .find(i => !isVisibleText(this.proposition[i].text));
+      .find(i => !hasVisibleText(this.proposition[i].text));
   }
 
   /**
@@ -52,7 +54,7 @@ export class EnterPropositionComponent implements OnInit {
     const next = this.nextEmptyGap(index);
     if (next !== undefined) {
       this.gaps.get(next)?.nativeElement.focus();
-    } else if (isVisibleText(this.proposition[index].text)) {
+    } else if (hasVisibleText(this.proposition[index].text)) {
       // Closes the keyboard, so that the player sees what they are waiting for.
       (event.target as HTMLElement).blur();
       this.emitProposition();

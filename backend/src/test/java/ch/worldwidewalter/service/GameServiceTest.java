@@ -303,6 +303,7 @@ class GameServiceTest {
         game.addRound(round);
         players.forEach(game::moveToActivePlayers);
         round.setSphinx(players.getFirst());
+        round.addProposition(createProposition(players.getFirst().getId(), "a"));
         round.closePropositionPhase();
         round.closeSelectionPhase();
         return round;

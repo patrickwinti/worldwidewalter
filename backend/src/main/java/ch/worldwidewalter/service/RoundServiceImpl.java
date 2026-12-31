@@ -7,6 +7,7 @@ import ch.worldwidewalter.model.Prompt;
 import ch.worldwidewalter.model.Proposition;
 import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.model.VisibleText;
+import ch.worldwidewalter.utils.RandomProvider;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +22,7 @@ class RoundServiceImpl implements RoundService {
     private final EntityService entityService;
     private final EvaluationService evaluationService;
     private final GameNotifier gameNotifier;
+    private final RandomProvider randomProvider;
     
     /**
      * Constructs a RoundServiceImpl object with the specified GameProperties and EntityService instances.
@@ -31,11 +33,13 @@ class RoundServiceImpl implements RoundService {
     RoundServiceImpl(GameProperties gameProperties,
                      EntityService entityService,
                      EvaluationService evaluationService,
-                     GameNotifier gameNotifier) {
+                     GameNotifier gameNotifier,
+                     RandomProvider randomProvider) {
         this.gameProperties = gameProperties;
         this.entityService = entityService;
         this.evaluationService = evaluationService;
         this.gameNotifier = gameNotifier;
+        this.randomProvider = randomProvider;
     }
     
     @Override
@@ -43,6 +47,8 @@ class RoundServiceImpl implements RoundService {
         if (!game.hasEnoughPlayers()) return;
         // Do not start the round until everyone who played the previous round has re-entered.
         if (!game.allExpectedPlayersEntered()) return;
+        var round = game.getCurrentRoundOptional();
+        if (round.isEmpty() || round.get().getSphinx() != null) return;
 
         // Entering the round is not enough: somebody who has dropped out since would leave it without
         // an answer to find. They keep their turn for a later round.
@@ -54,27 +60,34 @@ class RoundServiceImpl implements RoundService {
             game.setSphinxCandidates(new HashMap<>());
             sphinxCandidates = game.getSphinxCandidates();
         }
-        if (sphinxCandidates.isEmpty()) return;
-        
-        var round = game.getCurrentRoundOptional();
-        if (round.isEmpty() || round.get().getSphinx() != null) return;
-        
-        var temp = new HashMap<>(sphinxCandidates);
-        Player sphinx = null;
-        do {
-            var player = Collections.min(temp.entrySet(), Map.Entry.comparingByValue());
-            temp.remove(player.getKey());
-            if (presentPlayerIds.contains(player.getKey().getId())) {
-                if (player.getValue() > ONE_ROUND_LEFT) {
-                    sphinxCandidates.put(player.getKey(), player.getValue() - 1);
-                } else {
-                    sphinxCandidates.remove(player.getKey());
-                }
-                sphinx = player.getKey();
-            }
-        } while (!temp.isEmpty() && sphinx == null);
+        var presentCandidates = new HashMap<>(sphinxCandidates);
+        presentCandidates.keySet().removeIf(player -> !presentPlayerIds.contains(player.getId()));
+        if (presentCandidates.isEmpty()) return;
+
+        Player sphinx = pickSphinx(presentCandidates, game.getPreviousSphinx().orElse(null));
+        int turnsLeft = presentCandidates.get(sphinx);
+        if (turnsLeft > ONE_ROUND_LEFT) {
+            sphinxCandidates.put(sphinx, turnsLeft - 1);
+        } else {
+            sphinxCandidates.remove(sphinx);
+        }
         game.setSphinxCandidates(sphinxCandidates);
         round.get().setSphinx(sphinx);
+    }
+
+    /**
+     * Picks at random among the candidates who are due, i.e. have the fewest turns left. A new cycle
+     * may begin with the player who was the last of the previous one; they are passed over, unless
+     * nobody else is due.
+     */
+    private Player pickSphinx(Map<Player, Integer> candidates, Player previousSphinx) {
+        int fewestTurnsLeft = Collections.min(candidates.values());
+        List<Player> due = candidates.keySet().stream()
+                .filter(player -> candidates.get(player) == fewestTurnsLeft)
+                .toList();
+        List<Player> others = due.stream().filter(player -> !player.equals(previousSphinx)).toList();
+        List<Player> choice = others.isEmpty() ? due : others;
+        return choice.get(randomProvider.getRandomIndex(choice.size()));
     }
     
     @Override
@@ -84,12 +97,15 @@ class RoundServiceImpl implements RoundService {
                 gameProperties.getPropositionSubmissionDuration(),
                 gameProperties.getRoundEnterLimitDuration(),
                 gameProperties.getSelectionSubmissionDuration(),
-                gameProperties.getContinueWaitDuration());
+                gameProperties.getContinueWaitDuration(),
+                gameProperties.getSphinxExtraTime());
     }
     
     @Override
     public void submitProposition(@NotNull String roundId, @NotNull String playerId, @NotNull List<String> gaps) {
         verifyPlayerIsActive(roundId, playerId);
+        // The extra time of the sphinx may have begun without anybody having noticed yet.
+        closeCompletedPhaseOfRound(roundId);
         entityService.editRound(roundId, (game, round) -> {
             verifyGameNotEnded(game);
             if (round.getSphinx() == null) {
@@ -119,11 +135,9 @@ class RoundServiceImpl implements RoundService {
                         proposition.submittedBy(playerId);
                         round.addProposition(proposition);
                     });
-            if (game.hasAllPropositions(round)) {
-                // Start the selection phase now instead of leaving its deadline anchored at the
-                // round start, which would add the unused proposition time to the selection time.
-                round.closePropositionPhase();
-            }
+            // Start the selection phase now instead of leaving its deadline anchored at the
+            // round start, which would add the unused proposition time to the selection time.
+            game.closeCompletedPhase(round);
             return round;
         });
         notifyRoundChanged(roundId);
@@ -154,8 +168,8 @@ class RoundServiceImpl implements RoundService {
         if (gaps.stream().anyMatch(Objects::isNull)) {
             throw new PropositionError.InvalidException("a gap is null");
         }
-        if (gaps.stream().noneMatch(VisibleText::isVisible)) {
-            throw new PropositionError.InvalidException("all gaps are blank or invisible");
+        if (gaps.stream().allMatch(VisibleText::isInvisible)) {
+            throw new PropositionError.InvalidException("there is nothing to see in any gap");
         }
     }
 

@@ -45,7 +45,7 @@ post:
     '400':
       description: >-
         Proposition missing, a gap longer than 42 characters, a number of gaps that does not
-        match the prompt, or every gap blank or invisible
+        match the prompt, or nothing to see in any gap
     '403':
       $ref: '../components/responses/InvalidPlayerToken.yaml'
     '404':

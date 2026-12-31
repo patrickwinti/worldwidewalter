@@ -7,9 +7,10 @@
 </div>
 
 <div class="www-dock">
-  <www-count-down [deadline]="round.deadline"
+  <www-count-down [deadline]="extraTimeDeadline ?? round.deadline"
                   (timeoutEmitter)="emitProposition()">
   </www-count-down>
+  <p *ngIf="extraTimeDeadline !== undefined" class="www-center" role="status">{{ 'proposition.extraTime' | t }}</p>
   <button type="button" class="www-btn www-btn--primary www-btn--block"
           [disabled]="!canEmitProposition" (click)="emitProposition()">{{ 'proposition.submit' | t }}</button>
 </div>

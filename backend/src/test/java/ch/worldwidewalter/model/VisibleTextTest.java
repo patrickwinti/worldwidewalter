@@ -8,15 +8,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VisibleTextTest {
     @ParameterizedTest
-    @ValueSource(strings = {"", " ", "\t", "\u00A0", "\u200B", " \u200B ", "\u200D \uFE0F", "\u202E", "\u2060\uFEFF",
-            "\u00AD", "\u2800", "\u3164"})
+    @ValueSource(strings = {"", " ", "\t", "\u00A0", "\u200B", " \u200B ", "\u200D \uFE0F", "\u2060\uFEFF", "\u00AD",
+            "\u3164", "\u2800"})
     void findsNothingToSee(String text) {
-        assertFalse(VisibleText.isVisible(text));
+        assertTrue(VisibleText.isInvisible(text));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"dog", " a ", "7", "?", ":)", "\u200Bdog", "❤\uFE0F", "👩\u200D💻", "محمد"})
+    @ValueSource(strings = {"a", "?", " 1 ", "\u200Ba", "❤\uFE0F", "👩\u200D💻", "محمد"})
     void findsSomethingToSee(String text) {
-        assertTrue(VisibleText.isVisible(text));
+        assertFalse(VisibleText.isInvisible(text));
     }
 }

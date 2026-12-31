@@ -121,6 +121,7 @@ export const de: Translations = {
 
   'proposition.label': 'Dein Vorschlag — was gehört in die Lücke?',
   'proposition.placeholder': '{number}. Walterersatz (max. {max} Zeichen)',
+  'proposition.extraTime': 'Nachspielzeit! Ohne deine Antwort gibt es keine Abstimmung.',
   'proposition.submit': 'Senden',
   'proposition.sendError': 'Dein Vorschlag konnte nicht gesendet werden.',
 
@@ -131,7 +132,7 @@ export const de: Translations = {
   'selection.sendError': 'Deine Auswahl konnte nicht gesendet werden.',
 
   'results.sphinxAnswer': 'Die Sphinx-Antwort war',
-  'results.noSphinxAnswer': 'Die Sphinx hat keine Antwort gegeben',
+  'results.noSphinxAnswer': 'Die Sphinx hat keine Antwort gegeben, darum gab es keine Abstimmung',
   'results.ranking': 'Ranking',
   'results.sphinxPending': 'Und die Sphinx sagte…',
   'results.skip': 'Direkt zur Auflösung',
@@ -164,6 +165,9 @@ export const de: Translations = {
   'awards.funniestAnswerValue': '{value} Lacher',
   'results.lastRound': 'Das war die letzte Runde. Der Host kann noch eine anhängen, sonst folgt die Schlussrangliste.',
   'results.lastRoundHost': 'Das war die letzte Runde. Hier aufhören oder noch eine anhängen?',
+  'results.nextRoundWaiting': 'Die anderen warten auf dich. Runde {number} startet bald, auch ohne dich.',
+  'results.nextRoundStarted': 'Runde {number} hat begonnen. Mach jetzt mit!',
+  'results.nextRoundMissed': 'Runde {number} läuft schon. Tippe auf Weiter, dann bist du bei der nächsten dabei.',
   'results.showFinal': 'Zur Schlussrangliste',
   'results.extend': 'Noch eine Runde',
 
@@ -193,6 +197,7 @@ export const de: Translations = {
   'overlay.waitingForAnswerMany': 'Warten auf die Antworten von {names}',
   'overlay.waitingForPickOne': 'Warten auf die Auswahl von {names}',
   'overlay.waitingForPickMany': 'Warten auf die Auswahl von {names}',
+  'overlay.extraTime': 'Nachspielzeit für die Sphinx. Warten auf die Antwort von {names}',
   'overlay.nextRound': 'Diese Runde läuft schon. Bei der nächsten bist du dabei',
   'overlay.waitingForExtension': 'Die letzte Runde ist vorbei. Warten, ob der Host noch eine anhängt',
   'overlay.namesAnd': '{names} und {last}',

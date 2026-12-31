@@ -9,8 +9,6 @@ import ch.worldwidewalter.model.Round;
 import ch.worldwidewalter.utils.RoundTransaction;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -133,7 +131,7 @@ class RoundServiceTest {
         var game = mockRoundInRepository();
         var round = Objects.requireNonNull(game.getCurrentRound());
         var players = registerActivePlayers(game, 3);
-        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plusSeconds(1));
+        offsetFixedClockBy(DEFAULT_PROPOSITION_DURATION.plus(DEFAULT_SPHINX_EXTRA_TIME));
         
         assertThrows(RoundError.ConflictException.class,
                 () -> roundService.submitProposition(round.getId(), players.get(0).getId(), List.of("Wasser")));
@@ -624,7 +622,7 @@ class RoundServiceTest {
     
     private Game mockRoundInRepository(Game game, Prompt prompt) {
         var round = createRound(prompt);
-        var sphinx = createPlayer();
+        var sphinx = registerPlayer(game);
         game.addRound(round);
         game.moveToActivePlayers(sphinx);
         round.setSphinx(sphinx);
@@ -665,13 +663,12 @@ class RoundServiceTest {
         assertTrue(round.round().getPropositions().isEmpty());
     }
     
-    @ParameterizedTest
-    @ValueSource(strings = {"\u200B", " \u2060 ", "\u2800", "\u3164"})
-    void submitProposition_allGapsInvisible(String invisible) {
+    @Test
+    void submitProposition_onlyInvisibleCharacters() {
         var round = roundWithActivePlayers();
         var playerId = round.players().get(0).getId();
         assertThrows(PropositionError.InvalidException.class,
-                () -> roundService.submitProposition(round.id(), playerId, List.of(invisible, "")));
+                () -> roundService.submitProposition(round.id(), playerId, List.of("\u200B", "\u3164 \u00A0")));
         assertTrue(round.round().getPropositions().isEmpty());
     }
     
@@ -719,6 +716,9 @@ class RoundServiceTest {
         var absent = players.get(4);
         // Everybody else has been the sphinx in this cycle already.
         game.setSphinxCandidates(new HashMap<>(Map.of(absent, 1)));
+        enableFixedClocked();
+        game.markPlayerDisconnected(absent.getId());
+        offsetFixedClockBy(java.time.Duration.ofSeconds(11));
         game.addRound(createRound());
         players.subList(0, 4).forEach(game::moveToActivePlayers);
         
@@ -771,6 +771,55 @@ class RoundServiceTest {
         ctx.game.markPlayerDisconnected(ctx.dropout.getId());
         ctx.game.setSphinxCandidates(new HashMap<>(Map.of(ctx.dropout, 1)));
         offsetFixedClockBy(java.time.Duration.ofSeconds(9));
+
+        roundService.selectSphinx(ctx.game);
+
+        assertEquals(ctx.dropout, Objects.requireNonNull(ctx.game.getCurrentRound()).getSphinx());
+    }
+
+    @Test
+    void selectSphinx_picksAtRandomAmongThoseWhoAreDue() {
+        var picked = new HashSet<String>();
+        IntStream.range(0, 200).forEach(i -> {
+            var game = gameWaitingForItsSphinx().game;
+            roundService.selectSphinx(game);
+            picked.add(Objects.requireNonNull(game.getCurrentRound()).getSphinx().getName());
+        });
+
+        assertEquals(Set.of("Alice", "Bob", "Charlie", "Dave"), picked);
+    }
+
+    @Test
+    void selectSphinx_givesEverybodyATurnAndNobodyTwoInARow() {
+        IntStream.range(0, 50).forEach(i -> {
+            var game = gameWaitingForItsSphinx().game;
+            var sphinxes = new ArrayList<Player>();
+            for (int number = 0; number < 12; number++) {
+                if (number > 0) {
+                    var players = game.getAllPlayers().toList();
+                    game.addRound(createRound());
+                    players.forEach(game::moveToActivePlayers);
+                }
+                roundService.selectSphinx(game);
+                sphinxes.add(Objects.requireNonNull(game.getCurrentRound()).getSphinx());
+            }
+            for (int number = 1; number < sphinxes.size(); number++) {
+                assertNotEquals(sphinxes.get(number - 1), sphinxes.get(number));
+            }
+            for (int cycle = 0; cycle < 3; cycle++) {
+                assertEquals(4, Set.copyOf(sphinxes.subList(cycle * 4, cycle * 4 + 4)).size());
+            }
+        });
+    }
+
+    @Test
+    void selectSphinx_repeatsThePreviousOneOnlyIfNobodyElseIsDue() {
+        var ctx = gameWaitingForItsSphinx();
+        ctx.game.setSphinxCandidates(new HashMap<>(Map.of(ctx.dropout, 2)));
+        roundService.selectSphinx(ctx.game);
+        var players = ctx.game.getAllPlayers().toList();
+        ctx.game.addRound(createRound());
+        players.forEach(ctx.game::moveToActivePlayers);
 
         roundService.selectSphinx(ctx.game);
 
@@ -903,7 +952,6 @@ class RoundServiceTest {
                 Language.EN, Deck.STANDARD, PROMPTS), createRound().getPrompt());
         var round = Objects.requireNonNull(game.getCurrentRound());
         var sphinx = Objects.requireNonNull(round.getSphinx());
-        game.registerPlayer(sphinx);
         var others = registerActivePlayers(game, 2);
         game.markPlayerDisconnected(others.get(1).getId());
         offsetFixedClockBy(java.time.Duration.ofSeconds(11));

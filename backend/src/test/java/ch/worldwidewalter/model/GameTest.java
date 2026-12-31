@@ -433,6 +433,22 @@ class GameTest {
     }
     
     @Test
+    void theFirstRoundWaitsForEverybodyWhoIsInTheLobbySoThatAnyOfThemCanBeTheSphinx() {
+        enableFixedClocked();
+        Game game = createGame();
+        var players = IntStream.range(0, 5).mapToObj(value -> registerPlayer(game)).toList();
+        game.markPlayerDisconnected(players.getLast().getId());
+        offsetFixedClockBy(Duration.ofSeconds(11));
+
+        game.addRound(createRound());
+        players.subList(0, 3).forEach(game::moveToActivePlayers);
+        assertFalse(game.allExpectedPlayersEntered());
+
+        game.moveToActivePlayers(players.get(3));
+        assertTrue(game.allExpectedPlayersEntered(), "the absent player is not waited for");
+    }
+
+    @Test
     void latecomerDoesNotTakeThePlaceOfAPlayerStillLookingAtTheResults() {
         Game game = createGame();
         game.addRound(createRound());
@@ -539,7 +555,9 @@ class GameTest {
         enableFixedClocked();
         var game = createGame();
         var finished = createRound();
-        finished.setSphinx(registerPlayer(game));
+        var sphinx = registerPlayer(game);
+        finished.setSphinx(sphinx);
+        finished.addProposition(createProposition(sphinx.getId(), "a"));
         finished.closePropositionPhase();
         finished.closeSelectionPhase();
         var running = createRound();

@@ -6,14 +6,15 @@ export function isNonEmptyString(input: any): boolean {
 const INVISIBLE = /[\s\p{Z}\p{Cc}\p{Cf}\u034F\u115F\u1160\u2800\u3164\uFFA0\uFE00-\uFE0F]/gu;
 
 /**
- * Whether a name or an answer has anything to see in it: more than spaces, zero-width characters and the like.
+ * Whether a text has anything to see in it: more than spaces, zero-width characters and the like.
  */
-export function isVisibleText(text: string | undefined): boolean {
+export function hasVisibleText(text: string | undefined): boolean {
   return !!text && text.replace(INVISIBLE, '').length > 0;
 }
 
-export function containsVisibleText(listOfStrings: string[]): boolean {
-  return listOfStrings.some(isVisibleText);
+/** Whether at least one of the texts, e.g. the gaps of an answer, has anything to see in it. */
+export function containsVisibleText(texts: string[]): boolean {
+  return texts.some(hasVisibleText);
 }
 
 /**

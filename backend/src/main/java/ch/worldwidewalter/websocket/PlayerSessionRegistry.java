@@ -1,5 +1,6 @@
 package ch.worldwidewalter.websocket;
 
+import ch.worldwidewalter.service.PlayerConnections;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -25,7 +26,7 @@ import java.util.Set;
  * so a single lock is simpler than coordinating two concurrent maps.
  */
 @Component
-public class PlayerSessionRegistry {
+public class PlayerSessionRegistry implements PlayerConnections {
 
     /**
      * Identifies a player within a game.
@@ -80,6 +81,7 @@ public class PlayerSessionRegistry {
      * @param playerId the player
      * @return {@code true} if the player has a live session in that game
      */
+    @Override
     public synchronized boolean hasSession(String gameId, String playerId) {
         return sessionsByPlayer.containsKey(new PlayerKey(gameId, playerId));
     }

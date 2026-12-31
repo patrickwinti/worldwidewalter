@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 import static ch.worldwidewalter.TimeHelper.*;
@@ -34,13 +35,15 @@ import static org.mockito.Mockito.*;
  * hand.
  */
 @SpringBootTest(properties = {"game.minimum-players=3", "round.phase-check.interval=PT1H",
-        "round.proposition-submission-duration=5m", "round.selection-submission-duration=1m"})
+        "round.proposition-submission-duration=5m", "round.selection-submission-duration=1m",
+        "round.sphinx-extra-time=1m"})
 @ActiveProfiles("test")
 class RoundPhaseClosingTest {
     /** Just longer than the grace period after which a disconnected player counts as absent. */
     private static final Duration GRACE_ELAPSED = Duration.ofSeconds(11);
-    private static final Duration PROPOSITION_DURATION = Duration.ofMinutes(5);
     private static final Duration SELECTION_DURATION = Duration.ofMinutes(1);
+    private static final Duration PROPOSITION_DURATION = Duration.ofMinutes(5);
+    private static final Duration EXTRA_TIME = Duration.ofMinutes(1);
 
     @Autowired
     private GameService gameService;
@@ -202,6 +205,161 @@ class RoundPhaseClosingTest {
     }
     //endregion
 
+    //region extra time of the sphinx
+    @Test
+    void whenTheTimeIsUpEverybodyWaitsForTheSphinxOnly() {
+        voters.subList(0, 3).forEach(this::answer);
+        clearInvocations(gameNotifier);
+        offsetFixedClockBy(PROPOSITION_DURATION);
+
+        assertThrows(RoundError.IllegalStateException.class,
+                () -> roundService.getRoundReadyForSelections(round.getId(), voters.getFirst().getId()));
+
+        verifyRoundBroadcasts(1);
+        var status = RoundStatusMapper.toDto(game);
+        assertEquals(PhaseEnum.PROPOSITIONS, status.getPhase());
+        assertEquals(List.of(sphinx.getName()), status.getWaitingFor());
+        assertEquals(EXTRA_TIME.toMillis(), status.getExtraTimeRemainingMs());
+        assertThrows(RoundError.IllegalStateException.class, () -> voteForAnyAnswer(voters.getFirst()));
+
+        // The voter without an answer had their time, so the vote opens at once.
+        offsetFixedClockBy(PROPOSITION_DURATION.plusSeconds(40));
+        answer(sphinx);
+        var ready = roundService.getRoundReadyForSelections(round.getId(), voters.getFirst().getId());
+        assertEquals(now().plus(SELECTION_DURATION), ready.getSelectionSubmissionEnd());
+        assertNull(RoundStatusMapper.toDto(game).getExtraTimeRemainingMs());
+        assertDoesNotThrow(() -> vote(voters.getLast()));
+    }
+
+    @Test
+    void anAnswerInTheExtraTimeCountsEvenIfNobodyHadNoticedItsStart() {
+        voters.forEach(this::answer);
+        offsetFixedClockBy(PROPOSITION_DURATION.plusSeconds(1));
+
+        answer(sphinx);
+
+        assertTrue(game.canAcceptSelectionForRound(round));
+        assertEquals(now().plus(SELECTION_DURATION), round.getSelectionSubmissionEnd());
+    }
+
+    @Test
+    void withoutAnAnswerInTheExtraTimeTheRoundEndsWithoutVoteOrPoints() {
+        voters.forEach(this::answer);
+        offsetFixedClockBy(PROPOSITION_DURATION);
+        roundMaintenanceService.maintainRounds();
+
+        offsetFixedClockBy(PROPOSITION_DURATION.plus(EXTRA_TIME));
+
+        assertRoundIsOverWithoutAVote();
+        assertThrows(RoundError.ConflictException.class, () -> answer(sphinx));
+        assertDoesNotThrow(() -> gameService.enterRound(game.getId(), voters.getFirst().getId()));
+        assertNotSame(round, game.getCurrentRound());
+    }
+
+    @Test
+    void anAbsentSphinxGetsTheExtraTimeAsSoonAsNobodyElseHasAnythingLeftToDo() {
+        voters.subList(0, 3).forEach(this::answer);
+        dropOut(sphinx);
+        roundMaintenanceService.maintainRounds();
+        assertFalse(round.isInExtraTime(), "somebody is still writing");
+
+        answer(voters.getLast());
+
+        assertTrue(round.isInExtraTime());
+        assertEquals(now().plus(EXTRA_TIME), round.getPropositionSubmissionEnd());
+        assertEquals(List.of(sphinx.getName()), RoundStatusMapper.toDto(game).getWaitingFor());
+
+        gameService.connectPlayer(game.getId(), sphinx.getId());
+        answer(sphinx);
+        voters.forEach(this::vote);
+        assertTrue(game.isRoundFinished(round));
+    }
+
+    @Test
+    void aSphinxDroppingOutLastStartsTheExtraTimeOnce() {
+        voters.forEach(this::answer);
+        dropOut(sphinx);
+
+        roundMaintenanceService.maintainRounds();
+        var end = round.getPropositionSubmissionEnd();
+        assertEquals(now().plus(EXTRA_TIME), end);
+        verify(gameNotifier, atLeastOnce()).notifyRoundChanged(argThat(g -> g.getId().equals(game.getId())));
+        clearInvocations(gameNotifier);
+        offsetFixedClockBy(GRACE_ELAPSED.plusSeconds(10));
+        roundMaintenanceService.maintainRounds();
+
+        assertEquals(end, round.getPropositionSubmissionEnd());
+        verifyRoundBroadcasts(0);
+    }
+
+    @Test
+    void theExtraTimeDoesNotStartEarlyWhenEverybodyIsGone() {
+        voters.forEach(this::answer);
+        voters.forEach(voter -> gameService.disconnectPlayer(game.getId(), voter.getId()));
+        dropOut(sphinx);
+
+        roundMaintenanceService.maintainRounds();
+
+        assertFalse(round.isInExtraTime());
+    }
+
+    @Test
+    void theRoundEndsAtOnceWhenTheSphinxLeavesWithoutAnAnswer() {
+        voters.subList(0, 2).forEach(this::answer);
+        gameService.leaveGame(game.getId(), sphinx.getId());
+
+        roundMaintenanceService.maintainRounds();
+
+        assertRoundIsOverWithoutAVote();
+    }
+
+    @Test
+    void whoLeavesAfterAnsweringCannotComeBackForASecondAnswer() {
+        Player leaver = voters.getFirst();
+        answer(leaver);
+        gameService.leaveGame(game.getId(), leaver.getId());
+        Player returned = gameService.enterGame(game.getId(), leaver.getName());
+
+        assertThrows(RoundError.IllegalStateException.class,
+                () -> gameService.enterRound(game.getId(), returned.getId()));
+
+        // The others finish the round without them, and the next one is open to them again.
+        answer(sphinx);
+        voters.stream().skip(1).forEach(this::answer);
+        voters.stream().skip(1).forEach(this::vote);
+        gameService.enterRound(game.getId(), sphinx.getId());
+        gameService.enterRound(game.getId(), returned.getId());
+        assertTrue(game.hasActivePlayer(returned.getId()));
+    }
+
+    @Test
+    void whoLeavesWithoutAnAnswerMayComeBackIntoTheRound() {
+        Player leaver = voters.getFirst();
+        gameService.leaveGame(game.getId(), leaver.getId());
+        Player returned = gameService.enterGame(game.getId(), leaver.getName());
+
+        gameService.enterRound(game.getId(), returned.getId());
+
+        assertTrue(game.hasActivePlayer(returned.getId()));
+    }
+
+    private void assertRoundIsOverWithoutAVote() {
+        assertTrue(game.isRoundFinished(round));
+        assertEquals(PhaseEnum.FINISHED, RoundStatusMapper.toDto(game).getPhase());
+        assertThrows(RoundError.ConflictException.class,
+                () -> roundService.getRoundReadyForSelections(round.getId(), voters.getFirst().getId()));
+        assertThrows(RoundError.class, () -> voteForAnyAnswer(voters.getFirst()));
+        assertDoesNotThrow(() -> roundService.getRoundClosedForSelections(round.getId(), voters.getFirst().getId()));
+        assertEquals(Map.of(), round.getPointsAwarded());
+    }
+
+    private void voteForAnyAnswer(Player player) {
+        var choice = round.getPropositions().stream()
+                .filter(proposition -> !proposition.hasSubmitter(player.getId())).findFirst().orElseThrow();
+        roundService.selectProposition(round.getId(), player.getId(), choice.getId());
+    }
+    //endregion
+
     //region voting phase
     @Test
     void aRoundFinishedByADropoutStaysFinishedAfterItsResultsWereRead() {
@@ -231,73 +389,6 @@ class RoundPhaseClosingTest {
         assertThrows(RoundError.ConflictException.class, () -> vote(voters.getLast()));
         assertThrows(RoundError.ConflictException.class,
                 () -> roundService.getRoundReadyForSelections(round.getId(), voters.getLast().getId()));
-    }
-    //endregion
-
-    //region nobody can vote
-    @Test
-    void aRoundWithoutAnswersIsOverWhenTheirTimeIsUp() {
-        offsetFixedClockBy(PROPOSITION_DURATION);
-
-        assertEquals(PhaseEnum.FINISHED, RoundStatusMapper.toDto(game).getPhase());
-        assertThrows(RoundError.ConflictException.class,
-                () -> roundService.getRoundReadyForSelections(round.getId(), voters.getFirst().getId()));
-        assertDoesNotThrow(() -> roundService.getRoundClosedForSelections(round.getId(), sphinx.getId()));
-        assertEquals(now(), round.getSelectionSubmissionEnd());
-    }
-
-    @Test
-    void aRoundWithoutAnswersWaitsForThemUntilTheirTimeIsUp() {
-        offsetFixedClockBy(PROPOSITION_DURATION.minusSeconds(1));
-
-        assertFalse(game.isRoundFinished(round));
-        assertEquals(PhaseEnum.PROPOSITIONS, RoundStatusMapper.toDto(game).getPhase());
-    }
-
-    @Test
-    void theVotingDoesNotWaitForTheOnlyPlayerWhoAnswered() {
-        var author = voters.getFirst();
-        answer(author);
-        offsetFixedClockBy(PROPOSITION_DURATION);
-
-        assertEquals(voters.stream().skip(1).map(Player::getName).sorted().toList(),
-                RoundStatusMapper.toDto(game).getWaitingFor().stream().sorted().toList());
-        var choice = round.findPropositionOf(author.getId()).orElseThrow();
-        voters.stream().skip(1).forEach(voter ->
-                roundService.selectProposition(round.getId(), voter.getId(), choice.getId()));
-
-        assertTrue(round.isFinished());
-    }
-
-    @Test
-    void theRoundIsOverIfOnlyTheAuthorOfTheOnlyAnswerIsLeftToVote() {
-        answer(voters.getFirst());
-        voters.stream().skip(1).forEach(this::dropOut);
-        offsetFixedClockBy(PROPOSITION_DURATION);
-
-        roundMaintenanceService.maintainRounds();
-
-        assertTrue(round.isFinished());
-    }
-
-    @Test
-    void everybodyVotesOnAnAnswerSeveralPlayersHad() {
-        int gaps = round.getPrompt().getWalters().size();
-        voters.subList(0, 2).forEach(voter -> roundService.submitProposition(round.getId(), voter.getId(),
-                Collections.nCopies(gaps, "Same")));
-        offsetFixedClockBy(PROPOSITION_DURATION);
-
-        assertEquals(voters.size(), RoundStatusMapper.toDto(game).getWaitingFor().size());
-    }
-
-    @Test
-    void theVotingWaitsForAbsentVotersUntilItsTimeIsUp() {
-        everybodyAnswersBut(null);
-        voters.forEach(this::dropOut);
-
-        roundMaintenanceService.maintainRounds();
-
-        assertFalse(game.isRoundFinished(round));
     }
     //endregion
 

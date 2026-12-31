@@ -35,6 +35,20 @@ describe('CountDownComponent', () => {
     expect(component.clock).toBe('0:00');
   }));
 
+  it('starts over when the phase is extended, and reports the new deadline too', fakeAsync(() => {
+    fixture.componentRef.setInput('deadline', Date.now() + 5_000);
+    fixture.detectChanges();
+    tick(6_000);
+    expect(timeouts).toBe(1);
+
+    fixture.componentRef.setInput('deadline', Date.now() + 30_000);
+    fixture.detectChanges();
+    tick(0);
+    expect(component.clock).toBe('0:28');
+    tick(30_000);
+    expect(timeouts).toBe(2);
+  }));
+
   it('does nothing without a deadline', fakeAsync(() => {
     fixture.detectChanges();
     tick(10_000);

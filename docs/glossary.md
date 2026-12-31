@@ -22,6 +22,8 @@
 
 **Final screen:** What everyone sees once the game has ended: the final ranking, "Play again" for the host and leaving.
 
+**Extra time:** The time the Sphinx alone still gets for their answer when everybody else's is up. The vote does not open without it; if it never comes, the round ends without a vote.
+
 **Player id:** A player's public identifier. Every client of the game sees it (lobby, host marking, sphinx of a round); it is no proof of identity.
 
 **Player token:** A player's secret, handed out only to their own client when they create, join or rejoin a game. It authenticates every request (`X-PLAYER-TOKEN`) and is never shown to the other players.

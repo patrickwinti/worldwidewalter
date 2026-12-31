@@ -122,6 +122,14 @@ describe('OverlaySpinnerComponent', () => {
     expect(component.progressText).toBe('3 of 4');
   });
 
+  it('says that the Sphinx is in their extra time', async () => {
+    serve(status({ waitingFor: ['Anna'], completed: 3, extraTimeRemainingMs: 60_000 }));
+
+    await startWaiting();
+
+    expect(component.displayText).toBe('Extra time for the Sphinx. Waiting for an answer from Anna');
+  });
+
   it('says what is missing in the selection phase', async () => {
     serve(status({
       phase: RoundStatusDto.PhaseEnum.SELECTIONS,

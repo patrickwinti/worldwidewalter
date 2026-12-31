@@ -416,7 +416,7 @@
         "properties" : {
           "gaps" : {
             "default" : null,
-            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them with a visible character. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
+            "description" : "One word per gap in the prompt, in order: exactly as many entries as the round's prompt has walters, at least one of them with something to see in it. Each entry is at most 42 characters (see MAX_INPUT_LENGTH in frontend/src/app/shared/settings.ts) and is trimmed by the server.",
             "items" : {
               "maxLength" : 42,
               "type" : "string"
@@ -544,6 +544,11 @@
             "format" : "int64",
             "type" : [ "integer", "null" ]
           },
+          "extraTimeRemainingMs" : {
+            "description" : "Only present while the round waits for nobody but the sphinx, whose answer the vote cannot do without - the time they have left to give it, in milliseconds. After that the round ends without a vote.",
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
           "gameEnded" : {
             "description" : "Whether the game has ended, because the host ended it or the last round is over. Clients show the final ranking then.",
             "type" : "boolean"
@@ -555,6 +560,10 @@
           "hostId" : {
             "description" : "Id of the player who may extend, end and restart the game. Moves on when the host leaves or drops out.",
             "type" : "string"
+          },
+          "joinable" : {
+            "description" : "Whether a player who is not part of the current round yet can still enter it.",
+            "type" : "boolean"
           },
           "missingPlayers" : {
             "description" : "How many more players have to be present before the next round can start; 0 if there are enough. Those who are left can still finish the running round.",
@@ -1965,7 +1974,7 @@
             "description" : "Proposition submitted to round"
           },
           "400" : {
-            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or every gap blank or invisible"
+            "description" : "Proposition missing, a gap longer than 42 characters, a number of gaps that does not match the prompt, or nothing to see in any gap"
           },
           "403" : {
             "description" : "The X-PLAYER-TOKEN header does not belong to a player of this game (or not to the player the path names)"
